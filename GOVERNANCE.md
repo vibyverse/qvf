@@ -94,8 +94,11 @@ open. Recording a mistake is part of the process working, not evidence against i
 
 ### 2026-11-30: Displacement conventions, and units of orbitals and Raman, ECD and VCD intensities
 
-**Status.** Proposed; awaiting the maintainer's decision under "Change process"
-(a new optional member, new unit names and a clarification).
+**Status.** Accepted by the maintainer on 2026-11-30 under "Change process",
+with the readings at the end of this record settled as proposed. It is a
+public contract change (new optional metadata fields, new unit names and
+clarifications). Producers may write the new fields and names once a toolkit
+release carries them.
 
 **Decision.**
 
@@ -127,7 +130,7 @@ reports the three unit names as unknown, so producers write them once a
 release carries them. A `displacement_convention` of another shape under
 that key, which no known producer writes, becomes `E_PAYLOAD_SCHEMA`.
 
-**Readings to confirm.** (a) The declared normalization is not checked
+**Readings, settled as proposed.** (a) The declared normalization is not checked
 against the stored values; a semantic check would need a new finding code.
 (b) `volume.orbital` is not added to the kinds whose `grid.units.data`
 `E_UNIT_CONTRADICTED` covers, since the vocabulary still has no
