@@ -1,0 +1,10 @@
+{
+  "archive": "displacement_convention_contradiction.qvf",
+  "description": "Mass-weighted displacements that claim mass_normalized, which is defined for Cartesian displacements only (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "displacement_convention_incomplete.qvf",
+  "description": "A displacement convention without mass_weighted: the normalization alone does not say what the values are (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

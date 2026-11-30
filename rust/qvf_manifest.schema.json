@@ -171,7 +171,8 @@
         "ev_per_angstrom", "hartree_per_e", "hartree_per_e_bohr",
         "e_per_bohr3", "e_per_bohr4", "e_per_bohr5", "e_bohr", "e_bohr2",
         "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
-        "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev"
+        "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev",
+        "angstrom4_per_amu", "esu2_cm2_e-40", "l_per_mol_cm"
       ],
       "description": "A unit name of the QVF unit vocabulary, the controlled list of unit strings in QVF spec § 4.3 (Units and numeric conventions), which lists the same names in the same order with the quantity and definition of each. Names are case-sensitive. The compound names after `dimensionless` follow the spelling rule of QVF spec § 4.3 (Units and numeric conventions): they join unit names with `_`, put the denominator after one `_per_`, write a power as a trailing digit and a lone reciprocal as `-1`; each is one closed name, not an expression to parse. Every `units` object, `x_units`, `y_units` and `broadening.units` of a member payload, and the `units` of a {value, units} object, names its unit with one of these."
     },
@@ -1940,7 +1941,36 @@
           "type": "array",
           "items": { "$ref": "#/$defs/StructureAtom" },
           "description": "The reference geometry: one atom per atom of `displacements`, in the same order, with Cartesian positions in Ångström."
+        },
+        "displacement_convention": { "$ref": "#/$defs/VibrationsDisplacementConvention" },
+        "atom_masses_amu": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "description": "Mass of each atom in amu, in the atom order of `displacements`: the masses the modes were derived with. Needed to convert between the conventions of `displacement_convention`."
         }
+      }
+    },
+    "VibrationsDisplacementConvention": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["mass_weighted", "normalization"],
+      "description": "What the `displacements` of a `vibrations` section are: their mass weighting and their scale. Absent from the metadata means unspecified, and a consumer then assumes nothing beyond the pattern of motion. See QVF spec § 5.5 (Trajectories, reactions, vibrations).",
+      "properties": {
+        "mass_weighted": {
+          "type": "boolean",
+          "description": "false: the values are Cartesian displacements. true: each value is its Cartesian displacement times the square root of the atom's mass."
+        },
+        "normalization": {
+          "enum": ["unit_norm", "unit_max_atom", "mass_normalized", "none"],
+          "description": "With L_a the three values of atom a in one mode: unit_norm, the sum over atoms of |L_a|² is 1; unit_max_atom, the largest |L_a| is 1; mass_normalized, the sum of m_a |L_a|² is 1 with m_a in amu and `mass_weighted` false; none, the scale carries no meaning."
+        }
+      },
+      "not": {
+        "properties": {
+          "mass_weighted": { "const": true },
+          "normalization": { "const": "mass_normalized" }
+        },
+        "required": ["mass_weighted", "normalization"]
       }
     },
     "SectionSpectraIR": {

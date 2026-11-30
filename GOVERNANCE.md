@@ -92,6 +92,48 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-11-30: Displacement conventions, and units of orbitals and Raman, ECD and VCD intensities
+
+**Status.** Proposed; awaiting the maintainer's decision under "Change process"
+(a new optional member, new unit names and a clarification).
+
+**Decision.**
+
+1. `vibrations` `metadata` gains the optional `displacement_convention`
+   (`$defs/VibrationsDisplacementConvention`: `mass_weighted` and
+   `normalization`, one of `unit_norm`, `unit_max_atom`, `mass_normalized` and
+   `none`) and `atom_masses_amu`. `mass_weighted` with `mass_normalized` is
+   refused.
+2. The unit vocabulary gains `angstrom4_per_amu`, `esu2_cm2_e-40` and
+   `l_per_mol_cm`.
+3. § 4.3 gives `volume.orbital.data` its unit, bohr^(−3/2), as Appendix A implies
+   for `wavefunction.gto`, and leaves the normalization to the producer.
+4. § 5.4 names the `y_units` producers should declare for Raman, ECD and VCD
+   line strengths and broadened spectra. Undeclared intensities of these kinds are arbitrary.
+
+**Why the convention has no default.** Archives in circulation do not agree.
+Of the archives examined on 2026-11-30, vibe-qc writes Cartesian displacements scaled so
+that the largest atomic displacement is 1, the corpus `forces_hessian.qvf`
+has unit-norm rows and the corpus `vibrations.qvf` follows no normalization. A
+default would change the meaning of some of them, which v1 does not allow.
+
+**Not changed.** The reaction-path lattice stays columns in bohr (V2-05), the
+spectrum key `frequencies` keeps its name (V2-06), and no unit is imposed on
+existing Raman, ECD or VCD archives.
+
+**Compatibility.** Archives without the new fields are unchanged. A toolkit
+0.8.2 validator ignores the new metadata keys (the payload is typed-open) and
+reports the three unit names as unknown, so producers write them once a
+release carries them. A `displacement_convention` of another shape under
+that key, which no known producer writes, becomes `E_PAYLOAD_SCHEMA`.
+
+**Readings to confirm.** (a) The declared normalization is not checked
+against the stored values; a semantic check would need a new finding code.
+(b) `volume.orbital` is not added to the kinds whose `grid.units.data`
+`E_UNIT_CONTRADICTED` covers, since the vocabulary still has no
+name for an orbital amplitude; the field fixes its unit. (c) The name
+`esu2_cm2_e-40` is the one exception to the spelling rule of the vocabulary.
+
 ### 2026-11-28: Displacement parameters and disorder groups of atom sites
 
 **Status.** Made at the maintainer's direction of 2026-11-28 to make the QVF

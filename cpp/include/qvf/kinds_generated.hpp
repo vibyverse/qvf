@@ -636,9 +636,12 @@ enum class Unit {
     ElementaryCharge3Bohr3PerHartree2,  // e3_bohr3_per_hartree2
     CoulombPerMeter2,                   // c_per_m2
     StatesPerElectronVolt,              // states_per_ev
+    Angstrom4PerAmu,                    // angstrom4_per_amu
+    Esu2Centimeter2E40,                 // esu2_cm2_e-40
+    LiterPerMoleCentimeter,             // l_per_mol_cm
 };
 
-inline constexpr std::size_t kUnitCount = 45;
+inline constexpr std::size_t kUnitCount = 48;
 
 // Unit names, indexed by Unit.
 inline constexpr std::string_view kUnitNames[kUnitCount] = {
@@ -648,7 +651,8 @@ inline constexpr std::string_view kUnitNames[kUnitCount] = {
     "hartree_per_bohr", "hartree_per_bohr2", "hartree_per_bohr3", "ev_per_angstrom",
     "hartree_per_e", "hartree_per_e_bohr", "e_per_bohr3", "e_per_bohr4", "e_per_bohr5",
     "e_bohr", "e_bohr2", "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
-    "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev",
+    "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev", "angstrom4_per_amu", "esu2_cm2_e-40",
+    "l_per_mol_cm",
 };
 
 // The deprecated spellings a {value, units} object still accepts

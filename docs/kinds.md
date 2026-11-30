@@ -4423,8 +4423,8 @@ The JSON payload named by the `spectrum` member of a one-dimensional spectrum se
 | `frequencies` | yes | array of number | The x value of every point or line. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `x_units` when present. |
 | `intensities` | yes | array of number | The y value of each entry of `frequencies`, in the same order. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `y_units` when present. |
 | `x` |  | array of number | Optional alias of `frequencies` under a quantity-neutral name: the same values in the same order. `frequencies` stays REQUIRED; a consumer may read either. |
-| `x_units` |  | one of 45 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
-| `y_units` |  | one of 45 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `x_units` |  | one of 48 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `y_units` |  | one of 48 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
 | `peaks` |  | array of [`SpectrumPeak`](#def-spectrumpeak) | Annotated peaks, in the units of `frequencies` and `intensities`. |
 | `broadening` |  | object | The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply. |
 | `temperature_k` |  | number | Temperature the spectrum refers to, in kelvin. |
@@ -4518,6 +4518,8 @@ The JSON payload named by a `vibrations` section's `metadata` member (convention
 | `n_modes` |  | integer | Number of modes; equals the leading dimension of `displacements`. |
 | `symbols` |  | array of string | Element symbol of each atom, in the atom order of `displacements`. |
 | `atoms` |  | array of [`StructureAtom`](#def-structureatom) | The reference geometry: one atom per atom of `displacements`, in the same order, with Cartesian positions in Ångström. |
+| `displacement_convention` |  | [`VibrationsDisplacementConvention`](#def-vibrationsdisplacementconvention) | What the `displacements` of a `vibrations` section are: their mass weighting and their scale. Absent from the metadata means unspecified, and a consumer then assumes nothing beyond the pattern of motion. See QVF spec § 5.5 (Trajectories, reactions, vibrations). |
+| `atom_masses_amu` |  | array of number | Mass of each atom in amu, in the atom order of `displacements`: the masses the modes were derived with. Needed to convert between the conventions of `displacement_convention`. |
 
 <a id="def-volumegridpayload"></a>
 
@@ -4551,7 +4553,7 @@ The JSON payload named by the `axis` member of a `volume.series` section (conven
 |---|---|---|---|
 | `kind` | yes | one of `"time"` \| `"frame"` \| `"state"` \| `"custom"` | What indexes the slabs: `time` (the values are times), `frame` (0-based frame indices of the trajectory or reaction path named by `trajectory_ref`), `state` (electronic states, the values being state indices or energies) or `custom` (anything else, which `labels` describe). |
 | `values` | yes | array of number | The axis value of each slab, in slab order. It has n entries, n being the leading extent of `data`, which validators check. |
-| `units` |  | one of 45 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
+| `units` |  | one of 48 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
 | `labels` |  | array of string | Display label of each slab, n entries, e.g. "S1" for an excited state. |
 | `trajectory_ref` |  | string | Id of the `trajectory` or `reaction.path` section whose frames the slabs belong to; the frame indices of a `frame` axis index its `coords`. It must name a section of one of those two kinds. |
 
@@ -5188,7 +5190,18 @@ Fixed units: `energies` = `hartree`, `coords` = `angstrom`, `times` = `fs`, `tim
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `value` | yes | number |  |
-| `units` | yes | one of 45 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
+| `units` | yes | one of 48 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
+
+<a id="def-vibrationsdisplacementconvention"></a>
+
+### `VibrationsDisplacementConvention`
+
+What the `displacements` of a `vibrations` section are: their mass weighting and their scale. Absent from the metadata means unspecified, and a consumer then assumes nothing beyond the pattern of motion. See QVF spec § 5.5 (Trajectories, reactions, vibrations).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `mass_weighted` | yes | boolean | false: the values are Cartesian displacements. true: each value is its Cartesian displacement times the square root of the atom's mass. |
+| `normalization` | yes | one of `"unit_norm"` \| `"unit_max_atom"` \| `"mass_normalized"` \| `"none"` | With L_a the three values of atom a in one mode: unit_norm, the sum over atoms of \|L_a\|² is 1; unit_max_atom, the largest \|L_a\| is 1; mass_normalized, the sum of m_a \|L_a\|² is 1 with m_a in amu and `mass_weighted` false; none, the scale carries no meaning. |
 
 <a id="def-xrayspectrumblock"></a>
 

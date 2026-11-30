@@ -1582,6 +1582,28 @@ struct VibrationsFields {
     }
 };
 
+struct VibrationsDisplacementConvention {
+    bool mass_weighted{};
+    std::string normalization{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("mass_weighted")) throw std::invalid_argument("use the typed field, not extra: mass_weighted");
+        codec::put(out, "mass_weighted", mass_weighted);
+        if (out.has("normalization")) throw std::invalid_argument("use the typed field, not extra: normalization");
+        codec::put(out, "normalization", normalization);
+        return out;
+    }
+    static VibrationsDisplacementConvention from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        VibrationsDisplacementConvention out;
+        out.mass_weighted = codec::get<bool>(j, "mass_weighted");
+        out.normalization = codec::get<std::string>(j, "normalization");
+        for (const auto& kv : j.items()) if (kv.first != "mass_weighted" && kv.first != "normalization") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct VibrationsMetadataPayload {
     std::vector<double> frequencies{};
     std::optional<std::vector<double>> ir_intensities{};
@@ -1593,6 +1615,8 @@ struct VibrationsMetadataPayload {
     std::optional<int64_t> n_modes{};
     std::optional<std::vector<std::string>> symbols{};
     std::optional<std::vector<StructureAtom>> atoms{};
+    std::optional<VibrationsDisplacementConvention> displacement_convention{};
+    std::optional<std::vector<double>> atom_masses_amu{};
     std::map<std::string, Json> extra;
     Json to_json() const {
         Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
@@ -1616,6 +1640,10 @@ struct VibrationsMetadataPayload {
         if (symbols) codec::put(out, "symbols", *symbols);
         if (out.has("atoms")) throw std::invalid_argument("use the typed field, not extra: atoms");
         if (atoms) codec::put(out, "atoms", *atoms);
+        if (out.has("displacement_convention")) throw std::invalid_argument("use the typed field, not extra: displacement_convention");
+        if (displacement_convention) codec::put(out, "displacement_convention", *displacement_convention);
+        if (out.has("atom_masses_amu")) throw std::invalid_argument("use the typed field, not extra: atom_masses_amu");
+        if (atom_masses_amu) codec::put(out, "atom_masses_amu", *atom_masses_amu);
         return out;
     }
     static VibrationsMetadataPayload from_json(const Json& j) {
@@ -1631,7 +1659,9 @@ struct VibrationsMetadataPayload {
         if (j.has("n_modes")) out.n_modes.emplace(codec::get<int64_t>(j, "n_modes"));
         if (j.has("symbols")) out.symbols.emplace(codec::get<std::vector<std::string>>(j, "symbols"));
         if (j.has("atoms")) out.atoms.emplace(codec::get<std::vector<StructureAtom>>(j, "atoms"));
-        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "ir_intensities" && kv.first != "raman_activities" && kv.first != "reduced_masses" && kv.first != "force_constants" && kv.first != "symmetry_labels" && kv.first != "imaginary" && kv.first != "n_modes" && kv.first != "symbols" && kv.first != "atoms") out.extra[kv.first] = kv.second;
+        if (j.has("displacement_convention")) out.displacement_convention.emplace(codec::get<VibrationsDisplacementConvention>(j, "displacement_convention"));
+        if (j.has("atom_masses_amu")) out.atom_masses_amu.emplace(codec::get<std::vector<double>>(j, "atom_masses_amu"));
+        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "ir_intensities" && kv.first != "raman_activities" && kv.first != "reduced_masses" && kv.first != "force_constants" && kv.first != "symmetry_labels" && kv.first != "imaginary" && kv.first != "n_modes" && kv.first != "symbols" && kv.first != "atoms" && kv.first != "displacement_convention" && kv.first != "atom_masses_amu") out.extra[kv.first] = kv.second;
         return out;
     }
 };

@@ -891,7 +891,7 @@ units as the contract (they may convert for display).
 | `volume.*.grid.origin` | bohr |
 | `volume.*.grid.voxel_vectors` | bohr per grid step |
 | `volume.density.data` | e / bohr³ (electron density) |
-| `volume.orbital.data` | orbital amplitude on a bohr grid |
+| `volume.orbital.data` | bohr^(−3/2), for an orbital normalized in bohr; the normalization itself (for example per cell of a periodic orbital) is the producer's |
 | `volume.potential.data` | hartree / e (atomic units of potential) |
 | `volume.rdg.data` | dimensionless, s(r) = \|∇ρ\| / (2(3π²)^⅓ ρ^⅔) |
 | `volume.transition_density.data` | e / bohr³ (the transition density of one excitation, § 5.2) |
@@ -997,13 +997,17 @@ units; it changes none: every unit of the table above keeps its meaning.
 | `e3_bohr3_per_hartree2` | first hyperpolarizability | e³ a₀³ / E_h² = 3.2063613061 × 10⁻⁵³ C³ m³ J⁻² (CODATA 2018) |
 | `c_per_m2` | surface charge density, piezoelectric stress coefficient | 1 C m⁻² |
 | `states_per_ev` | density of states | 1 eV⁻¹, a count of states per eV |
+| `angstrom4_per_amu` | Raman scattering activity | 1 Å⁴ u⁻¹ |
+| `esu2_cm2_e-40` | rotatory strength | 10⁻⁴⁰ esu² cm² |
+| `l_per_mol_cm` | molar absorption coefficient ε, its circular-dichroism difference Δε | 1 L mol⁻¹ cm⁻¹ = 0.1 m² mol⁻¹ |
 
 **Compound names.** The names after `dimensionless` name compound units,
 and their spelling follows the names before them: unit names are joined
 with `_` for a product (`e_bohr`), the denominator follows a single `_per_`
 (`kcal_per_mol`, `hartree_per_e_bohr` for hartree / (e · bohr)), a power
 of 2 or more is a trailing digit (`a3`, `bohr3`, `e_per_bohr5`), and a lone
-reciprocal ends in `-1` (`cm-1`, `angstrom-1`). The rule explains the names
+reciprocal ends in `-1` (`cm-1`, `angstrom-1`). `esu2_cm2_e-40` is the
+one exception, a power-of-ten scale. The rule explains the names
 and keeps later ones consistent. It is not a grammar: the vocabulary stays a
 closed list, a consumer **MUST NOT** parse a name to derive a unit, and a
 string that the rule would produce but the list does not hold, such as
@@ -1682,7 +1686,7 @@ the grid always describes the three **spatial** axes of `data`.
 | Kind | `data` shape | Holds | Unit of `data` |
 |---|---|---|---|
 | `volume.density` | `[nx, ny, nz]` | electron density | e / bohr³ |
-| `volume.orbital` | `[nx, ny, nz]` | orbital amplitude | amplitude on a bohr grid |
+| `volume.orbital` | `[nx, ny, nz]` | orbital amplitude | bohr^(−3/2) |
 | `volume.spin` | `[nx, ny, nz]` | spin density | — |
 | `volume.elf` | `[nx, ny, nz]` | electron localization function | — |
 | `volume.difference` | `[nx, ny, nz]` | difference of two fields (below) | that of the operands |
@@ -2474,10 +2478,25 @@ including those whose x values are energies (UV-Vis, ECD); `x` is an optional
 quantity-neutral alias, and a rename is left to a future major version. For a
 kind § 4.3 gives no unit (`spectra.raman`, `spectra.ecd`, `spectra.vcd`,
 `spectra.generic`) producers **SHOULD** declare `x_units` and `y_units`;
-consumers conventionally assume cm⁻¹ for Raman and VCD and eV for ECD. A
+consumers conventionally assume cm⁻¹ for Raman and VCD and eV for ECD.
+The *Intensities* paragraph below gives the `y_units` to declare. A
 declared unit is a declaration, not a conversion: the values are stored in it,
 and a consumer **MUST NOT** read them in the kind's default unit. `x_units`,
 `y_units` and `broadening.units` are unit names of § 4.3 (*Declared units*).
+
+**Intensities of Raman, ECD and VCD.** The unit a producer **SHOULD** declare
+in `y_units` depends on what it stores:
+
+| Kind | Line strengths | Broadened spectrum |
+|---|---|---|
+| `spectra.raman` | `angstrom4_per_amu` (scattering activity) | `dimensionless` when normalized |
+| `spectra.ecd` | `esu2_cm2_e-40` (rotatory strength, signed) | `l_per_mol_cm` (Δε) |
+| `spectra.vcd` | `esu2_cm2_e-40` (rotatory strength, signed) | `l_per_mol_cm` (Δε) |
+
+A producer whose values have none of these units, VCD strengths printed in
+10⁻⁴⁴ esu² cm² for example, converts them first. Without `y_units` the intensities
+of these three kinds are **arbitrary**: a consumer **SHOULD NOT** label them
+with a unit or compare them between archives on an absolute scale.
 
 **One length.** `frequencies`, `intensities` and, when present, `x` **MUST**
 have the same length. JSON Schema cannot express this rule, so a validator
@@ -2829,7 +2848,35 @@ agree with the sign of `frequencies`.
 | `imaginary` | array of booleans | no | `true` for an imaginary mode. | — |
 | `n_modes` | integer ≥ 0 | no | Number of modes; equals the leading dimension of `displacements`. | — |
 | `symbols` | array of strings | no | Element symbol of each atom, in the atom order of `displacements`. | — |
+| `displacement_convention` | object | no | Mass weighting and normalization of `displacements` (below). Absent means unspecified. | — |
+| `atom_masses_amu` | array of numbers > 0 | no | Mass of each atom, in the atom order of `displacements`: the masses the modes were derived with. | amu |
 | `atoms` | array of atoms as in the `structure` payload (`$defs/StructureAtom`) | no | Reference geometry: one atom per atom of `displacements`, in the same order, with Cartesian positions. | Å |
+
+**`vibrations` displacement convention.** `displacement_convention`
+(`$defs/VibrationsDisplacementConvention`, typed-open) says what the stored
+`displacements` are. With `L_a` the three values of atom `a` in one mode:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `mass_weighted` (boolean, required) | `false` | `L_a` is the Cartesian displacement of atom `a`. |
+| | `true` | `L_a` is √m_a times the Cartesian displacement; the motion is `L_a / √m_a`. |
+| `normalization` (string, required) | `unit_norm` | Σ_a \|L_a\|² = 1. |
+| | `unit_max_atom` | the largest \|L_a\| of the mode is 1. |
+| | `mass_normalized` | Σ_a m_a \|L_a\|² = 1, m_a in amu; `mass_weighted` **MUST** be `false`. |
+| | `none` | the scale has no meaning. |
+
+For `mass_weighted: true` the orthonormal eigenvectors of the mass-weighted
+Hessian have `unit_norm`; divided by √m_a they are `mass_normalized`. Producers
+**SHOULD** write the field, and `atom_masses_amu` (number[] > 0, one per atom)
+with it. `mass_normalized` values are in amu^(−1/2).
+
+Archives without the field are valid and their convention is
+**unspecified**: existing producers have written Cartesian displacements
+with a largest atomic displacement of 1, Cartesian displacements with unit
+norm and unscaled values. A consumer **SHOULD NOT** assume one of them. It may
+draw the pattern of motion as Cartesian, scaled for display, and **SHOULD NOT**
+derive reduced masses, amplitudes or intensities from it. The default is not
+fixed retroactively because that would change the meaning of those archives.
 
 **`vibrations` `hessian_ref`.** A `vibrations` section **MAY** carry the
 section field `hessian_ref` (a peer of `members`), the `id` of the `hessian`
@@ -4882,8 +4929,8 @@ These are acknowledged limitations of v1, not defects:
    names the compound units that QVF fields are fixed in or commonly take
    (`e_per_bohr3`, `angstrom-1`, `states_per_ev`, `hartree_per_bohr`, …),
    as a closed list. It has no name for the atomic unit of a magnetic dipole
-   (e ħ / mₑ), the 10⁻⁴⁰ cgs rotatory strength, the Bohr magneton, an orbital
-   amplitude (bohr^(−3/2)), a mass weighted Hessian or an atomic unit of
+   (e ħ / mₑ), the Bohr magneton, an orbital amplitude
+   (bohr^(−3/2)), a mass weighted Hessian or an atomic unit of
    velocity, so those fields keep the units of § 4.3 and the payload tables
    and are not declared. Adding a name is an additive change.
 8. **Two-dimensional drawings.** v1 has no canonical kind for an editable

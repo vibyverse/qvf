@@ -65,7 +65,7 @@ def _table_after(text, heading):
 def test_module_reads_the_schema_vocabulary():
     assert UNITS == tuple(DEFS["UnitName"]["enum"])
     assert LEGACY_UNITS == tuple(DEFS["LegacyUnitName"]["enum"])
-    assert len(UNITS) == len(set(UNITS)) == 45
+    assert len(UNITS) == len(set(UNITS)) == 48
     assert not set(UNITS) & set(LEGACY_UNITS)
 
 
@@ -86,12 +86,14 @@ def test_compound_names_follow_the_spelling_rule():
     before the denominator, a power as a trailing digit, a lone reciprocal as
     `-1`. The rule describes the closed list. It is not a parser."""
     base = {"angstrom", "bohr", "hartree", "ev", "debye", "gpa", "fs", "e",
-            "c", "m", "states"}
+            "c", "m", "states", "amu", "l", "mol", "cm"}
+    # The one name with a power-of-ten scale (spec § 4.3).
+    scaled = {"esu2_cm2_e-40"}
     factor = r"(?:%s)[2-9]?" % "|".join(sorted(base, key=len, reverse=True))
     product = rf"{factor}(?:_{factor})*"
     rule = re.compile(rf"^(?:{product}(?:_per_{product})?|{factor}-1)$")
     for name in UNITS[len(_FIRST_VOCABULARY):]:
-        assert rule.match(name), name
+        assert name in scaled or rule.match(name), name
     # Rule-shaped strings outside the list are not unit names.
     for name in ("e_per_angstrom3", "ev_per_angstrom2", "bohr-1", "hartree/bohr"):
         assert not is_unit(name), name

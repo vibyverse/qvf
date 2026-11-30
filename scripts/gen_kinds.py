@@ -196,6 +196,9 @@ UNIT_IDENTIFIERS: dict[str, str] = {
     "e3_bohr3_per_hartree2": "ElementaryCharge3Bohr3PerHartree2",
     "c_per_m2": "CoulombPerMeter2",
     "states_per_ev": "StatesPerElectronVolt",
+    "angstrom4_per_amu": "Angstrom4PerAmu",
+    "esu2_cm2_e-40": "Esu2Centimeter2E40",
+    "l_per_mol_cm": "LiterPerMoleCentimeter",
 }
 
 

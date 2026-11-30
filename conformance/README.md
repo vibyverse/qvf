@@ -157,6 +157,11 @@ value by doing so:
 | `units_compound_molecular.qvf` | `structure`, `volume.density`, `volume.laplacian`, `volume.potential`, `volume.vector`, `trajectory`, `topology.qtaim`, `properties.electric`, `atom_properties` | grid `units.data` in `e_per_bohr3`, `e_per_bohr5`, `hartree_per_e` and `hartree_per_e_bohr`, trajectory `velocities` and `gradient` restating `angstrom_per_fs` and `hartree_per_bohr`, QTAIM `rho` and `laplacian` in `e_per_bohr3` and `e_per_bohr5`, the quadrupole and polarizability restating `debye_angstrom` and `e2_bohr2_per_hartree`, and a custom `atom_properties` role in `ev_per_angstrom` |
 | `units_compound_periodic.qvf` | `structure`, `properties.elastic`, `properties.dielectric` | the compliance restating `gpa-1` and the piezoelectric tensor restating `c_per_m2` |
 
+`declared_conventions.qvf` holds one motion of water in each displacement
+convention of spec § 5.5, with its masses, and Raman, ECD, VCD and UV-Vis spectra that
+declare `y_units` (`angstrom4_per_amu`, `esu2_cm2_e-40`, `l_per_mol_cm`). Its negative
+counterparts are the three `displacement_convention_*` archives.
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and

@@ -1162,6 +1162,15 @@ pub struct VibrationsFields {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VibrationsDisplacementConvention {
+    pub mass_weighted: bool,
+    pub normalization: String,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VibrationsMetadataPayload {
     pub frequencies: Vec<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1182,6 +1191,10 @@ pub struct VibrationsMetadataPayload {
     pub symbols: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atoms: Option<Vec<StructureAtom>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displacement_convention: Option<VibrationsDisplacementConvention>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atom_masses_amu: Option<Vec<f64>>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,

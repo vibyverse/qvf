@@ -3708,6 +3708,59 @@ def _wp29_properties() -> None:
 # ==== WP-29: property kinds (end) =============================================
 
 
+def build_declared_conventions():
+    """Displacement conventions, and the units of Raman, ECD and VCD spectra."""
+    masses = [15.99491461957, 1.00782503223, 1.00782503223]
+    water = [{"symbol": "O", "position": [0.0, 0.0, 0.1173], "atomic_number": 8},
+             {"symbol": "H", "position": [0.0, 0.7572, -0.4692], "atomic_number": 1},
+             {"symbol": "H", "position": [0.0, -0.7572, -0.4692], "atomic_number": 1}]
+    # An illustrative symmetric motion without centre-of-mass motion.
+    motion = np.zeros((1, 3, 3))
+    motion[0, 1], motion[0, 2] = [0.0, 0.6, -0.5], [0.0, -0.6, -0.5]
+    motion[0, 0] = -(masses[1] * motion[0, 1] + masses[2] * motion[0, 2]) / masses[0]
+    m = np.sqrt(np.array(masses))[None, :, None]
+    per_atom = np.linalg.norm(motion, axis=2).max()
+    stored = {
+        "unit_norm": (False, "unit_norm", motion / np.linalg.norm(motion)),
+        "unit_max_atom": (False, "unit_max_atom", motion / per_atom),
+        "mass_normalized": (False, "mass_normalized",
+                            motion / np.linalg.norm(motion * m)),
+        "weighted": (True, "unit_norm", motion * m / np.linalg.norm(motion * m)),
+    }
+    w = QvfWriter(_PROGRAM, _VERSION, "declared-conventions")
+    w.add_structure(water)
+    checks = []
+    for name, (weighted, normalization, values) in stored.items():
+        sid = f"vib_{name}"
+        w.add_vibrations({"frequencies": [3800.0], "n_modes": 1, "symbols": ["O", "H", "H"],
+                          "displacement_convention": {"mass_weighted": weighted,
+                                                      "normalization": normalization},
+                          "atom_masses_amu": masses}, values, section_id=sid)
+        checks += [
+            {"section": sid, "member": "metadata",
+             "json_pointer": ["displacement_convention", "normalization"],
+             "equals": normalization},
+            {"section": sid, "member": "metadata",
+             "json_pointer": ["displacement_convention", "mass_weighted"],
+             "equals": weighted},
+            {"section": sid, "member": "displacements", "binary_index": [0, 1, 1],
+             "equals": float(values[0, 1, 1]), "tol": 1e-12}]
+    for kind, x_units, y_units, intensity in (
+            ("raman", "cm-1", "angstrom4_per_amu", 85.2),
+            ("ecd", "ev", "esu2_cm2_e-40", -12.5),
+            ("vcd", "cm-1", "esu2_cm2_e-40", 0.0031),
+            ("uvvis", "ev", "l_per_mol_cm", 12500.0)):
+        w.add_spectrum(f"spectra.{kind}", frequencies=[7.2 if x_units == "ev" else 3800.0],
+                       intensities=[intensity], x_units=x_units, y_units=y_units)
+        checks.append({"section": f"spectra_{kind}", "member": "spectrum",
+                       "json_pointer": ["y_units"], "equals": y_units})
+    _write("declared_conventions", w, checks,
+           "The displacement conventions of spec § 5.5: one water motion stored with "
+           "unit_norm, unit_max_atom, mass_normalized and mass-weighted unit_norm, each "
+           "with its masses; and Raman, ECD, VCD and UV-Vis spectra declaring y_units. "
+           "Illustrative values.")
+
+
 def build_zero_spin():
     """A valid high-ratio reference-writer archive (2 MiB uncompressed)."""
     w = QvfWriter(_PROGRAM, _VERSION, "zero-spin")
@@ -5530,3 +5583,4 @@ if __name__ == "__main__":
     build_eda()
     build_periodic_identity()
     build_crystal_sites()
+    build_declared_conventions()

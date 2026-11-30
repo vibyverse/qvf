@@ -1,0 +1,163 @@
+{
+  "archive": "declared_conventions.qvf",
+  "description": "The displacement conventions of spec \u00a7 5.5: one water motion stored with unit_norm, unit_max_atom, mass_normalized and mass-weighted unit_norm, each with its masses; and Raman, ECD, VCD and UV-Vis spectra declaring y_units. Illustrative values.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.ecd",
+    "spectra.raman",
+    "spectra.uvvis",
+    "spectra.vcd",
+    "structure",
+    "vibrations"
+  ],
+  "checks": [
+    {
+      "section": "vib_unit_norm",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "normalization"
+      ],
+      "equals": "unit_norm"
+    },
+    {
+      "section": "vib_unit_norm",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "mass_weighted"
+      ],
+      "equals": false
+    },
+    {
+      "section": "vib_unit_norm",
+      "member": "displacements",
+      "binary_index": [
+        0,
+        1,
+        1
+      ],
+      "equals": 0.5423327585742487,
+      "tol": 1e-12
+    },
+    {
+      "section": "vib_unit_max_atom",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "normalization"
+      ],
+      "equals": "unit_max_atom"
+    },
+    {
+      "section": "vib_unit_max_atom",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "mass_weighted"
+      ],
+      "equals": false
+    },
+    {
+      "section": "vib_unit_max_atom",
+      "member": "displacements",
+      "binary_index": [
+        0,
+        1,
+        1
+      ],
+      "equals": 0.7682212795973759,
+      "tol": 1e-12
+    },
+    {
+      "section": "vib_mass_normalized",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "normalization"
+      ],
+      "equals": "mass_normalized"
+    },
+    {
+      "section": "vib_mass_normalized",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "mass_weighted"
+      ],
+      "equals": false
+    },
+    {
+      "section": "vib_mass_normalized",
+      "member": "displacements",
+      "binary_index": [
+        0,
+        1,
+        1
+      ],
+      "equals": 0.5276474127637079,
+      "tol": 1e-12
+    },
+    {
+      "section": "vib_weighted",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "normalization"
+      ],
+      "equals": "unit_norm"
+    },
+    {
+      "section": "vib_weighted",
+      "member": "metadata",
+      "json_pointer": [
+        "displacement_convention",
+        "mass_weighted"
+      ],
+      "equals": true
+    },
+    {
+      "section": "vib_weighted",
+      "member": "displacements",
+      "binary_index": [
+        0,
+        1,
+        1
+      ],
+      "equals": 0.5297078189373668,
+      "tol": 1e-12
+    },
+    {
+      "section": "spectra_raman",
+      "member": "spectrum",
+      "json_pointer": [
+        "y_units"
+      ],
+      "equals": "angstrom4_per_amu"
+    },
+    {
+      "section": "spectra_ecd",
+      "member": "spectrum",
+      "json_pointer": [
+        "y_units"
+      ],
+      "equals": "esu2_cm2_e-40"
+    },
+    {
+      "section": "spectra_vcd",
+      "member": "spectrum",
+      "json_pointer": [
+        "y_units"
+      ],
+      "equals": "esu2_cm2_e-40"
+    },
+    {
+      "section": "spectra_uvvis",
+      "member": "spectrum",
+      "json_pointer": [
+        "y_units"
+      ],
+      "equals": "l_per_mol_cm"
+    }
+  ]
+}

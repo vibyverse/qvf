@@ -2709,6 +2709,46 @@ def _():
             _err("E_PAYLOAD_SCHEMA"), None)
 
 
+def _vibrations(a: Archive, convention: Any) -> dict:
+    meta = _json({"frequencies": [1600.0], "displacement_convention": convention})
+    data = struct.pack("<9d", *([1.0 / 3.0] * 9))
+    return a.add_section(
+        {"id": "vib", "kind": "vibrations",
+         "members": {"metadata": json_member("vib/metadata.json", meta),
+                     "displacements": binary_member("vib/displacements.bin", data,
+                                                    "float64", [1, 3, 3])}},
+        {"vib/metadata.json": meta, "vib/displacements.bin": data})
+
+
+def _bad_convention(convention: Any, description: str):
+    a = base_archive()
+    _vibrations(a, convention)
+    return (a.to_bytes(), description, _err("E_PAYLOAD_SCHEMA"), None)
+
+
+@case("displacement_convention_contradiction")
+def _():
+    return _bad_convention(
+        {"mass_weighted": True, "normalization": "mass_normalized"},
+        "Mass-weighted displacements that claim mass_normalized, which is defined for "
+        "Cartesian displacements only (spec § 5.5).")
+
+
+@case("displacement_convention_incomplete")
+def _():
+    return _bad_convention(
+        {"normalization": "unit_norm"},
+        "A displacement convention without mass_weighted: the normalization alone does "
+        "not say what the values are (spec § 5.5).")
+
+
+@case("displacement_convention_unknown")
+def _():
+    return _bad_convention(
+        {"mass_weighted": False, "normalization": "largest component"},
+        "A normalization outside the vocabulary of spec § 5.5.")
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []
