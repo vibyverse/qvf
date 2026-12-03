@@ -9,6 +9,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-03
+
 ### Added
 
 - Register the advisory `x_vibeviewer` namespace for vibe-viewer's
