@@ -9,6 +9,14 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Added
+
+- Register the advisory `x_vibeviewer` namespace for vibe-viewer's
+  non-critical `x_vibeviewer.build_recipe` sections: the JSON recipe of a
+  generated geometry (first the polymer builder and the fibre coating),
+  linked by `structure_ref` to the structure it built (vibe-viewer #247). No
+  format, schema, writer or validator change.
+
 ## [0.9.0] - 2026-12-01
 
 ### Added

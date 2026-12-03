@@ -92,6 +92,20 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-03: vibe-viewer build-recipe namespace
+
+Register `x_vibeviewer` for vibe-viewer's non-critical
+`x_vibeviewer.build_recipe` sections (vibe-viewer #247). Registration is
+advisory under spec § 7.3 and records a producer before it ships; it does not
+promote a kind or change the schema, writers or finding codes. The root
+`extensions` declaration carries version `1`, the section's `structure_ref`
+names the structure section the builder made, and its one JSON member
+`recipe` is the builder's recipe object. The recipe's own `schema` field
+(`vibeviewer.polymer-builder/1`, `vibeviewer.polymer-coating/1`) versions its
+contents, which remain vibe-viewer's contract. The structure section stays
+the geometry of record; generic consumers report the section as unsupported
+and open the structure.
+
 ### 2026-11-30: Displacement conventions, and units of orbitals and Raman, ECD and VCD intensities
 
 **Status.** Accepted by the maintainer on 2026-11-30 under "Change process",

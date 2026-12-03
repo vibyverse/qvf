@@ -132,6 +132,12 @@
       "namespace": "x_ascent",
       "owner": "ASCENT",
       "purpose": "Non-critical dataset exchange in x_ascent.dataset, with root extensions declaring version 1. Ordered records batches retain task/reference rows, property identifiers, original units, reference tiers, tolerance windows, citable flags, splits and provenance. The metadata member carries the ascent-dataset/1 schema identifier, record_type, row_count, ordered record_members and a system-to-structure index. Geometries and molecular charge/multiplicity use canonical structure sections; periodic per-cell spin labels remain private records. This namespace adds no canonical field and asserts no dataset-wide SCF energy."
+    },
+    {
+      "namespace": "x_vibeviewer",
+      "owner": "vibe-viewer",
+      "url": "https://vibyverse.com/vibe-viewer/docs/",
+      "purpose": "Provenance of geometries that vibe-viewer's builders generate: x_vibeviewer.build_recipe, not critical, its namespace declared in root extensions with version 1, its structure_ref naming the structure section it built, with one JSON member recipe: the builder's own recipe object, whose schema field names the builder and recipe version (vibeviewer.polymer-builder/1 and vibeviewer.polymer-coating/1 first). A recipe records the method and its citations, every parameter and the seed, so the same vibe-viewer version repeats the build; a polymer recipe also carries the label 'initial unequilibrated geometry'. The structure section stays the geometry of record; a consumer that does not know the namespace lists the section as unsupported and opens the structure. This namespace adds no canonical field."
     }
   ],
   "promotions": [

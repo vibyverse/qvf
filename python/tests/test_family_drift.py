@@ -360,6 +360,18 @@ def test_x_vibesketch_lists_the_members_vibe_sketch_writes():
     assert "thumbnail." not in purpose and "(the scheme as SVG) and" not in purpose
 
 
+
+def test_x_vibeviewer_registers_the_build_recipe_section():
+    with open(os.path.join(ROOT, "registry.json"), encoding="utf-8") as fh:
+        registry = json.load(fh)
+    entry = next(v for v in registry["vendor_namespaces"]
+                 if v["namespace"] == "x_vibeviewer")
+    purpose = entry["purpose"]
+    assert entry["owner"] == "vibe-viewer"
+    for word in ("x_vibeviewer.build_recipe", "not critical", "structure_ref",
+                 "recipe", "version 1", "no canonical field"):
+        assert word in purpose
+
 # --- the family-data archives of the conformance corpus --------------------------
 
 CORPUS = os.path.join(ROOT, "conformance", "corpus")
