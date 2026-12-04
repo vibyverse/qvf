@@ -1,5 +1,10 @@
 # Working on qvf
 
+> **Temporary files:** never create folders in the home directory. Working files that must
+> outlive your session go only in `~/vibyverse-tmp/<YYYY-MM-DD>-<repo>-<topic>/`. A weekly
+> sweep deletes anything there older than 14 days. See
+> [Temporary working folders](#temporary-working-folders).
+
 These are the current agent rules; user instructions take precedence.
 Older workflow prose does not add CI, reviewer or approval gates.
 QVF is the standalone archive format with Python, C++ and JavaScript
@@ -124,8 +129,9 @@ staging folders, fetched outputs under inspection) go only in
 `~/vibyverse-tmp/<YYYY-MM-DD>-<repo>-<topic>/`. Add an `OWNER.md` naming the
 session, its purpose and the issue.
 
-That folder is wiped every week. A task folder whose newest file is older than
-14 days is removed, with no exceptions. Nothing in it counts as evidence. Before
+The folder already exists on the maintainer's workstation, and a sweep runs every Sunday
+at 03:00. It removes each task folder whose newest file is older than 14 days, with no
+exceptions. Nothing in it counts as evidence. Before
 the 14 days are up, move anything that must last to its permanent place:
 this repository, the issue, or the calculation archive. Never let a job,
 configuration, script or issue note depend on a path inside it.
