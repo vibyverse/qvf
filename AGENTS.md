@@ -115,6 +115,21 @@ do not prevent the daily candidate build; never report unverified science as PAS
 - Report security issues privately under [SECURITY.md](SECURITY.md). Preserve
   license and attribution notices; follow the repository's dependency terms.
 
+## Temporary working folders
+
+Never create folders in the home directory (`~/<name>`); this rule comes from the maintainer (3 December 2026).
+Temporary files that end with your session stay in the session's own temporary
+directory. Working files that must outlive the session (handoff, audit or
+staging folders, fetched outputs under inspection) go only in
+`~/vibyverse-tmp/<YYYY-MM-DD>-<repo>-<topic>/`. Add an `OWNER.md` naming the
+session, its purpose and the issue.
+
+That folder is wiped every week. A task folder whose newest file is older than
+14 days is removed, with no exceptions. Nothing in it counts as evidence. Before
+the 14 days are up, move anything that must last to its permanent place:
+this repository, the issue, or the calculation archive. Never let a job,
+configuration, script or issue note depend on a path inside it.
+
 ## Finish the task
 
 Finish the work assigned to your role. For Dev, that means the focused source
