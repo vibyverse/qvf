@@ -1,5 +1,5 @@
-Proposed for the maintainer's decision (GOVERNANCE.md, 2026-12-09 record on
-pore analysis results, #39): three provisional kinds for the results of a
+Accepted as provisional by the maintainer on 2026-12-09 (GOVERNANCE.md,
+record of that date on pore analysis results, #39): three provisional kinds for the results of a
 geometric pore analysis of a periodic structure, each with a required
 `structure_ref`, the probe radius, the atomic radii (a named set or the table
 per element), the method (`grid`, `voronoi` or `monte_carlo` with its

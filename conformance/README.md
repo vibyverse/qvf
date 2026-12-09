@@ -185,7 +185,7 @@ schema engine: `diffraction_powder_length_mismatch.qvf`,
 `diffraction_powder_uncertainties_length_mismatch.qvf` and
 `diffraction_reflections_two_theta_lines_mismatch.qvf`.
 
-The pore analysis kinds of spec § 5.18 (provisional, proposed) have two
+The pore analysis kinds of spec § 5.18 (provisional) have two
 archives. Their values are synthetic: closed-form results of a primitive
 hexagonal lattice of hard argon spheres, not the output of an analysis
 program, and the size distribution is a model that is not derived from the

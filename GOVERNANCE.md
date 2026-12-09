@@ -94,18 +94,19 @@ open. Recording a mistake is part of the process working, not evidence against i
 
 ### 2026-12-09: Pore analysis results
 
-**Status.** Proposed, for the maintainer's decision under "Change process"
-(vibyverse/qvf#39): three new canonical kinds, added directly because a
-reference consumer needs them (vibe-viewer shows supplied pore diameters,
-pore networks, accessible volumes and areas and size distributions next to
-the periodic structure, and so far can only show its own estimate) and no
-carrier exists. Nothing here is accepted yet. The kinds are on `main` as
-provisional so that the decision has a concrete text, schema, corpus and
-implementation to judge; no release carries them, and producers write them
-only once the maintainer has accepted this record and a toolkit release
-includes it. The decisions below are the proposer's and each is open to
-change before acceptance. The acceptance of the powder diffraction kinds
-recorded below does not extend to these.
+**Status.** Accepted as provisional by the maintainer on 2026-12-09 under
+"Change process" (vibyverse/qvf#39): three new canonical kinds, added
+directly because a reference consumer needs them (vibe-viewer shows supplied
+pore diameters, pore networks, accessible volumes and areas and size
+distributions next to the periodic structure, and so far can only show its
+own estimate) and no carrier exists. The kinds are accepted as the text,
+schema, corpus and implementation on `main` describe them. They stay
+provisional (spec § 7.5), so the decisions below stand for now and the
+questions at the end of this record remain open for the provisional period;
+a change to any of them follows the rules for a provisional kind. No release
+carries the kinds yet: producers write them once a toolkit release includes
+them. The Sarkisov and Harrison reference, which the proposal cited from
+memory, was checked against its DOI record on the day of acceptance.
 
 **Proposal.** Three kinds, each with one strict JSON member (spec § 5.18)
 and a section `structure_ref` that the schema requires, appended to
@@ -276,7 +277,8 @@ and a convergence test. The papers were cited from the proposer's knowledge
 of them and from that module's references; the text was not checked against
 a copy of each paper.
 
-**Open questions for the maintainer.**
+**Open questions, kept for the provisional period.** The acceptance did not
+settle these one by one.
 
 (a) *Probe surfaces.* Is `volume.generic` with a label enough, or should a
 sampled void field get a kind (`volume.pore_distance`), a recommended label,

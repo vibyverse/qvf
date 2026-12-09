@@ -86,7 +86,7 @@ packaging, Fortran/platform qualification and fuzzing remain in the
 | Equation of state | ✅ | |
 | Elastic, dielectric, Born charges, stress | ✅ | `properties.elastic`, `properties.dielectric`, `forces.stress` (P06, P14, WP-21, WP-29) |
 | Non-collinear magnetic moments | ✅ | `atom_properties` vector roles (P10, WP-24) |
-| Pore analysis: diameters, volumes and areas, pore network, size distribution | ✅ | `pores.summary`, `pores.network`, `pores.size_distribution`, provisional; proposed 2026-12-09 (#39), not yet accepted or released |
+| Pore analysis: diameters, volumes and areas, pore network, size distribution | ✅ | `pores.summary`, `pores.network`, `pores.size_distribution`, provisional; accepted as provisional 2026-12-09 (#39), not yet released |
 | **Provenance and container** | | |
 | Source, provenance, citations, run record, job spec | ✅ | |
 | FAIR metadata (title, authors, DOI, licence, uuid, created) | ✅ | root `metadata` (P03, WP-20) |

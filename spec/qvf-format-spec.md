@@ -4635,10 +4635,10 @@ that P is invertible or that the structure is periodic.
 Three kinds carry the results of a geometric pore analysis of a periodic
 structure: `pores.summary`, the scalar results; `pores.network`, the pores
 and the windows between them; and `pores.size_distribution`, a pore size
-distribution as a series. All three are **provisional** (§ 7.5) and, beyond
-that, still **proposed**: the maintainer has not yet decided on them
-(GOVERNANCE.md, record of 2026-12-09 on pore analysis results), no release
-carries them, and producers write them only once both have happened. Each
+distribution as a series. All three are **provisional** (§ 7.5), accepted as
+such by the maintainer on 2026-12-09 (GOVERNANCE.md, record of that date on
+pore analysis results). Producers write them once a toolkit release carries
+them. Each
 has one JSON member with a **strict** payload (§ 5.4): only the listed keys
 and keys that begin with `x_`, at the root and in every listed object.
 
@@ -5460,8 +5460,7 @@ These are acknowledged limitations of v1, not defects:
    and the results of indexing or refinement are left to later, additive
    revisions.
 12. **Pore analysis.** `pores.summary`, `pores.network` and
-   `pores.size_distribution` (§ 5.18) are provisional and proposed for the
-   maintainer's decision. They carry scalars, tables and series as JSON. A
+   `pores.size_distribution` (§ 5.18) are provisional. They carry scalars, tables and series as JSON. A
    format-defined fingerprint of the geometry alone (the proposal uses the
    digest of the structure member), per-atom rather than per-element radii,
    a kind or role for probe surfaces and sampled void fields (ordinary
