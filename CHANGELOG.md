@@ -22,9 +22,13 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   `qvf.convert.import_locpot`, `import_elfcar`, `import_outcar`,
   `import_vasprun`, `import_cp2k_cube`, `import_cp2k_xyz`, `import_cp2k_out`.
   `--embed-source` stores an OUTCAR, vasprun.xml or CP2K output verbatim in a
-  `run.record`. Each report names what was not converted. The fixtures are
-  hand-written from the programs' documentation, not program output. No
-  format, schema or validator change.
+  `run.record`. Each report names what was not converted. The VASP fixtures
+  are hand-written from the program's documentation, not program output.
+  The CP2K importers are also tested on real CP2K 2024.1 output (a
+  single-point log, an optimization and an MD trajectory, a density cube
+  written with a stride). A CP2K log written at `PRINT_LEVEL LOW` holds no
+  geometry and is refused with that reason. No format, schema or validator
+  change.
 
 ## [0.9.1] - 2026-12-03
 

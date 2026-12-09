@@ -1181,9 +1181,14 @@ qvf convert run.out --from cp2k-out --to qvf -o run.qvf
 
 Import only, written from the CP2K manual (print keys E_DENSITY_CUBE,
 V_HARTREE_CUBE, ELF_CUBE, MOTION/PRINT/TRAJECTORY, FORCE_EVAL/PRINT/FORCES)
-and documentation. The test fixtures are hand-written, not CP2K output, and
-the layout of the output log is not specified by the manual: check a
-conversion of a real calculation against the numbers in its files.
+and documentation. The importers are tested on hand-written files and on
+real output of CP2K 2024.1: a single-point log at `PRINT_LEVEL MEDIUM`, an
+optimization and an MD trajectory, and a density cube written with a stride
+(`python/tests/fixtures/cp2k/cp2k-2024.1`). Other versions and print levels
+are not covered, and the layout of the output log is not specified by the
+manual: check a conversion against the numbers in its files. A log written
+at `PRINT_LEVEL LOW` prints no coordinates; it is refused with that reason,
+and the run's `*-pos-1.xyz` trajectory is the file to convert.
 
 **Cube.** A CP2K cube samples the whole cell without a repeated end plane,
 also when written with STRIDE, so the cell is each voxel vector times its

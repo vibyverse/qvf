@@ -230,7 +230,10 @@ def import_cp2k_out(source, destination, *, embed_source=False):
                 if key in text:
                     unread.add(name)
     if not atoms:
-        raise ValueError("CP2K output has no 'ATOMIC COORDINATES IN angstrom' block")
+        raise ValueError(
+            "CP2K output has no 'ATOMIC COORDINATES IN angstrom' block, so it holds no "
+            "geometry to convert. CP2K prints that block at PRINT_LEVEL MEDIUM or higher, "
+            "not at LOW; convert the run's trajectory file (*-pos-1.xyz, cp2k-xyz) instead")
     stated = periodicity is not None
     axes = _PERIODIC.get(periodicity or "NONE")
     pbc = [axis in axes for axis in "xyz"]
