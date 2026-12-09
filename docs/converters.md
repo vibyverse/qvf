@@ -1278,20 +1278,58 @@ FORCE_EVAL/DFT/PRINT/PDOS of the
 [CP2K 2024.1 manual](https://manual.cp2k.org/cp2k-2024_1-branch/CP2K_INPUT/FORCE_EVAL/DFT/PRINT/PDOS.html):
 one file per atomic kind, further virtual states with `NLUMO`, one column
 per angular-momentum component instead of one per shell with `COMPONENTS`,
-and one more file per `&LDOS` section, whose `LIST` selects atoms. The
-importer is tested on unmodified files of CP2K 2024.1
-(`python/tests/fixtures/cp2k/cp2k-2024.1-pdos`): a closed-shell Γ-point run
-with and without `COMPONENTS`, an `&LDOS` list and a spin-polarised
-molecule. Other versions are not covered, and a layout that differs from
-the one below is refused.
+and one more file per `&LDOS` section, whose `LIST` selects atoms. In
+CP2K 2026.2 the section is
+[FORCE_EVAL/DFT/PRINT/DOS/PDOS](https://manual.cp2k.org/cp2k-2026_2-branch/CP2K_INPUT/FORCE_EVAL/DFT/PRINT/DOS/PDOS.html).
 
-**What a file holds.** Line 1 names the kind (`for atomic kind Si`) or the
-list (`for list 1 of 1 atoms`), the iteration step and `E(Fermi)` in a.u.
-Line 2 names the columns. Each further line is one state: its number, its
-eigenvalue in a.u. (hartree), its occupation, and one projection per column
-(`s p d …`, or `s py pz px d-2 … d+2 …` with `COMPONENTS`). The projections
-of a state over all columns of all kinds sum to 1. The spin of a file is
-in its name only: `…-ALPHA_k1-1.pdos` and `…-BETA_k1-1.pdos`.
+Two versions are covered, each on real files:
+
+| CP2K | Tested on | Fixtures |
+|---|---|---|
+| 2024.1 | a closed-shell Γ-point run with and without `COMPONENTS`, an `&LDOS` list, a spin-polarised molecule | `python/tests/fixtures/cp2k/cp2k-2024.1-pdos`, unmodified |
+| 2026.2 | a closed-shell Γ-point run with four kinds, one column per shell | `python/tests/fixtures/cp2k/cp2k-2026.2-pdos`, cut from the real files |
+
+For 2026.2 no `COMPONENTS`, `&LDOS` or spin-polarised file was available.
+Whether that version names the component columns, the list files or the
+spin files as 2024.1 does is therefore not known here and not assumed: a
+component label the importer does not know becomes a channel with its
+label only, and spin is still read from `ALPHA_` / `BETA_` in the file
+name, so spin files named otherwise are refused, not misread. Other
+versions are not covered. The layout is recognised by what the header
+lines say, and a header in neither form below is refused with a message
+that names both.
+
+**What a file holds.** Each line after the header is one state: its
+number, its eigenvalue in a.u. (hartree), its occupation, and one
+projection per column (`s p d …`, or `s py pz px d-2 … d+2 …` with
+`COMPONENTS`). The projections of a state over all columns of all kinds sum
+to 1. The spin of a file is in its name only: `…-ALPHA_k1-1.pdos` and
+`…-BETA_k1-1.pdos`. The header has one of two forms:
+
+| | CP2K 2024.1 | CP2K 2026.2 |
+|---|---|---|
+| line 1 | kind (`for atomic kind Si`) or list (`for list 1 of 1 atoms`), iteration step, `E(Fermi) = … a.u.` | kind or list and iteration step |
+| line 2 | columns: `MO Eigenvalue [a.u.] Occupation`, then the projections | `# E(Fermi) = … a.u. = … eV` |
+| line 3 | first state | `# E(HOCO)  = … a.u. = … eV` |
+| line 4 | | columns: `MO Energy[a.u.] Occupation Total`, then the projections |
+
+**`Total` and `E(HOCO)` (CP2K 2026.2).** `Total` is the sum of the row's
+projection columns, that is the weight of the state on the atoms of the
+kind. The importer checks this for every state to the printed eight
+decimals and refuses a file where it fails; `Total` is not a channel
+(`columns_not_converted`). The report gives the range over the states of
+the sum of the kind files' `Total` values (`kind_totals_sum`); it is 1 when
+every kind of the run is given. `E(HOCO)` is the highest eigenvalue with a
+non-zero occupation: the manual page does not define it, the CP2K source
+(`src/qs_pdos.F`) computes it that way, and the report says whether it
+holds in the files (`hoco_is_highest_occupied_eigenvalue`). In the tested
+run it equals `E(Fermi)`. They can differ, for instance with smearing,
+where `E(Fermi)` is the chemical potential. The energy zero is always
+`E(Fermi)`, because the DOS kinds reference their energies to the Fermi
+energy (spec § 5.6); `E(HOCO)` is in the report only
+(`hoco_energy_hartree`). The eV values of the two header lines are checked
+against the a.u. values and not used: the importer converts with its own
+hartree-to-eV factor, which differs from CP2K's in the sixth decimal.
 
 **Why the curves are broadened.** A `.pdos` file is a list of states with
 weights. `dos.projected` and `dos.total` are curves: `energies` is an
@@ -1346,9 +1384,9 @@ members (α first), not a channel field.
 
 **One run per call.** Give every file of the run: all kinds, any lists,
 and both spin files. The importer refuses files that do not belong
-together, with the reason: a different iteration step; within one spin, a
-different number of states, different eigenvalues, occupations or
-`E(Fermi)`; a kind or list given twice; names with and without `ALPHA_` /
+together, with the reason: a different iteration step or header layout;
+within one spin, a different number of states, different eigenvalues,
+occupations, `E(Fermi)` or `E(HOCO)`; a kind or list given twice; names with and without `ALPHA_` /
 `BETA_`; one spin without the other; spin files with different kinds or
 columns.
 
@@ -1367,6 +1405,7 @@ with exactly one structure. Its structure is copied and the sections refer
 to it. The importer cannot check that the geometry belongs to the run.
 
 Not converted: the state numbers (the states keep their order), the
+`Total` column and `E(HOCO)` of a CP2K 2026.2 file, the
 occupations when the `states` section is not written, the atoms of an LDOS
 list, the CP2K version (the files do not state it), and the files of an
 `&R_LDOS` section. The report lists each source file with its SHA-256.

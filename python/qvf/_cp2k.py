@@ -11,7 +11,10 @@ energy in hartree and its forces in hartree/bohr. Content that is not
 converted is named in the report of each importer. The projected-DOS files
 (FORCE_EVAL/DFT/PRINT/PDOS with NLUMO, COMPONENTS and LDOS; CP2K 2024.1 manual,
 https://manual.cp2k.org/cp2k-2024_1-branch/CP2K_INPUT/FORCE_EVAL/DFT/PRINT/PDOS.html)
-state their eigenvalues and Fermi energy in a.u.
+state their eigenvalues and Fermi energy in a.u. Two header layouts are read,
+that of CP2K 2024.1 and that of CP2K 2026.2 (PRINT/DOS/PDOS: E(Fermi) and
+E(HOCO) lines and a Total column); E(HOCO) is the highest eigenvalue with a
+non-zero occupation (CP2K source, src/qs_pdos.F).
 """
 from __future__ import annotations
 
@@ -298,6 +301,24 @@ _PDOS_KIND = re.compile(
 _PDOS_LIST = re.compile(
     rf"#\s*Projected DOS for list\s+([0-9]+)\s+of\s+([0-9]+)\s+atoms\s*,\s*at iteration step "
     rf"i\s*=\s*([0-9]+)\s*,\s*E\(Fermi\)\s*=\s*({_FLOAT})\s+a\.u\.\s*")
+# CP2K 2026.2 writes the Fermi energy on a line of its own, an E(HOCO) line and
+# a Total column before the projections.
+_PDOS_KIND_HEAD = re.compile(
+    r"#\s*Projected DOS for atomic kind\s+(\S+)\s+at iteration step i\s*=\s*([0-9]+)\s*")
+_PDOS_LIST_HEAD = re.compile(
+    r"#\s*Projected DOS for list\s+([0-9]+)\s+of\s+([0-9]+)\s+atoms\s*,\s*at iteration step "
+    r"i\s*=\s*([0-9]+)\s*")
+_PDOS_LEVEL = r"#\s*E\({}\)\s*=\s*(" + _FLOAT + r")\s+a\.u\.\s*=\s*(" + _FLOAT + r")\s+eV\s*"
+_PDOS_FERMI = re.compile(_PDOS_LEVEL.format("Fermi"))
+_PDOS_HOCO = re.compile(_PDOS_LEVEL.format("HOCO"))
+_PDOS_LAYOUTS = (
+    "the CP2K 2024.1 form: '# Projected DOS for atomic kind K at iteration step i = N, "
+    "E(Fermi) = value a.u.' (or 'for list L of M atoms, at iteration step ...'), then "
+    "'# MO Eigenvalue [a.u.] Occupation' and the projection columns; or the CP2K 2026.2 "
+    "form: '# Projected DOS for atomic kind K at iteration step i = N' (or 'for list L of M "
+    "atoms, at iteration step i = N'), '# E(Fermi) = value a.u. = value eV', '# E(HOCO) = "
+    "value a.u. = value eV', then '# MO Energy[a.u.] Occupation Total' and the projection "
+    "columns")
 _PDOS_SPIN = re.compile(r"(ALPHA|BETA)_(?:k|list)[0-9]+-[0-9]+\.pdos")
 _PDOS_L = "spdfghi"
 # Real solid harmonics in the order m = -l..l (spec Appendix A.2): a p shell is y, z, x.
@@ -322,47 +343,83 @@ def _pdos_column(name):
     return None, None
 
 
+def _pdos_level(match, name, what):
+    """The a.u. value of an 'E(...) = x a.u. = y eV' line, after checking that
+    the two printed values agree to their six decimals."""
+    hartree, ev = _number(match.group(1)), _number(match.group(2))
+    if abs(hartree * HARTREE_IN_EV - ev) > 2e-5:
+        raise ValueError(f"CP2K .pdos file {name!r}: the a.u. and eV values of {what} disagree")
+    return hartree
+
+
 def _pdos_file(path):
     raw, entry = _source(path)
     name = entry["filename"]
     lines = raw.decode("utf-8").splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
-    if len(lines) < 3:
-        raise ValueError(f"CP2K .pdos file {name!r} needs two header lines and a state")
+    refusal = f"CP2K .pdos file {name!r} has a header this importer does not know. It reads " \
+        + _PDOS_LAYOUTS
+    if not lines:
+        raise ValueError(refusal)
     kind, by_list = _PDOS_KIND.fullmatch(lines[0]), _PDOS_LIST.fullmatch(lines[0])
-    if kind:
-        target = {"kind": kind.group(1)}
-        step, fermi = kind.group(2), kind.group(3)
-    elif by_list:
-        target = {"list": int(by_list.group(1)), "atoms": int(by_list.group(2))}
-        step, fermi = by_list.group(3), by_list.group(4)
+    kind_head, list_head = _PDOS_KIND_HEAD.fullmatch(lines[0]), _PDOS_LIST_HEAD.fullmatch(lines[0])
+    hoco = None
+    if kind or by_list:
+        layout, first = "single-line", 2
+        if kind:
+            target, step, fermi = {"kind": kind.group(1)}, kind.group(2), kind.group(3)
+        else:
+            target = {"list": int(by_list.group(1)), "atoms": int(by_list.group(2))}
+            step, fermi = by_list.group(3), by_list.group(4)
+        fermi = _number(fermi)
+        expected = ["#", "MO", "Eigenvalue", "[a.u.]", "Occupation"]
+    elif kind_head or list_head:
+        layout, first = "multi-line", 4
+        if kind_head:
+            target, step = {"kind": kind_head.group(1)}, kind_head.group(2)
+        else:
+            target = {"list": int(list_head.group(1)), "atoms": int(list_head.group(2))}
+            step = list_head.group(3)
+        levels = [pattern.fullmatch(line)
+                  for pattern, line in zip((_PDOS_FERMI, _PDOS_HOCO), lines[1:3])]
+        if len(levels) != 2 or not all(levels):
+            raise ValueError(refusal)
+        fermi = _pdos_level(levels[0], name, "E(Fermi)")
+        hoco = _pdos_level(levels[1], name, "E(HOCO)")
+        expected = ["#", "MO", "Energy[a.u.]", "Occupation", "Total"]
     else:
-        raise ValueError(
-            f"CP2K .pdos file {name!r}: the first line must be '# Projected DOS for atomic "
-            "kind K at iteration step i = N, E(Fermi) = value a.u.' or '# Projected DOS for "
-            "list L of M atoms, at iteration step i = N, E(Fermi) = value a.u.'")
-    head = lines[1].split()
-    if head[:5] != ["#", "MO", "Eigenvalue", "[a.u.]", "Occupation"] or len(head) < 6:
-        raise ValueError(f"CP2K .pdos file {name!r}: the second line must be '# MO Eigenvalue "
-                         "[a.u.] Occupation' followed by the projection columns")
-    columns = head[5:]
-    if len(set(columns)) != len(columns):
+        raise ValueError(refusal)
+    if len(lines) <= first:
+        raise ValueError(f"CP2K .pdos file {name!r} needs its header lines and a state")
+    head = lines[first - 1].split()
+    if head[:len(expected)] != expected or len(head) <= len(expected):
+        raise ValueError(refusal)
+    columns = head[len(expected):]
+    if len(set(columns)) != len(columns) or "Total" in columns:
         raise ValueError(f"CP2K .pdos file {name!r} repeats a column label")
-    indices, eigenvalues, occupations, weights = [], [], [], []
-    for line in lines[2:]:
+    extra = 1 if layout == "multi-line" else 0
+    indices, eigenvalues, occupations, weights, totals = [], [], [], [], []
+    for line in lines[first:]:
         tokens = line.split()
-        if len(tokens) != 3 + len(columns) or not tokens[0].isdigit():
+        if len(tokens) != 3 + extra + len(columns) or not tokens[0].isdigit():
             raise ValueError(f"CP2K .pdos file {name!r}: each state needs an MO index, an "
-                             f"eigenvalue, an occupation and {len(columns)} projections")
+                             f"eigenvalue, an occupation and {extra + len(columns)} projections")
         indices.append(int(tokens[0]))
         eigenvalues.append(_number(tokens[1]))
         occupations.append(_number(tokens[2]))
-        weights.append([_number(t) for t in tokens[3:]])
+        weights.append([_number(t) for t in tokens[3 + extra:]])
+        if extra:
+            # Total is the sum of the row's projections, each printed to eight decimals.
+            totals.append(_number(tokens[3]))
+            if abs(totals[-1] - sum(weights[-1])) > 0.5e-8 * (len(columns) + 1) + 1e-12:
+                raise ValueError(f"CP2K .pdos file {name!r}: the Total of state {tokens[0]} is "
+                                 "not the sum of its projection columns")
     spin = _PDOS_SPIN.search(name)
     return {"entry": entry, "name": name, "target": target, "step": int(step),
-            "fermi": _number(fermi), "columns": columns, "indices": indices,
-            "eigenvalues": eigenvalues, "occupations": occupations, "weights": weights,
+            "fermi": fermi, "hoco": hoco, "layout": layout, "columns": columns,
+            "indices": indices, "eigenvalues": eigenvalues, "occupations": occupations,
+            "weights": weights, "totals": totals or None,
             "spin": spin.group(1).lower() if spin else None}
 
 
@@ -412,6 +469,10 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
     if any(f["step"] != first["step"] for f in files):
         raise ValueError("CP2K .pdos files are from different runs: the iteration step differs "
                          "(" + ", ".join(f"{f['name']}: {f['step']}" for f in files) + ")")
+    if any(f["layout"] != first["layout"] for f in files):
+        raise ValueError("CP2K .pdos files are from different runs: their header layouts "
+                         "differ (" + ", ".join(f"{f['name']}: {f['layout']}" for f in files)
+                         + ")")
     tagged = [f["spin"] for f in files]
     if any(tagged) and not all(tagged):
         raise ValueError("CP2K .pdos files mix names with and without ALPHA_/BETA_; the spin "
@@ -425,7 +486,7 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
         for f in group[1:]:
             for key, what in (("indices", "MO count or numbering"),
                               ("eigenvalues", "eigenvalues"), ("occupations", "occupations"),
-                              ("fermi", "Fermi energy")):
+                              ("fermi", "Fermi energy"), ("hoco", "E(HOCO)")):
                 if f[key] != head[key]:
                     raise ValueError(f"CP2K .pdos files are from different runs: the {what} of "
                                      f"{f['name']!r} and {head['name']!r} differ")
@@ -457,6 +518,19 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
             channels.append(channel)
     n_spin, n_channels = len(spins), len(channels)
     fermi_by_spin = [group[0]["fermi"] for group in groups]
+    hoco_by_spin = highest_occupied = kind_totals = None
+    if first["layout"] == "multi-line":
+        hoco_by_spin = [group[0]["hoco"] for group in groups]
+        # CP2K prints E(HOCO) beside E(Fermi); say whether it is what its name suggests.
+        highest_occupied = [
+            any(o > 0 for o in group[0]["occupations"]) and group[0]["hoco"] == max(
+                e for e, o in zip(group[0]["eigenvalues"], group[0]["occupations"]) if o > 0)
+            for group in groups]
+        sums = [sum(f["totals"][state] for f in group if "kind" in f["target"])
+                for group in groups for state in range(len(group[0]["indices"]))
+                if any("kind" in f["target"] for f in group)]
+        if sums:
+            kind_totals = {"min": min(sums), "max": max(sums)}
     fermi = max(fermi_by_spin)                         # hartree; see docs/converters.md
     fermi_ev = fermi * HARTREE_IN_EV
     levels = [[(e - fermi) * HARTREE_IN_EV for e in group[0]["eigenvalues"]] for group in groups]
@@ -545,7 +619,13 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
         "channels": [c["label"] for c in channels],
         "columns_without_angular_momentum": unknown,
         "columns_not_converted": ["MO (the states keep their order, not their numbers)"]
-        + ([] if keep_states else ["Occupation"]),
+        + ([] if keep_states else ["Occupation"])
+        + (["Total (the sum of the file's projection columns, checked for every state)"]
+           if first["layout"] == "multi-line" else []),
+        "header_layout": first["layout"],
+        "hoco_energy_hartree": hoco_by_spin,
+        "hoco_is_highest_occupied_eigenvalue": highest_occupied,
+        "kind_totals_sum": kind_totals,
         "fermi_energy_hartree": fermi_by_spin, "fermi_energy_ev": fermi_ev,
         "fermi_reference": "E(Fermi) of the files" if len(set(fermi_by_spin)) == 1
         else "the higher E(Fermi) of the two spin files",
@@ -558,7 +638,8 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
                  "LDOS list, ALPHA and BETA files of a spin-polarised run). A file lists "
                  "states, not a curve; dos.projected and dos.total are sampled curves, so "
                  "each state is broadened with a normalised Gaussian of the reported width "
-                 "on the reported grid, energies in eV relative to the Fermi energy. A "
+                 "on the reported grid, energies in eV relative to E(Fermi) of the files, "
+                 "also when they state an E(HOCO). A "
                  "state counts once per file row: the curves of a closed-shell file are not "
                  "doubled for spin. The spin of a file is read from ALPHA_ or BETA_ in its "
                  "name; the files state it nowhere else. A kind's channel sums over the "

@@ -1,11 +1,13 @@
 """The CP2K projected-DOS importer on real CP2K 2024.1 files (qvf.convert, issue #41).
 
-fixtures/cp2k/cp2k-2024.1-pdos holds unmodified .pdos files; its README
-describes the runs. The expected numbers are read off those files: the tests
+fixtures/cp2k/cp2k-2024.1-pdos holds unmodified .pdos files and
+fixtures/cp2k/cp2k-2026.2-pdos files cut from real CP2K 2026.2 output; their
+READMEs describe the runs and the cut. The expected numbers are read off those files: the tests
 check that the importer keeps what CP2K printed, not that the calculation
 is right.
 """
 import json
+import os
 from pathlib import Path
 import struct
 
@@ -25,6 +27,13 @@ LDOS = [REAL/'Si-ldos-k1-1.pdos', REAL/'Si-ldos-list1-1.pdos']
 ALPHA = REAL/'O2-triplet-pdos-ALPHA_k1-1.pdos'
 BETA = REAL/'O2-triplet-pdos-BETA_k1-1.pdos'
 COMPONENTS = ['s', 'py', 'pz', 'px', 'd-2', 'd-1', 'd0', 'd+1', 'd+2']
+MOF5 = [CP2K/'cp2k-2026.2-pdos'/f'mof5-cut-k{k}-1.pdos' for k in (1, 2, 3, 4)]
+MOF5_CHANNELS = ['Zn s', 'Zn p', 'Zn d', 'Zn f', 'O s', 'O p', 'O d', 'C s', 'C p', 'C d',
+                 'H s', 'H p']
+# The uncut files of the MOF-5 run, when this machine has them.
+MOF5_ORIGINAL = Path(os.environ.get(
+    'QVF_CP2K_MOF5_PDOS_DIR',
+    Path.home()/'gitlab'/'articles'/'vibe-viewer-article'/'build'/'freeze'/'runs'/'mof5'/'final'))
 
 
 def table(path):
@@ -231,11 +240,11 @@ def test_unexpected_layouts_are_refused(tmp_path):
     text = SI.read_text()
     out = tmp_path/'no.qvf'
     for changed, reason in (
-            (text.replace('a.u.\n', 'eV\n', 1), 'first line must be'),
-            (text.replace('Eigenvalue [a.u.]', 'Eigenvalue [eV]'), 'second line must be'),
+            (text.replace('a.u.\n', 'eV\n', 1), 'CP2K 2024.1 form.*CP2K 2026.2 form'),
+            (text.replace('Eigenvalue [a.u.]', 'Eigenvalue [eV]'), 'header this importer does'),
             (text.replace('  0.29034224', ''), 'each state needs'),
             (text.replace('  p  ', '  s  '), 'repeats a column label'),
-            ('\n'.join(text.splitlines()[:2]) + '\n', 'two header lines and a state')):
+            ('\n'.join(text.splitlines()[:2]) + '\n', 'its header lines and a state')):
         with pytest.raises(ValueError, match=reason):
             import_cp2k_pdos(write(tmp_path, 'bad-k1-1.pdos', changed), out)
     for options, reason in (({'broadening': 0}, 'positive Gaussian width'),
@@ -315,3 +324,108 @@ def test_cli_takes_the_files_of_one_run(tmp_path, capsys):
                  '-o', str(tmp_path/'no.qvf')]) == 2
     assert 'apply only to cp2k-pdos import' in capsys.readouterr().err
     assert not (tmp_path/'no.qvf').exists()
+
+
+def new_table(path):
+    """(eigenvalues, occupations, totals, weight rows) of a CP2K 2026.2 file."""
+    rows = [line.split() for line in path.read_text().splitlines()[4:]]
+    return ([float(r[1]) for r in rows], [float(r[2]) for r in rows],
+            [float(r[3]) for r in rows], [[float(v) for v in r[4:]] for r in rows])
+
+
+def test_cp2k_2026_header_with_hoco_and_total_column(tmp_path):
+    out = tmp_path/'mof5.qvf'
+    report = import_cp2k_pdos(MOF5, out)
+    assert run(out)['ok'] and report['findings'] == []
+    assert report['header_layout'] == 'multi-line'
+    assert report['sections'] == ['dos_total', 'dos_projected', 'states']
+    assert report['n_spin'] == 1 and report['states'] == [40]
+    # Total is not a channel; the report says it was checked and not converted.
+    assert report['channels'] == MOF5_CHANNELS
+    assert report['columns'] == {'Zn': ['s', 'p', 'd', 'f'], 'O': ['s', 'p', 'd'],
+                                 'C': ['s', 'p', 'd'], 'H': ['s', 'p']}
+    assert any(item.startswith('Total') for item in report['columns_not_converted'])
+    # E(Fermi) =    -0.184562 a.u.; E(HOCO) the same, the eigenvalue of state 234.
+    assert report['fermi_energy_hartree'] == [-0.184562]
+    assert report['hoco_energy_hartree'] == [-0.184562]
+    assert report['hoco_is_highest_occupied_eigenvalue'] == [True]
+    assert report['fermi_energy_ev'] == pytest.approx(-0.184562 * HARTREE_IN_EV, abs=1e-12)
+    # CP2K prints -5.022195 eV with its own conversion factor.
+    assert report['fermi_energy_ev'] == pytest.approx(-5.022195, abs=2e-5)
+    # The Total columns of the four kinds sum to 1 for every state, to the printed digits.
+    assert report['kind_totals_sum']['min'] == pytest.approx(1, abs=2.5e-8)
+    assert report['kind_totals_sum']['max'] == pytest.approx(1, abs=2.5e-8)
+    tables = [new_table(path) for path in MOF5]
+    for state in range(40):
+        assert sum(t[2][state] for t in tables) == pytest.approx(1, abs=2.5e-8)
+        for _, _, totals, weights in tables:
+            assert sum(weights[state]) == pytest.approx(totals[state], abs=3e-8)
+    step = report['broadening']['step_ev']
+    with Reader(out) as reader:
+        section = next(s for s in reader.raw_manifest['sections'] if s['id'] == 'dos_projected')
+        (_, n_channels, n), curves = floats(reader, 'dos_projected', 'projections')
+        _, total = floats(reader, 'dos_total', 'dos')
+        _, eigenvalues = floats(reader, 'states', 'eigenvalues')
+        shape, projections = floats(reader, 'states', 'projections')
+    assert n_channels == 12 and shape == [1, 1, 40, 12]
+    assert [(c['label'], c['l'], c['x_cp2k_kind']) for c in section['channels']][:5] == [
+        ('Zn s', 0, 'Zn'), ('Zn p', 1, 'Zn'), ('Zn d', 2, 'Zn'), ('Zn f', 3, 'Zn'), ('O s', 0, 'O')]
+    assert eigenvalues == [e * HARTREE_IN_EV for e in tables[0][0]]
+    assert projections == [w for state in range(40) for t in tables for w in t[3][state]]
+    columns = [[row[c] for row in t[3]] for t in tables for c in range(len(t[3][0]))]
+    for c, column in enumerate(columns):
+        assert integral(curves[c * n:(c + 1) * n], step) == pytest.approx(sum(column), rel=1e-5)
+    assert integral(total, step) == pytest.approx(40, rel=1e-5)
+
+
+def test_cp2k_2026_layout_refusals(tmp_path):
+    text = MOF5[3].read_text()
+    out = tmp_path/'no.qvf'
+    both = 'CP2K 2024.1 form.*CP2K 2026.2 form'
+    for changed, reason in (
+            (text.replace('# E(HOCO)', '# E(LUCO)'), both),
+            (text.replace('# E(HOCO)  =    -0.184562 a.u. =    -5.022195 eV\n', ''), both),
+            (text.replace('Energy[a.u.]', 'Energy[eV]'), both),
+            (text.replace('  Total  ', '  Sum    '), both),
+            (text.replace('=    -5.022195 eV', '=    -5.122195 eV', 1),
+             'a.u. and eV values of E\\(Fermi\\) disagree'),
+            (text.replace('0.00748438', '0.00748538', 1),
+             'Total of state 1 is not the sum of its projection columns'),
+            ('\n'.join(text.splitlines()[:4]) + '\n', 'its header lines and a state')):
+        assert changed != text
+        with pytest.raises(ValueError, match=reason):
+            import_cp2k_pdos(write(tmp_path, 'bad-k4-1.pdos', changed), out)
+    with pytest.raises(ValueError, match='different runs: their header layouts differ'):
+        import_cp2k_pdos([SI, MOF5[3]], out)
+    with pytest.raises(ValueError, match=r'different runs: the E\(HOCO\)'):
+        import_cp2k_pdos([MOF5[0], write(tmp_path, 'other-k4-1.pdos', text.replace(
+            '# E(HOCO)  =    -0.184562 a.u. =    -5.022195 eV',
+            '# E(HOCO)  =    -0.184563 a.u. =    -5.022222 eV'))], out)
+    assert not out.exists()
+
+
+def test_a_single_line_header_reports_no_hoco_or_total(tmp_path):
+    report = import_cp2k_pdos(SI, tmp_path/'si.qvf')
+    assert report['header_layout'] == 'single-line'
+    assert report['hoco_energy_hartree'] is None and report['kind_totals_sum'] is None
+    assert report['hoco_is_highest_occupied_eigenvalue'] is None
+
+
+@pytest.mark.skipif(not all((MOF5_ORIGINAL/f'mof5-final-k{k}-1.pdos').is_file()
+                            for k in (1, 2, 3, 4)),
+                    reason='the uncut CP2K 2026.2 MOF-5 .pdos files are not on this machine')
+def test_the_uncut_mof5_files_convert(tmp_path):
+    sources = [MOF5_ORIGINAL/f'mof5-final-k{k}-1.pdos' for k in (1, 2, 3, 4)]
+    out = tmp_path/'mof5.qvf'
+    report = import_cp2k_pdos(sources, out)
+    assert run(out)['ok'] and report['findings'] == []
+    assert report['header_layout'] == 'multi-line' and report['channels'] == MOF5_CHANNELS
+    assert report['sections'] == ['dos_total', 'dos_projected', 'states']
+    tables = [new_table(path) for path in sources]
+    states = len(tables[0][0])
+    assert report['states'] == [states] and states > 40
+    for state in range(states):
+        assert sum(t[2][state] for t in tables) == pytest.approx(1, abs=2.5e-8)
+    assert report['kind_totals_sum']['min'] == pytest.approx(1, abs=2.5e-8)
+    assert report['kind_totals_sum']['max'] == pytest.approx(1, abs=2.5e-8)
+    assert report['hoco_is_highest_occupied_eigenvalue'] == [True]

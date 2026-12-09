@@ -218,7 +218,15 @@ member is a question for a later proposal, not for a converter.
 This is an additive converter API, not a new on-disk contract. QVF v1, the
 schema, registry, generated tables, validators, finding codes and
 conformance corpus are unchanged; a toolkit release remains separate. The
-importer is tested on unmodified CP2K 2024.1 files. See the
+importer is tested on unmodified CP2K 2024.1 files and, since a follow-up
+of the same day, on files cut from a real CP2K 2026.2 run. That version
+writes `E(Fermi)` on its own line, an `E(HOCO)` line and a `Total` column;
+the importer reads both layouts by what the header lines say. `Total` is
+the sum of a row's projections: it is checked and not stored. `E(HOCO)` is
+reported and not stored, and the energy zero remains `E(Fermi)`, which is
+what spec § 5.6 references the energies to. For 2026.2 no `COMPONENTS`,
+`&LDOS` or spin-polarised file was available, so its naming of those is
+not assumed. See the
 [CP2K projected DOS](docs/converters.md#cp2k-projected-dos-pdos-files-unreleased)
 section of the converter guide.
 
