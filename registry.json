@@ -148,14 +148,14 @@
       "from": null,
       "promoted_in": "1 (2026-12)",
       "status": "provisional",
-      "note": "Proposed for maintainer decision (GOVERNANCE.md, record of 2026-12-09, vibyverse/qvf#38; Change process: clear ecosystem need + reference consumer). One powder diffraction pattern as a series in one strict JSON payload: origin (measured or calculated), radiation (X-ray, neutron or electron, with its wavelengths in ångström and line ratios), an x axis in 2θ (degrees), q (1/ångström) or d (ångström), an intensity convention (counts, counts per second, normalized with its rule, arbitrary), raw or processed values with the processing steps, optional per-point uncertainties, the source of a measurement and the assumptions of a calculation. Units are fixed by the axis quantity and by the field names."
+      "note": "Accepted as provisional by maintainer decision of 2026-12-09 (GOVERNANCE.md, record of that date, vibyverse/qvf#38; Change process: clear ecosystem need + reference consumer). One powder diffraction pattern as a series in one strict JSON payload: origin (measured or calculated), radiation (X-ray, neutron or electron, with its wavelengths in ångström and line ratios), an x axis in 2θ (degrees), q (1/ångström) or d (ångström), an intensity convention (counts, counts per second, normalized with its rule, arbitrary), raw or processed values with the processing steps, optional per-point uncertainties, the source of a measurement and the assumptions of a calculation. Units are fixed by the axis quantity and by the field names."
     },
     {
       "kind": "diffraction.reflections",
       "from": null,
       "promoted_in": "1 (2026-12)",
       "status": "provisional",
-      "note": "Proposed for maintainer decision with diffraction.powder (vibyverse/qvf#38). The reflection table of a calculated pattern in one strict JSON payload: Miller indices in a stated cell basis (the cell of the structure the required structure_ref names, or that cell transformed by a 3 x 3 matrix), and per row the d spacing, 2θ at each radiation line, multiplicity, equivalents, |F|², Lorentz-polarization factor, integrated intensity, a group id for coincident reflections and an extinction flag, with the radiation and the calculation assumptions."
+      "note": "Accepted as provisional with diffraction.powder by maintainer decision of 2026-12-09 (vibyverse/qvf#38). The reflection table of a calculated pattern in one strict JSON payload: Miller indices in a stated cell basis (the cell of the structure the required structure_ref names, or that cell transformed by a 3 x 3 matrix), and per row the d spacing, 2θ at each radiation line, multiplicity, equivalents, |F|², Lorentz-polarization factor, integrated intensity, a group id for coincident reflections and an extinction flag, with the radiation and the calculation assumptions."
     },
     {
       "kind": "energy_decomposition",

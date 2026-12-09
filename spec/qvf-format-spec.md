@@ -4431,10 +4431,9 @@ interaction.
 
 Two kinds carry powder diffraction: `diffraction.powder`, one pattern as a
 series, and `diffraction.reflections`, the reflection table of a calculated
-pattern. Both are **provisional** (§ 7.5) and, beyond that, still
-**proposed**: the maintainer has not yet decided on them (GOVERNANCE.md,
-record of 2026-12-09), no release carries them, and producers write them
-only once both have happened. Each has one JSON member with a **strict** payload
+pattern. Both are **provisional** (§ 7.5), accepted as such by the
+maintainer on 2026-12-09 (GOVERNANCE.md, record of that date). Producers
+write them once a toolkit release carries them. Each has one JSON member with a **strict** payload
 (§ 5.4): only the listed keys and keys that begin with `x_`, at the root and
 in every listed object.
 
@@ -5163,8 +5162,7 @@ These are acknowledged limitations of v1, not defects:
    fixes its units by field name, as `spectra.epr` does with MHz (§ 5.4). A
    later revision may add names, which is an additive change.
 11. **Powder diffraction.** `diffraction.powder` and
-   `diffraction.reflections` (§ 5.17) are provisional and proposed for the
-   maintainer's decision. They carry series and tables as JSON; a binary
+   `diffraction.reflections` (§ 5.17) are provisional. They carry series and tables as JSON; a binary
    member for very long patterns, a reference from a table to its pattern,
    intensities per radiation line, single-crystal and two-dimensional data,
    and the results of indexing or refinement are left to later, additive

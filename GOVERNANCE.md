@@ -94,16 +94,16 @@ open. Recording a mistake is part of the process working, not evidence against i
 
 ### 2026-12-09: Powder diffraction patterns and reflection tables
 
-**Status.** Proposed, for the maintainer's decision under "Change process"
-(vibyverse/qvf#38): two new canonical kinds, added directly because a
-reference consumer needs them (vibe-viewer compares a measured with a
-calculated powder pattern and links a reflection table to the crystal) and
-no carrier exists. Nothing here is accepted yet. The kinds are on `main` as
-provisional so that the decision has a concrete text, schema, corpus and
-implementation to judge; no release carries them, and producers write them
-only once the maintainer has accepted this record and a toolkit release
-includes it. The decisions below are the proposer's and each is open to
-change before acceptance.
+**Status.** Accepted as provisional by the maintainer on 2026-12-09 under
+"Change process" (vibyverse/qvf#38): two new canonical kinds, added directly
+because a reference consumer needs them (vibe-viewer compares a measured
+with a calculated powder pattern and links a reflection table to the
+crystal) and no carrier exists. The kinds are accepted as the text, schema,
+corpus and implementation on `main` describe them. They stay provisional
+(spec § 7.5), so the decisions below stand for now and the questions at the
+end of this record remain open for the provisional period; a change to any
+of them follows the rules for a provisional kind. No release carries the
+kinds yet: producers write them once a toolkit release includes them.
 
 **Proposal.** Two kinds, each with one strict JSON member (spec § 5.17),
 appended to `registry.json` `canonical_kinds` so that no existing kind
@@ -213,7 +213,8 @@ scattering lengths named in the corpus: V. F. Sears, *Neutron News* **3**,
 26 (1992). The calculation fields follow the description of vibe-viewer's
 pattern calculation (its manual, "Powder diffraction comparison").
 
-**Open questions for the maintainer.**
+**Open questions, kept for the provisional period.** The acceptance did not
+settle these one by one.
 
 (a) *Names.* `diffraction.powder` and `diffraction.reflections` as proposed
 in #38, or under `spectra.`? The member roles `pattern` and `reflections`?

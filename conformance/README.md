@@ -162,7 +162,7 @@ convention of spec § 5.5, with its masses, and Raman, ECD, VCD and UV-Vis spect
 declare `y_units` (`angstrom4_per_amu`, `esu2_cm2_e-40`, `l_per_mol_cm`). Its negative
 counterparts are the three `displacement_convention_*` archives.
 
-The powder diffraction kinds of spec § 5.17 (provisional, proposed) have three
+The powder diffraction kinds of spec § 5.17 (provisional) have three
 archives, all computed from the geometry of fcc aluminium, with synthetic
 "measured" values that their source marks as such:
 

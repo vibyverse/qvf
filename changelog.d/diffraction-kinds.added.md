@@ -1,5 +1,5 @@
-Proposed for the maintainer's decision (GOVERNANCE.md, 2026-12-09 record,
-#38): two provisional kinds for powder diffraction. `diffraction.powder`
+Two provisional kinds for powder diffraction, accepted as provisional by
+the maintainer on 2026-12-09 (GOVERNANCE.md, record of that date, #38). `diffraction.powder`
 carries one pattern as a series with a required `origin` (`measured` or
 `calculated`), its radiation (wavelengths in Å and line ratios), an x axis
 in 2θ, q or d, an intensity convention, raw or processed values with the
