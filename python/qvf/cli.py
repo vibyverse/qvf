@@ -15,9 +15,10 @@ from . import operations
 _CONVERT_FORMATS = ("qvf", "xyz", "extxyz", "cube", "xsf", "pdb", "cif", "mmcif", "poscar",
                     "chgcar", "espresso-in", "espresso-xml", "espresso-cube", "espresso-filplot", "aims",
                     "molden", "fchk", "vasp-locpot", "vasp-elfcar", "vasp-outcar", "vasprun",
-                    "cp2k-cube", "cp2k-xyz", "cp2k-out")
+                    "cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-pdos")
 _IMPORT_ONLY = ("espresso-xml", "espresso-cube", "espresso-filplot", "vasp-locpot",
-                "vasp-elfcar", "vasp-outcar", "vasprun", "cp2k-cube", "cp2k-xyz", "cp2k-out")
+                "vasp-elfcar", "vasp-outcar", "vasprun", "cp2k-cube", "cp2k-xyz", "cp2k-out",
+                "cp2k-pdos")
 
 
 def _json(value):
@@ -72,7 +73,8 @@ def _parser():
     command.add_argument("--legacy", metavar="DIR")
     command.add_argument("--no-legacy", action="store_true")
     command = commands.add_parser("convert", help="convert structure, grid and orbital files through QVF")
-    command.add_argument("input")
+    command.add_argument("input", nargs="+",
+                         help="input file; cp2k-pdos import takes every .pdos file of one run")
     command.add_argument("-o", "--output", required=True)
     command.add_argument("--from", dest="input_format", choices=_CONVERT_FORMATS, required=True)
     command.add_argument("--to", dest="output_format", choices=_CONVERT_FORMATS, required=True)
@@ -84,6 +86,19 @@ def _parser():
     command.add_argument("--embed-source", action="store_true",
                          help="OUTCAR/vasprun.xml/CP2K output import: also store the source file "
                          "verbatim in a run.record section")
+    command.add_argument("--structure", metavar="FILE",
+                         help="cp2k-pdos import: geometry source of the same run")
+    command.add_argument("--structure-from", choices=("cp2k-cube", "cp2k-xyz", "cp2k-out", "qvf"),
+                         help="cp2k-pdos import: format of --structure")
+    command.add_argument("--broadening", type=float, metavar="EV",
+                         help="cp2k-pdos import: Gaussian width (standard deviation) in eV, "
+                         "default 0.1")
+    command.add_argument("--energy-step", type=float, metavar="EV",
+                         help="cp2k-pdos import: spacing of the energy grid in eV, default a "
+                         "fifth of the width")
+    command.add_argument("--no-states", action="store_true",
+                         help="cp2k-pdos import: do not also store the states as written "
+                         "(bands section)")
     command.add_argument("--expand-ncs", action="store_true",
                          help="PDB import: also generate MTRIX copies the file does not give")
     command.add_argument("--expand-symmetry", action="store_true",
@@ -199,6 +214,14 @@ def _execute(args):
                               patterns=args.path_pattern + args.user_pattern, replacement=args.replacement))
     elif args.command == "convert":
         from . import convert
+        if len(args.input) != 1 and args.input_format != "cp2k-pdos":
+            raise ValueError("only cp2k-pdos import takes more than one input file")
+        pdos_options = args.structure is not None or args.structure_from is not None \
+            or args.broadening is not None or args.energy_step is not None or args.no_states
+        if pdos_options and args.input_format != "cp2k-pdos":
+            raise ValueError("--structure, --structure-from, --broadening, --energy-step and "
+                             "--no-states apply only to cp2k-pdos import")
+        sources, args.input = args.input, args.input[0]
         grid_options = args.kind is not None or args.periodic is not None
         if args.input_format not in ("cube", "xsf", "espresso-cube", "cp2k-cube") and grid_options:
             raise ValueError("--kind and --periodic apply only to cube/XSF import")
@@ -309,6 +332,12 @@ def _execute(args):
             elif args.input_format == "cp2k-out":
                 result = convert.import_cp2k_out(args.input, args.output,
                                                  embed_source=args.embed_source)
+            elif args.input_format == "cp2k-pdos":
+                result = convert.import_cp2k_pdos(
+                    sources, args.output, structure=args.structure,
+                    structure_format=args.structure_from,
+                    broadening=0.1 if args.broadening is None else args.broadening,
+                    step=args.energy_step, states=not args.no_states)
             else:
                 result = convert.import_xyz(args.input, args.output)
         else:

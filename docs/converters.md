@@ -1264,6 +1264,113 @@ data, populations, dipole moments and SCF details; `blocks_not_converted`
 names those the file contains. DCD and extended-XYZ trajectories are not
 read by `cp2k-xyz` (extended XYZ imports with `--from extxyz`).
 
+## CP2K projected DOS: `.pdos` files (Unreleased)
+
+```bash
+qvf convert run-k1-1.pdos run-k2-1.pdos --from cp2k-pdos --to qvf -o pdos.qvf
+qvf convert run-ALPHA_k1-1.pdos run-BETA_k1-1.pdos --from cp2k-pdos --to qvf -o pdos.qvf
+qvf convert run-k1-1.pdos run-list1-1.pdos --from cp2k-pdos --to qvf -o pdos.qvf \
+    --structure run-ELECTRON_DENSITY-1_0.cube --structure-from cp2k-cube --broadening 0.2
+```
+
+Import only (#41). The files are those of the print key
+FORCE_EVAL/DFT/PRINT/PDOS of the
+[CP2K 2024.1 manual](https://manual.cp2k.org/cp2k-2024_1-branch/CP2K_INPUT/FORCE_EVAL/DFT/PRINT/PDOS.html):
+one file per atomic kind, further virtual states with `NLUMO`, one column
+per angular-momentum component instead of one per shell with `COMPONENTS`,
+and one more file per `&LDOS` section, whose `LIST` selects atoms. The
+importer is tested on unmodified files of CP2K 2024.1
+(`python/tests/fixtures/cp2k/cp2k-2024.1-pdos`): a closed-shell Γ-point run
+with and without `COMPONENTS`, an `&LDOS` list and a spin-polarised
+molecule. Other versions are not covered, and a layout that differs from
+the one below is refused.
+
+**What a file holds.** Line 1 names the kind (`for atomic kind Si`) or the
+list (`for list 1 of 1 atoms`), the iteration step and `E(Fermi)` in a.u.
+Line 2 names the columns. Each further line is one state: its number, its
+eigenvalue in a.u. (hartree), its occupation, and one projection per column
+(`s p d …`, or `s py pz px d-2 … d+2 …` with `COMPONENTS`). The projections
+of a state over all columns of all kinds sum to 1. The spin of a file is
+in its name only: `…-ALPHA_k1-1.pdos` and `…-BETA_k1-1.pdos`.
+
+**Why the curves are broadened.** A `.pdos` file is a list of states with
+weights. `dos.projected` and `dos.total` are curves: `energies` is an
+energy grid in eV referenced to the Fermi energy at 0, and `projections`
+and `dos` are in states/eV on that grid (spec § 5.6). Neither kind has a
+member for discrete states, so the importer broadens: every state becomes
+a normalised Gaussian at its eigenvalue, weighted by its projection. The
+broadening is the importer's, not CP2K's, and it is stated in three
+places: the section fields `smearing` (the width, eV) and `smearing_type`
+(`gaussian`), and the report.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `broadening` / `--broadening` | 0.1 eV | Standard deviation of the Gaussian |
+| `step` / `--energy-step` | a fifth of the width | Spacing of the energy grid, eV; not larger than the width |
+| grid range | from the files | Lowest to highest eigenvalue, extended by five widths on each side; each Gaussian is cut at five widths |
+
+With these values the integral of a channel over the grid equals the sum
+of its column to within 1e-6 of it. A state counts once per file row: the
+curves of a closed-shell file are not doubled for spin.
+
+**The states as written.** `bands` can hold the states without broadening
+(`eigenvalues` `[n_spin, n_k, n_bands]` in eV on the absolute scale,
+`occupations` in electrons, `projections` as weights per channel), so the
+importer also writes a `bands` section `states` with one k-point:
+eigenvalues times the hartree in eV, occupations and projections exactly
+as printed, and the channels in `kpath.channels`. The k-point is not named,
+because the files do not state it. `bands` needs one state count for both
+spins; when the ALPHA and BETA files list different numbers of states the
+section is not written and the report says so (`raw_states`).
+`states=False` / `--no-states` omits it.
+
+| File | QVF | Unit |
+|---|---|---|
+| eigenvalue − `E(Fermi)` | `dos_projected.energies`, `dos_total.energies` (grid) | eV |
+| projection columns, broadened | `dos_projected.projections` `[n_spin, n_channels, n_points]` | states/eV |
+| one unit weight per state, broadened | `dos_total.dos` `[n_spin, n_points]` | states/eV |
+| `E(Fermi)` | section `fermi_energy_ev`, `provenance.fermi_energy_ev`, `kpath.fermi` | eV |
+| eigenvalue, occupation, projections | `states` (`bands`): `eigenvalues`, `occupations`, `projections` | eV, electrons, — |
+
+**Channels.** One per column of each file, in the order of the files:
+`label` is the kind or list and the column (`Si pz`, `list 1 (1 atom) s`),
+`l` the angular momentum and, for a component, `m` in the order of spec
+Appendix A.2 (`py pz px` are m = −1, 0, 1; `d-2 … d+2` are m = −2 … 2).
+`x_cp2k_kind` repeats the kind name; `x_cp2k_list` and `x_cp2k_list_atoms`
+give the list number and its atom count. No channel has an `atom` index: a
+kind's column sums over the atoms of that kind, and the file of a list
+states how many atoms it has, not which. A column label the importer does
+not know becomes a channel with its label only and is named in
+`columns_without_angular_momentum`. Spin is the leading axis of the
+members (α first), not a channel field.
+
+**One run per call.** Give every file of the run: all kinds, any lists,
+and both spin files. The importer refuses files that do not belong
+together, with the reason: a different iteration step; within one spin, a
+different number of states, different eigenvalues, occupations or
+`E(Fermi)`; a kind or list given twice; names with and without `ALPHA_` /
+`BETA_`; one spin without the other; spin files with different kinds or
+columns.
+
+**Fermi energy of a spin-polarised run.** The two spin files can state
+different `E(Fermi)` values (in the tested run each is the highest
+occupied eigenvalue of its spin). The energy axis has one zero, and the
+importer takes the higher value; the report gives both
+(`fermi_energy_hartree`) and says which was used (`fermi_reference`).
+
+**Structure.** The files hold no geometry, and neither DOS kind requires a
+`structure_ref`, so by default the archive has no structure
+(`structure_omitted`). `structure` with `structure_format` (`--structure`,
+`--structure-from`) names a geometry source of the same run: a CP2K cube,
+XYZ trajectory or output log as the importers above read them, or a QVF
+with exactly one structure. Its structure is copied and the sections refer
+to it. The importer cannot check that the geometry belongs to the run.
+
+Not converted: the state numbers (the states keep their order), the
+occupations when the `states` section is not written, the atoms of an LDOS
+list, the CP2K version (the files do not state it), and the files of an
+`&R_LDOS` section. The report lists each source file with its SHA-256.
+
 ## Python API and limits
 
 ```python
@@ -1280,6 +1387,7 @@ from qvf.convert import import_aims, export_aims
 # Unreleased:
 from qvf.convert import import_locpot, import_elfcar, import_outcar, import_vasprun
 from qvf.convert import import_cp2k_cube, import_cp2k_xyz, import_cp2k_out
+from qvf.convert import import_cp2k_pdos
 
 report = import_xyz("molecule.xyz", "molecule.qvf")
 report = export_xyz("molecule.qvf", "geometry.xyz", extended=True)

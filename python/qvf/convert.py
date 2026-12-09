@@ -28,7 +28,8 @@ __all__ = ["import_xyz", "export_xyz", "import_cube", "export_cube", "import_xsf
            "import_espresso_xml", "import_espresso_cube", "import_espresso_filplot",
            "import_aims", "export_aims", "import_fchk", "export_fchk",
            "import_locpot", "import_elfcar", "import_outcar", "import_vasprun",
-           "import_cp2k_cube", "import_cp2k_xyz", "import_cp2k_out"]
+           "import_cp2k_cube", "import_cp2k_xyz", "import_cp2k_out",
+           "import_cp2k_pdos"]
 _MAX_TEXT = 64 * 1024 * 1024
 _MAX_VALUES = 5_000_000
 _SCALAR_KINDS = {"volume." + name for name in (
@@ -226,6 +227,27 @@ def import_cp2k_out(source, destination, *, embed_source=False):
     """
     from ._cp2k import import_cp2k_out as convert
     return convert(source, destination, embed_source=embed_source)
+
+
+def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=None,
+                     broadening=0.1, step=None, states=True):
+    """Import the CP2K ``.pdos`` files of one run as a projected and a total DOS.
+
+    ``sources`` is one path or a list: the files of every kind and LDOS list,
+    and the ALPHA and BETA files of a spin-polarised run. The files list
+    states with projection weights; ``dos.projected`` and ``dos.total`` are
+    curves on an energy grid, so each state is broadened with a normalised
+    Gaussian of width ``broadening`` (standard deviation in eV, default 0.1)
+    on a grid of spacing ``step`` (default a fifth of the width). With
+    ``states`` (the default) the states are also stored as written, in a
+    ``bands`` section with one k-point. ``structure`` names a geometry source
+    of ``structure_format`` ``cp2k-cube``, ``cp2k-xyz``, ``cp2k-out`` or
+    ``qvf``; without it the archive has no structure. See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_pdos as convert
+    return convert(sources, destination, structure=structure,
+                   structure_format=structure_format, broadening=broadening, step=step,
+                   states=states)
 
 
 def import_espresso_in(source, destination):

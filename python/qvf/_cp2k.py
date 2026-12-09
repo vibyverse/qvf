@@ -1,4 +1,5 @@
-"""CP2K result import: cube files, XYZ trajectories and the output log; see docs/converters.md.
+"""CP2K result import: cube files, XYZ trajectories, the output log and projected-DOS
+files; see docs/converters.md.
 
 Written from the CP2K manual and documentation (print keys E_DENSITY_CUBE,
 V_HARTREE_CUBE and ELF_CUBE, MOTION/PRINT/TRAJECTORY, FORCE_EVAL/PRINT/FORCES
@@ -7,18 +8,23 @@ themselves. CP2K prints atomic units unless a line says otherwise: cube
 files are in bohr, the trajectory in angstrom (the default UNIT) with
 energies in hartree, the log's coordinates and cell in angstrom, its total
 energy in hartree and its forces in hartree/bohr. Content that is not
-converted is named in the report of each importer.
+converted is named in the report of each importer. The projected-DOS files
+(FORCE_EVAL/DFT/PRINT/PDOS with NLUMO, COMPONENTS and LDOS; CP2K 2024.1 manual,
+https://manual.cp2k.org/cp2k-2024_1-branch/CP2K_INPUT/FORCE_EVAL/DFT/PRINT/PDOS.html)
+state their eigenvalues and Fermi energy in a.u.
 """
 from __future__ import annotations
 
 import math
+from pathlib import Path
 import re
 import struct
+import tempfile
 
 from . import __version__
 from ._legacy_writer import BOHR_PER_ANGSTROM, _ELEMENT_SYMBOLS
 from ._vasp import _FLOAT, _embed, _provenance, _run_report, _source, _write_run
-from .convert import _binary, _new_output, _number, _validated
+from .convert import _MAX_VALUES, _binary, _new_output, _number, _validated
 from .reader import Reader
 from .units import HARTREE_IN_EV
 from .writer import Writer
@@ -282,3 +288,282 @@ def import_cp2k_out(source, destination, *, embed_source=False):
                      "'CELL| Periodicity' line is not stored. Vibrational analysis, stress, "
                      "populations, dipoles and SCF details are not stored. Keep the "
                      "original output."}
+
+
+# -- projected DOS ---------------------------------------------------------------
+
+_PDOS_KIND = re.compile(
+    rf"#\s*Projected DOS for atomic kind\s+(\S+)\s+at iteration step i\s*=\s*([0-9]+)\s*,"
+    rf"\s*E\(Fermi\)\s*=\s*({_FLOAT})\s+a\.u\.\s*")
+_PDOS_LIST = re.compile(
+    rf"#\s*Projected DOS for list\s+([0-9]+)\s+of\s+([0-9]+)\s+atoms\s*,\s*at iteration step "
+    rf"i\s*=\s*([0-9]+)\s*,\s*E\(Fermi\)\s*=\s*({_FLOAT})\s+a\.u\.\s*")
+_PDOS_SPIN = re.compile(r"(ALPHA|BETA)_(?:k|list)[0-9]+-[0-9]+\.pdos")
+_PDOS_L = "spdfghi"
+# Real solid harmonics in the order m = -l..l (spec Appendix A.2): a p shell is y, z, x.
+_PDOS_P = {"py": -1, "pz": 0, "px": 1}
+_PDOS_M = re.compile(r"([dfghi])([-+][0-9]|0)")
+_PDOS_STRUCTURES = ("cp2k-cube", "cp2k-xyz", "cp2k-out", "qvf")
+_PDOS_TAILS = 5          # the Gaussians are cut, and the grid padded, at this many widths
+
+
+def _pdos_column(name):
+    """(l, m) of a .pdos column label; m is None for a whole shell and both
+    are None for a label this importer does not know."""
+    if name in _PDOS_L:
+        return _PDOS_L.index(name), None
+    if name in _PDOS_P:
+        return 1, _PDOS_P[name]
+    match = _PDOS_M.fullmatch(name)
+    if match:
+        l, m = _PDOS_L.index(match.group(1)), int(match.group(2))
+        if abs(m) <= l:
+            return l, m
+    return None, None
+
+
+def _pdos_file(path):
+    raw, entry = _source(path)
+    name = entry["filename"]
+    lines = raw.decode("utf-8").splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if len(lines) < 3:
+        raise ValueError(f"CP2K .pdos file {name!r} needs two header lines and a state")
+    kind, by_list = _PDOS_KIND.fullmatch(lines[0]), _PDOS_LIST.fullmatch(lines[0])
+    if kind:
+        target = {"kind": kind.group(1)}
+        step, fermi = kind.group(2), kind.group(3)
+    elif by_list:
+        target = {"list": int(by_list.group(1)), "atoms": int(by_list.group(2))}
+        step, fermi = by_list.group(3), by_list.group(4)
+    else:
+        raise ValueError(
+            f"CP2K .pdos file {name!r}: the first line must be '# Projected DOS for atomic "
+            "kind K at iteration step i = N, E(Fermi) = value a.u.' or '# Projected DOS for "
+            "list L of M atoms, at iteration step i = N, E(Fermi) = value a.u.'")
+    head = lines[1].split()
+    if head[:5] != ["#", "MO", "Eigenvalue", "[a.u.]", "Occupation"] or len(head) < 6:
+        raise ValueError(f"CP2K .pdos file {name!r}: the second line must be '# MO Eigenvalue "
+                         "[a.u.] Occupation' followed by the projection columns")
+    columns = head[5:]
+    if len(set(columns)) != len(columns):
+        raise ValueError(f"CP2K .pdos file {name!r} repeats a column label")
+    indices, eigenvalues, occupations, weights = [], [], [], []
+    for line in lines[2:]:
+        tokens = line.split()
+        if len(tokens) != 3 + len(columns) or not tokens[0].isdigit():
+            raise ValueError(f"CP2K .pdos file {name!r}: each state needs an MO index, an "
+                             f"eigenvalue, an occupation and {len(columns)} projections")
+        indices.append(int(tokens[0]))
+        eigenvalues.append(_number(tokens[1]))
+        occupations.append(_number(tokens[2]))
+        weights.append([_number(t) for t in tokens[3:]])
+    spin = _PDOS_SPIN.search(name)
+    return {"entry": entry, "name": name, "target": target, "step": int(step),
+            "fermi": _number(fermi), "columns": columns, "indices": indices,
+            "eigenvalues": eigenvalues, "occupations": occupations, "weights": weights,
+            "spin": spin.group(1).lower() if spin else None}
+
+
+def _pdos_label(target):
+    if "kind" in target:
+        return target["kind"]
+    return f"list {target['list']} ({target['atoms']} atom{'s' if target['atoms'] != 1 else ''})"
+
+
+def _pdos_structure(path, fmt):
+    """The structure payload of a geometry source and its report entry."""
+    if fmt not in _PDOS_STRUCTURES:
+        raise ValueError("structure_format must be one of " + ", ".join(_PDOS_STRUCTURES))
+    _, entry = _source(path) if fmt != "qvf" else (None, {"filename": Path(path).name})
+    entry["format"] = fmt
+    with tempfile.TemporaryDirectory() as scratch:
+        archive = path
+        if fmt != "qvf":
+            archive = Path(scratch)/"structure.qvf"
+            {"cp2k-cube": import_cp2k_cube, "cp2k-xyz": import_cp2k_xyz,
+             "cp2k-out": import_cp2k_out}[fmt](path, archive)
+        with Reader(archive) as reader:
+            found = [s.id for s in reader.sections if s.kind == "structure"]
+            if len(found) != 1:
+                raise ValueError(f"the structure source needs exactly one structure section, "
+                                 f"found {len(found)}")
+            return reader.json(found[0], "structure"), entry
+
+
+def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=None,
+                     broadening=0.1, step=None, states=True):
+    if isinstance(sources, (str, bytes)) or hasattr(sources, "__fspath__"):
+        sources = [sources]
+    sources = list(sources)
+    if not sources:
+        raise ValueError("CP2K .pdos import needs at least one file")
+    if (structure is None) != (structure_format is None):
+        raise ValueError("structure and structure_format are given together")
+    sigma = _number(broadening)
+    if not sigma > 0:
+        raise ValueError("broadening must be a positive Gaussian width in eV")
+    spacing = sigma / 5 if step is None else _number(step)
+    if not 0 < spacing <= sigma:
+        raise ValueError("step must be positive and no larger than the broadening, in eV")
+    files = [_pdos_file(path) for path in sources]
+    first = files[0]
+    if any(f["step"] != first["step"] for f in files):
+        raise ValueError("CP2K .pdos files are from different runs: the iteration step differs "
+                         "(" + ", ".join(f"{f['name']}: {f['step']}" for f in files) + ")")
+    tagged = [f["spin"] for f in files]
+    if any(tagged) and not all(tagged):
+        raise ValueError("CP2K .pdos files mix names with and without ALPHA_/BETA_; the spin "
+                         "of a file is known from its name only")
+    spins = ["alpha", "beta"] if any(tagged) else [None]
+    groups = [[f for f in files if f["spin"] == spin] for spin in spins]
+    if not all(groups):
+        raise ValueError("a spin-polarised CP2K run needs its ALPHA and its BETA .pdos files")
+    for spin, group in zip(spins, groups):
+        head = group[0]
+        for f in group[1:]:
+            for key, what in (("indices", "MO count or numbering"),
+                              ("eigenvalues", "eigenvalues"), ("occupations", "occupations"),
+                              ("fermi", "Fermi energy")):
+                if f[key] != head[key]:
+                    raise ValueError(f"CP2K .pdos files are from different runs: the {what} of "
+                                     f"{f['name']!r} and {head['name']!r} differ")
+        labels = [_pdos_label(f["target"]) for f in group]
+        if len(set(labels)) != len(labels):
+            raise ValueError("CP2K .pdos files repeat a kind or list"
+                             + (f" for spin {spin}" if spin else ""))
+    layout = [[(_pdos_label(f["target"]), f["columns"]) for f in group] for group in groups]
+    if any(item != layout[0] for item in layout[1:]):
+        raise ValueError("the ALPHA and BETA .pdos files need the same kinds, lists and "
+                         "columns in the same order")
+    channels, unknown = [], []
+    for f in groups[0]:
+        label = _pdos_label(f["target"])
+        for column in f["columns"]:
+            channel = {"label": f"{label} {column}"}
+            l, m = _pdos_column(column)
+            if l is None:
+                unknown.append(f"{label} {column}")
+            else:
+                channel["l"] = l
+                if m is not None:
+                    channel["m"] = m
+            if "kind" in f["target"]:
+                channel["x_cp2k_kind"] = f["target"]["kind"]
+            else:
+                channel["x_cp2k_list"] = f["target"]["list"]
+                channel["x_cp2k_list_atoms"] = f["target"]["atoms"]
+            channels.append(channel)
+    n_spin, n_channels = len(spins), len(channels)
+    fermi_by_spin = [group[0]["fermi"] for group in groups]
+    fermi = max(fermi_by_spin)                         # hartree; see docs/converters.md
+    fermi_ev = fermi * HARTREE_IN_EV
+    levels = [[(e - fermi) * HARTREE_IN_EV for e in group[0]["eigenvalues"]] for group in groups]
+    pad = _PDOS_TAILS * sigma
+    low = min(min(row) for row in levels) - pad
+    points = math.ceil((max(max(row) for row in levels) + pad - low) / spacing) + 1
+    if points * n_channels * n_spin > _MAX_VALUES:
+        raise ValueError(f"the projected DOS would need {points} energy points for "
+                         f"{n_channels} channels; raise step or broadening")
+    grid = [low + i * spacing for i in range(points)]
+    norm = 1 / (sigma * math.sqrt(2 * math.pi))
+    total = [[0.0] * points for _ in spins]
+    curves = [[[0.0] * points for _ in channels] for _ in spins]
+    for s, group in enumerate(groups):
+        for state, level in enumerate(levels[s]):
+            weights = [w for f in group for w in f["weights"][state]]
+            start = max(0, math.ceil((level - pad - low) / spacing))
+            stop = min(points, math.floor((level + pad - low) / spacing) + 1)
+            for i in range(start, stop):
+                value = norm * math.exp(-0.5 * ((grid[i] - level) / sigma) ** 2)
+                total[s][i] += value
+                for c, weight in enumerate(weights):
+                    if weight:
+                        curves[s][c][i] += weight * value
+    counts = [len(row) for row in levels]
+    keep_states = bool(states) and len(set(counts)) == 1
+    payload = entry = None
+    if structure is not None:
+        payload, entry = _pdos_structure(structure, structure_format)
+    with _new_output(destination) as temporary:
+        with Writer(temporary, "qvf.convert", __version__,
+                    "CP2K projected DOS import") as writer:
+            sections = []
+            fields = {"n_spin": n_spin, "smearing": sigma, "smearing_type": "gaussian",
+                      "fermi_energy_ev": fermi_ev}
+            if payload is not None:
+                writer.add_section({"id": "structure", "kind": "structure"})
+                writer.add_json("structure", "structure", payload)
+                sections.append("structure")
+                fields["structure_ref"] = "structure"
+            writer.add_section({"id": "dos_total", "kind": "dos.total", **fields})
+            _binary(writer, "dos_total", "energies", grid, [points])
+            _binary(writer, "dos_total", "dos", (v for row in total for v in row),
+                    [n_spin, points])
+            writer.add_section({"id": "dos_projected", "kind": "dos.projected",
+                                "channels": channels, **fields})
+            _binary(writer, "dos_projected", "energies", grid, [points])
+            _binary(writer, "dos_projected", "projections",
+                    (v for spin in curves for row in spin for v in row),
+                    [n_spin, n_channels, points])
+            sections += ["dos_total", "dos_projected"]
+            if keep_states:
+                section = {"id": "states", "kind": "bands",
+                           "label": "CP2K states with their projections, as written"}
+                if payload is not None:
+                    section["structure_ref"] = "structure"
+                writer.add_section(section)
+                writer.add_json("states", "kpath", {
+                    "n_spin": n_spin, "n_kpoints": 1, "n_bands": counts[0],
+                    "fermi": fermi_ev, "channels": channels})
+                shape = [n_spin, 1, counts[0]]
+                _binary(writer, "states", "eigenvalues",
+                        (e * HARTREE_IN_EV for group in groups for e in group[0]["eigenvalues"]),
+                        shape)
+                _binary(writer, "states", "occupations",
+                        (o for group in groups for o in group[0]["occupations"]), shape)
+                _binary(writer, "states", "projections",
+                        (w for group in groups for state in range(counts[0])
+                         for f in group for w in f["weights"][state]), shape + [n_channels])
+                sections.append("states")
+            _provenance(writer, "CP2K", None, fermi=fermi_ev)
+        findings = _validated(temporary)
+    if keep_states:
+        raw_states = "stored in the bands section 'states'"
+    elif not states:
+        raw_states = "not stored (states=False)"
+    else:
+        raw_states = ("not stored: the spin files list " + " and ".join(map(str, counts))
+                      + " states, and bands needs one count for both spins")
+    return {
+        "format": "cp2k-pdos", "output": str(destination),
+        "sources": [dict(f["entry"], spin=f["spin"], **f["target"]) for f in files],
+        "program": "CP2K", "program_version_omitted": True, "sections": sections,
+        "iteration_step": first["step"], "n_spin": n_spin, "states": counts,
+        "columns": {_pdos_label(f["target"]): f["columns"] for f in groups[0]},
+        "channels": [c["label"] for c in channels],
+        "columns_without_angular_momentum": unknown,
+        "columns_not_converted": ["MO (the states keep their order, not their numbers)"]
+        + ([] if keep_states else ["Occupation"]),
+        "fermi_energy_hartree": fermi_by_spin, "fermi_energy_ev": fermi_ev,
+        "fermi_reference": "E(Fermi) of the files" if len(set(fermi_by_spin)) == 1
+        else "the higher E(Fermi) of the two spin files",
+        "broadening": {"function": "gaussian", "width_ev": sigma, "step_ev": spacing,
+                       "cut_at_widths": _PDOS_TAILS, "points": points,
+                       "energy_min_ev": grid[0], "energy_max_ev": grid[-1]},
+        "raw_states": raw_states, "structure": entry, "structure_omitted": entry is None,
+        "findings": findings,
+        "scope": "CP2K .pdos files of one run (PRINT/PDOS: one file per atomic kind, one per "
+                 "LDOS list, ALPHA and BETA files of a spin-polarised run). A file lists "
+                 "states, not a curve; dos.projected and dos.total are sampled curves, so "
+                 "each state is broadened with a normalised Gaussian of the reported width "
+                 "on the reported grid, energies in eV relative to the Fermi energy. A "
+                 "state counts once per file row: the curves of a closed-shell file are not "
+                 "doubled for spin. The spin of a file is read from ALPHA_ or BETA_ in its "
+                 "name; the files state it nowhere else. A kind's channel sums over the "
+                 "atoms of that kind and an LDOS list's over its atoms, which the file "
+                 "counts but does not name, so no channel has an atom index. The files "
+                 "hold no geometry: without a structure source the archive has no "
+                 "structure. They state neither the CP2K version nor the k-point. Keep "
+                 "the original files."}

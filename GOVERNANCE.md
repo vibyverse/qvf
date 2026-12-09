@@ -92,6 +92,57 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: CP2K projected-DOS importer (#41)
+
+The Unreleased Python converter gains `cp2k-pdos`, an importer for the
+`.pdos` files of the CP2K print key FORCE_EVAL/DFT/PRINT/PDOS. It writes
+existing kinds only: `dos.projected`, `dos.total`, `bands`, optionally a
+copied `structure`, and `provenance.software` and `fermi_energy_ev`.
+
+A `.pdos` file is a list of states (eigenvalue in hartree, occupation, one
+projection weight per angular-momentum column), not a curve. The released
+text decides what the importer may store. Spec § 5.6 defines the members
+of `dos.projected` and `dos.total` as an `energies` grid `[n_points]` in
+eV referenced to E_F at 0 and values in states/eV on that grid, and the
+section fields `smearing` and `smearing_type` describe a broadening
+applied to them; neither kind has a member for discrete states. The
+importer therefore broadens each state with a normalised Gaussian. The
+broadening is the importer's own, an explicit option (standard deviation
+0.1 eV by default, grid spacing a fifth of it, range from the eigenvalues
+plus five widths), and it is recorded in `smearing`, `smearing_type` and
+the report. A state counts once per file row; closed-shell curves are not
+doubled for spin.
+
+The states themselves are kept where a released member holds them:
+`bands` carries `eigenvalues` `[n_spin, n_k, n_bands]` in eV on the
+absolute scale, `occupations` in electrons and fat-band `projections`
+with `kpath.channels`, so the states are written as a `bands` section
+with one k-point, values as printed. No member was added for this. The
+k-point is not named because the files do not state it, and when the two
+spin files list different numbers of states, which `bands` cannot hold,
+the section is omitted and the report says so.
+
+The policy of the earlier converters holds. Spin is read from `ALPHA_` or
+`BETA_` in the file name, the only place CP2K states it. A channel has no
+`atom` index: a kind's column sums over its atoms and an LDOS file counts
+its atoms without naming them. Neither DOS kind requires a
+`structure_ref` (spec § 4.1), so without a geometry source the archive has
+no structure. Files of different runs are refused. For a spin-polarised
+run whose files state two `E(Fermi)` values, the one energy zero the
+kinds allow is the higher value, and the report gives both.
+
+One gap is recorded, not filled: the format has no member for discrete
+projected states of a calculation that is not described by k-points, nor
+for spin channels with different state counts. Whether that needs a
+member is a question for a later proposal, not for a converter.
+
+This is an additive converter API, not a new on-disk contract. QVF v1, the
+schema, registry, generated tables, validators, finding codes and
+conformance corpus are unchanged; a toolkit release remains separate. The
+importer is tested on unmodified CP2K 2024.1 files. See the
+[CP2K projected DOS](docs/converters.md#cp2k-projected-dos-pdos-files-unreleased)
+section of the converter guide.
+
 ### 2026-12-09: Electrochemical series and impedance spectra
 
 **Status.** Proposed, for the maintainer's decision under "Change process"
