@@ -1,0 +1,10 @@
+{
+  "archive": "pores_size_distribution_negative_diameter.qvf",
+  "description": "A pores.size_distribution with a negative pore diameter (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

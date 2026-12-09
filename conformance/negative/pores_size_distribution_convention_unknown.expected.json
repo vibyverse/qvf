@@ -1,0 +1,10 @@
+{
+  "archive": "pores_size_distribution_convention_unknown.qvf",
+  "description": "A pores.size_distribution convention 'cumulative'; the convention is one of cumulative_volume, derivative and histogram (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

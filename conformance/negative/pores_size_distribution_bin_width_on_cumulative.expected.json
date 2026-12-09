@@ -1,0 +1,10 @@
+{
+  "archive": "pores_size_distribution_bin_width_on_cumulative.qvf",
+  "description": "A cumulative pores.size_distribution with a bin width; the width belongs to a histogram (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

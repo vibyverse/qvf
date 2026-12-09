@@ -1,0 +1,10 @@
+{
+  "archive": "pores_size_distribution_length_mismatch.qvf",
+  "description": "A pores.size_distribution with three diameters but two values; the arrays have one length (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

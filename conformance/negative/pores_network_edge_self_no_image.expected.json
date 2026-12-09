@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_edge_self_no_image.qvf",
+  "description": "A pores.network edge from a node to itself with image [0, 0, 0]; such an edge ends at another periodic image (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

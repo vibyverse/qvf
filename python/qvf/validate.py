@@ -51,6 +51,7 @@ from typing import Any, Optional
 from . import _diffraction
 from . import _eda
 from . import _kinds as qvf_kinds
+from . import _pores
 
 
 def _find_schema() -> str:
@@ -3107,6 +3108,13 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                 for msg in _diffraction.payload_errors(kind, sid, docs.get(role)):
                     out.error("E_PAYLOAD_SCHEMA",
                               _pointer("sections", i, "members", role), msg)
+
+        # Pore analysis: node, system and length rules (spec § 5.18).
+        pore_role = _pores.ROLES.get(kind)
+        if pore_role is not None:
+            for msg in _pores.payload_errors(kind, sid, docs.get(pore_role)):
+                out.error("E_PAYLOAD_SCHEMA",
+                          _pointer("sections", i, "members", pore_role), msg)
 
         # Cross-references.
         if kind == "volume.difference":

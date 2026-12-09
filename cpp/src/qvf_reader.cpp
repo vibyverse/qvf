@@ -999,6 +999,84 @@ struct DerivativeSection {
 
 inline bool is_int(const Json* j) { return j && j->type() == Json::Type::Int; }
 
+// The rules of the pore analysis payloads that their definitions cannot
+// express (spec § 5.18), as (role, message): every node index of a
+// pores.network edge names a row of `nodes`, an edge from a node to itself
+// has a non-zero `image`, every `system` of a node names a row of `systems`,
+// and `diameters_angstrom` and `values` of a pores.size_distribution have one
+// shared length. Mirrors python/qvf/_pores.py.
+inline std::vector<std::pair<std::string, std::string>> pores_payload_errors(
+    const std::string& sid, const std::string& kind, const std::map<std::string, Json>& docs) {
+    std::vector<std::pair<std::string, std::string>> errs;
+    if (kind == "pores.network") {
+        auto it = docs.find("network");
+        if (it == docs.end() || !it->second.is_object()) return errs;
+        const Json* nodes = schema::find_last(it->second, "nodes");
+        if (!nodes || !nodes->is_array()) return errs;
+        const int64_t n_nodes = static_cast<int64_t>(nodes->size());
+        const Json* systems = schema::find_last(it->second, "systems");
+        const int64_t n_systems =
+            systems && systems->is_array() ? static_cast<int64_t>(systems->size()) : 0;
+        size_t k = 0;
+        for (const Json& node : nodes->elements()) {
+            const Json* system = node.is_object() ? schema::find_last(node, "system") : nullptr;
+            if (is_int(system) && system->as_int() >= 0 && system->as_int() >= n_systems)
+                errs.emplace_back("network",
+                                  "section " + quote_str(sid) + ": nodes[" + std::to_string(k) +
+                                      "].system is " + std::to_string(system->as_int()) +
+                                      " but systems has " + std::to_string(n_systems) +
+                                      " entries (spec § 5.18)");
+            ++k;
+        }
+        const Json* edges = schema::find_last(it->second, "edges");
+        if (!edges || !edges->is_array()) return errs;
+        k = 0;
+        for (const Json& edge : edges->elements()) {
+            const size_t at = k++;
+            const Json* pair = edge.is_object() ? schema::find_last(edge, "nodes") : nullptr;
+            if (!pair || !pair->is_array()) continue;
+            bool in_range = true;
+            for (const Json& v : pair->elements()) {
+                if (is_int(&v) && v.as_int() >= 0 && v.as_int() >= n_nodes) {
+                    in_range = false;
+                    errs.emplace_back("network",
+                                      "section " + quote_str(sid) + ": edges[" + std::to_string(at) +
+                                          "].nodes names node " + std::to_string(v.as_int()) +
+                                          " but nodes has " + std::to_string(n_nodes) +
+                                          " entries (spec § 5.18)");
+                }
+            }
+            const Json* image = schema::find_last(edge, "image");
+            if (!in_range || pair->size() != 2 || !image || !image->is_array() || image->size() != 3)
+                continue;
+            const auto& ends = pair->elements();
+            if (!is_int(&ends[0]) || !is_int(&ends[1]) || ends[0].as_int() < 0 ||
+                ends[0].as_int() != ends[1].as_int())
+                continue;
+            bool zero = true;
+            for (const Json& v : image->elements()) zero = zero && is_int(&v) && v.as_int() == 0;
+            if (zero)
+                errs.emplace_back("network",
+                                  "section " + quote_str(sid) + ": edges[" + std::to_string(at) +
+                                      "] joins node " + std::to_string(ends[0].as_int()) +
+                                      " to itself with image [0, 0, 0]; an edge from a node to "
+                                      "itself ends at another periodic image (spec § 5.18)");
+        }
+    } else if (kind == "pores.size_distribution") {
+        auto it = docs.find("distribution");
+        if (it == docs.end() || !it->second.is_object()) return errs;
+        const Json* x = schema::find_last(it->second, "diameters_angstrom");
+        const Json* y = schema::find_last(it->second, "values");
+        if (x && y && x->is_array() && y->is_array() && x->size() != y->size())
+            errs.emplace_back("distribution",
+                              "section " + quote_str(sid) + ": distribution values has " +
+                                  std::to_string(y->size()) + " entries but diameters_angstrom has " +
+                                  std::to_string(x->size()) +
+                                  "; they must have the same length (spec § 5.18)");
+    }
+    return errs;
+}
+
 // Orbital rows of a wavefunction.gto section by channel, from the manifest
 // shapes: "" for mo_coefficients, "alpha" / "beta" for the unrestricted pair.
 using MoRows = std::map<std::string, int64_t>;
@@ -3731,6 +3809,10 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
 
         // Powder diffraction: one array length; one angle per line (spec § 5.17).
         for (const auto& err : diffraction_payload_errors(sid, kind, docs))
+            f.error("E_PAYLOAD_SCHEMA", member_pointer(i, err.first), err.second);
+
+        // Pore analysis: node, system and length rules (spec § 5.18).
+        for (const auto& err : pores_payload_errors(sid, kind, docs))
             f.error("E_PAYLOAD_SCHEMA", member_pointer(i, err.first), err.second);
 
         // Cross-references.

@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use qvf::kinds::{
-    AnyKind, DiffractionPowder, DiffractionReflections, ExcitedStates, SpectraIR, SpectraNMR, Structure, Trajectory,
-    VolumeDensity, WavefunctionGTO,
+    AnyKind, DiffractionPowder, DiffractionReflections, ExcitedStates, PoresNetwork, PoresSizeDistribution, PoresSummary,
+    SpectraIR, SpectraNMR, Structure, Trajectory, VolumeDensity, WavefunctionGTO,
 };
 use qvf::{validate_bytes, Code, Reader, Section, Severity, Source, TypedKind, ValidateOptions, Writer, WriterOptions};
 use serde_json::{Map, Value};
@@ -254,4 +254,49 @@ fn diffraction_patterns_and_reflections() {
     assert_eq!(table.reflections.basis.transformation.unwrap()[0], [0.0, 0.5, 0.5]);
     assert!(table.reflections.radiation.lines.is_none());
     assert!(table.reflections.reflections.iter().all(|x| x.two_theta_deg.is_none()));
+}
+
+/// Pore analysis (spec § 5.18): the typed summary, network and size distribution.
+#[test]
+fn pore_summaries_networks_and_distributions() {
+    let r = archive("pores_channels_hexagonal.qvf");
+    let summary: PoresSummary = r.get("summary").unwrap();
+    assert_eq!(PoresSummary::KIND, "pores.summary");
+    assert_eq!(summary.fields.structure_ref, "structure");
+    assert_eq!(summary.summary.structure_sha256.as_ref().map(String::len), Some(64));
+    assert_eq!(summary.summary.probe.radius_angstrom, 1.82);
+    assert_eq!(summary.summary.method.type_, "voronoi");
+    let d = summary.summary.diameters.unwrap();
+    assert!(d.largest_free_angstrom < d.largest_included_angstrom);
+    assert_eq!(d.largest_included_along_free_path_angstrom, d.largest_included_angstrom);
+    let volumes = summary.summary.volumes.unwrap();
+    assert_eq!((volumes[1].definition.as_str(), volumes[1].region.as_str()), ("probe_centre", "accessible"));
+    assert!(volumes[1].volume_cm3_per_g.is_some() && volumes[1].density_g_per_cm3.is_some());
+
+    let network: PoresNetwork = r.get("network").unwrap();
+    let edges = &network.network.edges;
+    assert_eq!((edges[1].nodes, edges[1].image), ([0, 1], [-1, 0, 0]));
+    assert_eq!((edges[3].nodes, edges[3].image), ([0, 0], [0, 0, 1]));
+    assert_eq!(network.network.systems.as_ref().unwrap()[0].dimensionality, 3);
+    let histogram: PoresSizeDistribution = r.get("psd_histogram").unwrap();
+    assert_eq!(histogram.distribution.convention, "histogram");
+    assert!(histogram.distribution.bin_width_angstrom.is_some());
+    assert_eq!(histogram.distribution.diameters_angstrom.len(), histogram.distribution.values.len());
+    let cumulative: PoresSizeDistribution = r.get("psd_cumulative").unwrap();
+    assert_eq!(cumulative.distribution.bin_width_angstrom, None);
+
+    let r = archive("pores_blocked_cavities.qvf");
+    let blocked: PoresNetwork = r.get("network_blocked").unwrap();
+    let probe = 2.0 * blocked.network.probe.radius_angstrom;
+    assert_eq!(blocked.network.systems.as_ref().unwrap()[0].dimensionality, 2);
+    assert!(blocked.network.edges[0].window_diameter_angstrom.unwrap() > probe);
+    assert!(blocked.network.edges[4].window_diameter_angstrom.unwrap() < probe);
+    let cavities: PoresNetwork = r.get("network_cavities").unwrap();
+    assert!(cavities.network.systems.as_ref().unwrap().iter().all(|s| s.dimensionality == 0));
+    assert_eq!(cavities.network.nodes[1].system, Some(1));
+    assert_eq!(cavities.network.edges[2].unresolved, Some(true));
+    let partial: PoresSummary = r.get("summary_partial").unwrap();
+    let d = partial.summary.diameters.unwrap();
+    assert!(d.largest_included_angstrom.is_some() && d.largest_free_angstrom.is_none());
+    assert!(partial.summary.volumes.is_none() && partial.summary.surface_areas.is_none());
 }

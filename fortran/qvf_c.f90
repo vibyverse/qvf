@@ -1216,6 +1216,30 @@ module qvf_c
       type(c_ptr), value :: a2
       integer(c_int) :: value
     end function c_qvf_writer_add_diffraction_reflections
+    function c_qvf_writer_add_pores_summary( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_pores_summary") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_pores_summary
+    function c_qvf_writer_add_pores_network( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_pores_network") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_pores_network
+    function c_qvf_writer_add_pores_size_distribution( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_pores_size_distribution") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_pores_size_distribution
     function c_qvf_writer_add_volume( &
         a1, a2, a3) &
         bind(C, name="qvf_writer_add_volume") result(value)

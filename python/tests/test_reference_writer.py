@@ -1314,6 +1314,52 @@ def _every_option_writer() -> QvfWriter:
         calculation={k: v for k, v in assumptions.items() if k != "profile"},
         d_min_angstrom=1.0, d_max_angstrom=5.0, label="reflections",
         section_id="reflections")
+    # Pore analysis (spec § 5.18).
+    pore_radii = {"set": "Bondi", "source": "A. Bondi, J. Phys. Chem. 68, 441 (1964)",
+                  "doi": "10.1021/j100785a001",
+                  "table": [{"symbol": "O", "radius_angstrom": 1.52},
+                            {"symbol": "H", "radius_angstrom": 1.2}]}
+    pore_method = {"type": "grid", "resolution_angstrom": 0.2,
+                   "grid_shape": [50, 50, 40], "converged": True,
+                   "program": "example 1.0", "description": "example"}
+    pore_probe = {"radius_angstrom": 1.82, "name": "N2"}
+    w.add_pore_summary(
+        structure_ref=sid, probe=pore_probe, radii=pore_radii, method=pore_method,
+        cell_volume_angstrom3=692.8203,
+        diameters={"largest_included_angstrom": 10.2876,
+                   "largest_free_angstrom": 9.0462,
+                   "largest_included_along_free_path_angstrom": 10.2876,
+                   "uncertainty_angstrom": 0.2},
+        volumes=[{"definition": "probe_occupiable", "region": "accessible",
+                  "volume_angstrom3": 664.9873, "fraction": 0.959826,
+                  "uncertainty_angstrom3": 1.0, "volume_cm3_per_g": 10.0245,
+                  "density_g_per_cm3": 0.095748}],
+        surface_areas=[{"definition": "probe_centre", "region": "total",
+                        "area_angstrom2": 172.0336, "uncertainty_angstrom2": 0.5,
+                        "area_m2_per_cm3": 2483.09, "area_m2_per_g": 25933.6,
+                        "density_g_per_cm3": 0.095748}],
+        structure_sha256="0" * 64, label="pore summary",
+        section_id="pores_summary")
+    w.add_pore_network(
+        [{"position_fractional": [0.25, 0.25, 0.5], "diameter_angstrom": 10.2876,
+          "system": 0, "label": "A"},
+         {"position_fractional": [0.75, 0.75, 0.5], "diameter_angstrom": 3.0}],
+        [{"nodes": [0, 0], "image": [0, 0, 1], "window_diameter_angstrom": 7.787,
+          "window_position_fractional": [0.25, 0.25, 1.0], "unresolved": False},
+         {"nodes": [0, 1], "image": [-1, 0, 0], "unresolved": True}],
+        systems=[{"dimensionality": 1, "windings": [[0, 0, 1]],
+                  "largest_included_angstrom": 10.2876,
+                  "largest_free_angstrom": 7.787, "label": "channel"}],
+        structure_ref=sid, probe=pore_probe, radii=pore_radii,
+        method={"type": "monte_carlo", "samples": 100000},
+        structure_sha256="current", label="pore network",
+        section_id="pores_network")
+    w.add_pore_size_distribution(
+        [7.8, 8.6, 9.4], [0.2, 0.5, 0.3], convention="histogram",
+        normalization="void_fraction", bin_width_angstrom=0.8,
+        structure_ref=sid, probe=1.82, radii="Bondi", method="voronoi",
+        structure_sha256=None, label="pore sizes",
+        section_id="pores_size_distribution")
     w.annotate_section("wf_rhf", structure_ref=sid, run_ref="run", group="orbitals")
     w.annotate_section("demo", structure_ref=sid, group="vendor")
     w.set_metadata(title="every option", description="writer coverage",

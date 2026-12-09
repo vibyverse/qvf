@@ -163,6 +163,10 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     # Powder diffraction (spec § 5.17)
     ("diffraction.powder", "pattern"): "DiffractionPowderPayload",
     ("diffraction.reflections", "reflections"): "DiffractionReflectionsPayload",
+    # Pore analysis (spec § 5.18)
+    ("pores.summary", "summary"): "PoresSummaryPayload",
+    ("pores.network", "network"): "PoresNetworkPayload",
+    ("pores.size_distribution", "distribution"): "PoresSizeDistributionPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 

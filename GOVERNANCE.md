@@ -92,6 +92,260 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: Pore analysis results
+
+**Status.** Proposed, for the maintainer's decision under "Change process"
+(vibyverse/qvf#39): three new canonical kinds, added directly because a
+reference consumer needs them (vibe-viewer shows supplied pore diameters,
+pore networks, accessible volumes and areas and size distributions next to
+the periodic structure, and so far can only show its own estimate) and no
+carrier exists. Nothing here is accepted yet. The kinds are on `main` as
+provisional so that the decision has a concrete text, schema, corpus and
+implementation to judge; no release carries them, and producers write them
+only once the maintainer has accepted this record and a toolkit release
+includes it. The decisions below are the proposer's and each is open to
+change before acceptance. The acceptance of the powder diffraction kinds
+recorded below does not extend to these.
+
+**Proposal.** Three kinds, each with one strict JSON member (spec § 5.18)
+and a section `structure_ref` that the schema requires, appended to
+`registry.json` `canonical_kinds` so that no existing kind changes its
+position, with `"status": "provisional"` in `promotions`.
+
+1. Shared by the three payloads, all required: `probe`
+   (`$defs/PoreProbe`: `radius_angstrom` required, ≥ 0; `name`), `radii`
+   (`$defs/PoreRadii`: at least one of `set` and `table`; `source`, `doi`;
+   `table` rows `symbol` and `radius_angstrom`, both required) and `method`
+   (`$defs/PoreMethod`: `type` required, `grid`, `voronoi` or `monte_carlo`;
+   `resolution_angstrom`, required for `grid`; `samples`, required for
+   `monte_carlo`; `grid_shape`, `converged`, `program`, `description`).
+   Optional in all three: `structure_sha256`, the `sha256` the manifest
+   recorded for the `structure` member of the referenced section when the
+   analysis ran.
+2. **`pores.summary`**, member `summary` (`$defs/PoresSummaryPayload`): at
+   least one of
+   - `diameters`: `largest_included_angstrom`, `largest_free_angstrom`,
+     `largest_included_along_free_path_angstrom` (at least one, each ≥ 0; an
+     absent one was not determined and is not zero) and
+     `uncertainty_angstrom`;
+   - `volumes`, rows `$defs/PoreVolume`: `definition` (`geometric`,
+     `probe_centre` or `probe_occupiable`), `region` (`accessible`,
+     `non_accessible` or `total`) and `volume_angstrom3`, all required;
+     `fraction` (of the cell, 0 to 1), `uncertainty_angstrom3`,
+     `volume_cm3_per_g` with the `density_g_per_cm3` it then requires;
+   - `surface_areas`, rows `$defs/PoreSurfaceArea`: `definition`
+     (`probe_centre` or `connolly`), `region` and `area_angstrom2`, all
+     required; `uncertainty_angstrom2`, `area_m2_per_cm3`, `area_m2_per_g`
+     with the `density_g_per_cm3` it then requires;
+
+   and optionally `cell_volume_angstrom3`.
+3. **`pores.network`**, member `network` (`$defs/PoresNetworkPayload`):
+   `nodes` (at least one) and `edges` (possibly empty) required, `systems`
+   optional.
+   - Node (`$defs/PoreNode`): `position_fractional` (three numbers, in the
+     cell of the referenced structure) and `diameter_angstrom` required;
+     `system` (0-based index into `systems`), `label`.
+   - Edge (`$defs/PoreEdge`): `nodes` (two 0-based node indices) and `image`
+     (three integers, the lattice translation of the second node,
+     `$defs/LatticeImage` as for `bonds`) required;
+     `window_diameter_angstrom`, required unless `unresolved` is true;
+     `window_position_fractional`; `unresolved`.
+   - System (`$defs/PoreSystem`): `dimensionality` (0 to 3) required;
+     `windings`, `largest_included_angstrom`, `largest_free_angstrom`,
+     `label`.
+4. **`pores.size_distribution`**, member `distribution`
+   (`$defs/PoresSizeDistributionPayload`): `convention`
+   (`cumulative_volume`, `derivative` or `histogram`), `normalization`
+   (`void_fraction`, `cell_fraction` or `volume_per_cell`),
+   `diameters_angstrom` and `values` required; `bin_width_angstrom` required
+   for a histogram and refused otherwise.
+5. Four rules that JSON Schema cannot express are checked by the four
+   reference validators and reported as `E_PAYLOAD_SCHEMA`, as the length
+   rules of spectra and powder patterns are: an edge's node indices name
+   rows of `nodes`; an edge from a node to itself has a non-zero `image`; a
+   node's `system` names a row of `systems`; `diameters_angstrom` and
+   `values` have one length. No finding code is added. A missing
+   `structure_ref` is `E_SCHEMA`, an unresolved one `E_REF_UNRESOLVED`
+   (spec § 4.1), both by existing rules. **No `qvf_version` bump.**
+
+**Answers to the three questions of #39.** Each is answered from what the
+released format already has, and each is a judgement the maintainer may
+overturn (open questions (a) to (c)).
+
+* *Probe surfaces: a volume or surface reference with a role, or ordinary
+  volumetric data?* Ordinary volumetric data. The released format has no
+  role vocabulary for volumes: the kind fixes what a volume holds, and
+  `volume.generic` is "any other scalar field, named by the section
+  `label`" with a grid `structure_ref` and a declared `units.data` (spec
+  § 5.2). A distance or accessibility field already fits there, and a
+  consumer contours it at the probe radius. No probe-surface kind, role name
+  or reference from a pore section to a volume is added; spec § 5.18 says
+  where such a field goes.
+* *Radii table: reuse an existing per-element property mechanism?* There is
+  none to reuse. `atom_properties` (spec § 5.7) is per atom, in binary
+  members in the atom order of a structure, and nothing in the format is
+  keyed by element. The table is therefore part of `$defs/PoreRadii`: rows
+  of `symbol` and `radius_angstrom`, so the strict definition checks each
+  row. Radii that differ between atoms of one element (force-field atom
+  types) are not expressible; a per-atom `atom_properties` role would be the
+  additive route.
+* *Is `structure_ref` plus a fingerprint the right invalidation contract, or
+  does an existing provenance field serve?* `structure_ref` plus a digest,
+  and the digest is one the format already has. No provenance field
+  identifies a geometry: `provenance` and `run_ref` describe the producing
+  run. Every member spec, however, carries the `sha256` of its bytes (spec
+  § 4.2), and `ReactionEnergySource.input_sha256` (spec § 5.14) is the
+  precedent for recording a digest "so a stale value is detectable". The
+  proposal records the `sha256` of the referenced section's `structure`
+  member as `structure_sha256`. Any consumer can compare it with the
+  manifest without a format-defined geometry hash, which would need a
+  normative canonical form and floating-point rounding in four
+  implementations. The cost is false alarms, never false assurance: any
+  rewrite of the structure payload, even one that leaves the geometry
+  alone, marks the results stale. The field is optional, the Python writer
+  fills it by default, and validators do not compare it, because a stale
+  result is a state a consumer reports, not a malformed archive.
+
+**Other decisions made in the proposal, and why.**
+
+* *Three kinds under a new `pores.` prefix, as #39 proposes.* A summary, a
+  graph and a series have different shapes and are produced separately; an
+  archive may hold several of each, one per probe.
+* *Units fixed by the field names.* `_angstrom`, `_angstrom2`,
+  `_angstrom3`, and for the derived values `_cm3_per_g`, `_m2_per_g`,
+  `_m2_per_cm3` and `_g_per_cm3`. The vocabulary of spec § 4.3 has no name
+  for Å² or Å³ and gains none; no payload has a `units` object. The unit of
+  a distribution's `values` follows from `convention` and `normalization`,
+  as the x unit of a powder pattern follows from its axis quantity.
+* *Probe, radii and method are required in all three kinds.* A network or a
+  distribution read without the summary must still say what it was computed
+  with; #39 asks this of the distribution and the network's systems are
+  meaningless without the probe.
+* *Definitions are named, not implied.* "Accessible volume" means the
+  probe-centre volume in some programs and the probe-occupiable volume in
+  others, so each volume row names `definition` and, separately, `region`
+  (reachable along a periodic path, isolated, or both). The same holds for
+  areas. Rows rather than fixed keys let one summary hold several
+  definitions.
+* *The density stands beside each gravimetric value.* #39 asks that
+  gravimetric values state the density used; the row that carries a
+  `_per_g` value requires `density_g_per_cm3`. The volumetric area needs
+  none.
+* *A node has no accessibility flag.* #39 lists one; the proposal derives
+  it from the node's system (`dimensionality` ≥ 1: accessible; 0: isolated
+  cavity; no system: the probe does not fit), so no two fields can
+  contradict each other.
+* *`image` is required on every edge, also `[0, 0, 0]`.* #39 asks that a
+  network edge without an image offset be refused. Unlike `bonds`, where an
+  absent image means "unspecified" for compatibility, a new kind has no
+  archives to protect.
+* *Blocked edges stay, unresolved ones are flagged.* An edge whose window
+  is smaller than the probe is data, not an omission; only an edge flagged
+  `unresolved` may omit its window diameter.
+* *`windings` instead of axis names.* A system's periodic directions are
+  integer lattice translations, which also describe a channel along a
+  diagonal.
+* *The cumulative distribution is the volume in pores of diameter D or
+  larger.* That is the function Gelb and Gubbins define and its negative
+  derivative is the distribution; `normalization` is required because it
+  fixes the unit.
+* *`method.type` is a closed list of three.* #39 names grid, Voronoi and
+  Monte Carlo; `description` and `x_` keys take the rest.
+
+**Sources.** Largest included, largest free and included-along-free-path
+sphere diameters, the Voronoi network, channels and inaccessible pockets:
+T. F. Willems, C. H. Rycroft, M. Kazi, J. C. Meza, M. Haranczyk,
+*Microporous Mesoporous Mater.* **149**, 134 (2012),
+doi:10.1016/j.micromeso.2011.08.020. Accessible surface area, geometric pore
+volume and the computed pore size distribution: L. Sarkisov, A. Harrison,
+*Mol. Simul.* **37**, 1248 (2011), doi:10.1080/08927022.2011.592832.
+Probe-centre and probe-occupiable volume: D. Ongari, P. G. Boyd,
+S. Barthel, M. Witman, M. Haranczyk, B. Smit, *Langmuir* **33**, 14529
+(2017), doi:10.1021/acs.langmuir.7b01682. Geometric pore size distribution:
+L. D. Gelb, K. E. Gubbins, *Langmuir* **15**, 305 (1999),
+doi:10.1021/la9808418. Probe (contact and reentrant) surface:
+M. L. Connolly, *J. Appl. Crystallogr.* **16**, 548 (1983). Radii named in
+the corpus: A. Bondi, *J. Phys. Chem.* **68**, 441 (1964),
+doi:10.1021/j100785a001. The fields were checked against what vibe-viewer's
+own grid estimate reports (its manual, "Inspect periodic pores and
+accessible volume"): the three
+diameters, probe-centre and probe-occupiable volumes, accessible and
+non-accessible regions, areas per cell, per volume and per mass with the
+density, components with dimensionality and windings, grid shape, spacing
+and a convergence test. The papers were cited from the proposer's knowledge
+of them and from that module's references; the text was not checked against
+a copy of each paper.
+
+**Open questions for the maintainer.**
+
+(a) *Probe surfaces.* Is `volume.generic` with a label enough, or should a
+sampled void field get a kind (`volume.pore_distance`), a recommended label,
+or a `volume_ref` on the pore sections so a consumer can pair them?
+(b) *Radii.* Rows per element as proposed, or an object keyed by symbol
+(which makes duplicates impossible but is the first such map), or a
+per-atom member for atom-typed radii?
+(c) *Invalidation contract.* The byte digest of the structure member as
+proposed (optional, compared by consumers only), or required, or checked by
+validators (with which finding code and severity), or a format-defined
+geometry fingerprint that survives a rewrite of the structure payload?
+(d) *Names.* The prefix `pores.`, the kind `pores.size_distribution`, and
+the member roles `summary`, `network` and `distribution`. The definition
+names `probe_centre`, `probe_occupiable`, `geometric`, `connolly`, and
+`region` with `accessible`, `non_accessible`, `total`.
+(e) *Provisional.* The kinds are entered as provisional (one consumer,
+vibe-viewer; no producer yet beyond the reference writers). Confirm, or hold
+them out of `canonical_kinds` until accepted.
+(f) *Node accessibility.* Derived from the system as proposed, or an
+explicit per-node field as #39 lists.
+(g) *Cumulative direction and conventions.* The proposal fixes the
+cumulative distribution as the volume in pores of diameter D or larger.
+Programs that report the complement, or a distribution against radius, must
+convert. Is a `cumulative_direction` or a radius axis wanted instead?
+(h) *Histogram bins.* One `bin_width_angstrom` for equal bins; unequal bins
+would need edges.
+(i) *Uncertainty.* One `uncertainty_angstrom` for the three diameters and
+one per volume and area row, with `method.converged`; no per-node or
+per-edge uncertainty, and no statement of whether a value is a bound or an
+estimate beyond `method.description`.
+(j) *Density.* Stated on each row that carries a gravimetric value, so one
+summary can repeat it; a single root `density_g_per_cm3` would need a
+cross-row rule.
+(k) *Per-direction and per-system results.* Free-sphere diameters per
+lattice direction and volumes per system (vibe-viewer reports both) have no
+field; `systems` carries diameters only.
+(l) *`method.type`.* Closed at three values; should `other` exist?
+(m) *Reverse edges.* A producer "should not" list an edge twice in opposite
+directions; validators do not check it.
+(n) *Not checked by a validator:* that the structure is periodic; that
+`structure_sha256` matches; that D_f ≤ D_if ≤ Dᵢ; that fractions, volumes
+and the cell volume agree; that gravimetric and volumetric values follow
+from the density; that the radii table covers the structure's elements and
+lists each once; that positions are inside the cell; that a window passes
+the probe exactly when its nodes share a system; that `windings` has rank
+`dimensionality` and a cavity has none; that every system has a node; that
+diameters ascend and a cumulative distribution does not increase; and
+whether any value is physically consistent with the structure.
+
+**Compatibility.** Additive: every archive that was valid stays valid with
+the same meaning, and every frozen positive, negative and legacy archive
+keeps its verdict. Readers that do not know the kinds treat them by the
+unsupported-kind rules. Producers: Python `add_pore_summary(structure_ref=,
+probe=, radii=, method=, diameters=, volumes=, surface_areas=, …)`,
+`add_pore_network(nodes, edges, systems=, …)` and
+`add_pore_size_distribution(diameters_angstrom, values, convention=,
+normalization=, …)`, which record `structure_sha256` by default; the
+generated typed kinds `PoresSummary`, `PoresNetwork` and
+`PoresSizeDistribution` in C++ and Rust; the generated C entry points
+`qvf_writer_add_pores_summary`, `_network` and `_size_distribution` with
+their Fortran bindings; the JavaScript writer through `addSection` and
+`addJson`, which check the payload definitions. Validators: Python, C++,
+JavaScript and Rust check the payload definitions and the four rules. The
+corpus gains `pores_channels_hexagonal.qvf` and
+`pores_blocked_cavities.qvf`, whose values are synthetic closed-form results
+of a hard-sphere model, and the negative corpus 53 archives named
+`pores_summary_*`, `pores_network_*` and `pores_size_distribution_*`, one
+per rule.
+
 ### 2026-12-09: Powder diffraction patterns and reflection tables
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-09 under

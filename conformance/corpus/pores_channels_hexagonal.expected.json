@@ -1,0 +1,307 @@
+{
+  "archive": "pores_channels_hexagonal.qvf",
+  "description": "Pore analysis results of a primitive hexagonal lattice of argon spheres (a = 10 \u00c5, c = 8 \u00c5, \u03b3 = 120\u00b0) for an N2-sized probe: the summary with all three diameters, the geometric, probe-centre and probe-occupiable volumes and the probe-centre and Connolly surface areas with their gravimetric values and density; the network of the two trigonal sites, joined in the plane across the cell boundaries of the non-orthogonal cell (images [-1, 0, 0] and [0, 1, 0]) and along c to their own images, one three-dimensional channel system; and one size distribution as a histogram, cumulative and as a derivative (spec \u00a7 5.18). The values are synthetic: closed-form results of the hard-sphere model, and a model distribution that is not derived from the structure.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "pores.network",
+    "pores.size_distribution",
+    "pores.summary",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "structure_sha256"
+      ],
+      "equals": "b604eb552b752ab62bfbc236cbfe534cd35281313791d46bbd3f0e9cc2a349eb"
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "probe",
+        "radius_angstrom"
+      ],
+      "equals": 1.82,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "radii",
+        "table",
+        0,
+        "radius_angstrom"
+      ],
+      "equals": 1.88,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "method",
+        "type"
+      ],
+      "equals": "voronoi"
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "diameters",
+        "largest_included_angstrom"
+      ],
+      "equals": 10.2875,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "diameters",
+        "largest_free_angstrom"
+      ],
+      "equals": 9.0462,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "diameters",
+        "largest_included_along_free_path_angstrom"
+      ],
+      "equals": 10.2875,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "volumes",
+        1,
+        "definition"
+      ],
+      "equals": "probe_centre"
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "volumes",
+        1,
+        "volume_angstrom3"
+      ],
+      "equals": 480.6455,
+      "tol": 1e-09
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "volumes",
+        1,
+        "density_g_per_cm3"
+      ],
+      "equals": 0.095747,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "surface_areas",
+        0,
+        "area_angstrom2"
+      ],
+      "equals": 172.0336,
+      "tol": 1e-09
+    },
+    {
+      "section": "summary",
+      "member": "summary",
+      "json_pointer": [
+        "surface_areas",
+        1,
+        "definition"
+      ],
+      "equals": "connolly"
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "nodes",
+        1,
+        "position_fractional",
+        2
+      ],
+      "equals": 0.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "nodes",
+        0,
+        "diameter_angstrom"
+      ],
+      "equals": 10.2875,
+      "tol": 1e-12
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        1,
+        "nodes"
+      ],
+      "equals": [
+        0,
+        1
+      ]
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        1,
+        "image"
+      ],
+      "equals": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        1,
+        "window_diameter_angstrom"
+      ],
+      "equals": 9.0462,
+      "tol": 1e-12
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        3,
+        "nodes"
+      ],
+      "equals": [
+        0,
+        0
+      ]
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        3,
+        "image"
+      ],
+      "equals": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        3,
+        "window_diameter_angstrom"
+      ],
+      "equals": 7.787,
+      "tol": 1e-12
+    },
+    {
+      "section": "network",
+      "member": "network",
+      "json_pointer": [
+        "systems",
+        0,
+        "dimensionality"
+      ],
+      "equals": 3
+    },
+    {
+      "section": "psd_histogram",
+      "member": "distribution",
+      "json_pointer": [
+        "convention"
+      ],
+      "equals": "histogram"
+    },
+    {
+      "section": "psd_histogram",
+      "member": "distribution",
+      "json_pointer": [
+        "bin_width_angstrom"
+      ],
+      "equals": 0.25,
+      "tol": 1e-12
+    },
+    {
+      "section": "psd_histogram",
+      "member": "distribution",
+      "json_pointer": [
+        "values",
+        4
+      ],
+      "equals": 0.166667,
+      "tol": 1e-12
+    },
+    {
+      "section": "psd_cumulative",
+      "member": "distribution",
+      "json_pointer": [
+        "normalization"
+      ],
+      "equals": "void_fraction"
+    },
+    {
+      "section": "psd_cumulative",
+      "member": "distribution",
+      "json_pointer": [
+        "values",
+        0
+      ],
+      "equals": 1.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "psd_derivative",
+      "member": "distribution",
+      "json_pointer": [
+        "normalization"
+      ],
+      "equals": "volume_per_cell"
+    },
+    {
+      "section": "psd_derivative",
+      "member": "distribution",
+      "json_pointer": [
+        "diameters_angstrom",
+        9
+      ],
+      "equals": 10.162,
+      "tol": 1e-12
+    }
+  ]
+}

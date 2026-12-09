@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_no_method.qvf",
+  "description": "A pores.summary payload without method: an analysis states its method (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

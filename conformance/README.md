@@ -185,6 +185,35 @@ schema engine: `diffraction_powder_length_mismatch.qvf`,
 `diffraction_powder_uncertainties_length_mismatch.qvf` and
 `diffraction_reflections_two_theta_lines_mismatch.qvf`.
 
+The pore analysis kinds of spec § 5.18 (provisional, proposed) have two
+archives. Their values are synthetic: closed-form results of a primitive
+hexagonal lattice of hard argon spheres, not the output of an analysis
+program, and the size distribution is a model that is not derived from the
+structure:
+
+| Archive | Kinds | What its checks touch |
+|---|---|---|
+| `pores_channels_hexagonal.qvf` | `pores.summary`, `pores.network`, `pores.size_distribution` | an open three-dimensional channel system in a non-orthogonal cell: all three diameters, three volume and two area definitions with gravimetric values and their density, `structure_sha256`, edges across the cell boundary (images `[-1, 0, 0]`, `[0, 1, 0]`) and from a node to its own image (`[0, 0, 1]`), and one distribution as a histogram, cumulative and as a derivative |
+| `pores_blocked_cavities.qvf` | `pores.summary`, `pores.network` | a dense cell at two probes: channels blocked along c (windows smaller than the probe, a two-dimensional system), then two isolated cavities (dimensionality 0) with edges flagged `unresolved` on a grid; and a summary with only the largest included sphere and its uncertainty |
+
+Their negative counterparts are the `pores_summary_*`, `pores_network_*` and
+`pores_size_distribution_*` archives, one per rule: a section without
+`structure_ref` (`E_SCHEMA`) or with one that does not resolve
+(`E_REF_UNRESOLVED`), and, all `E_PAYLOAD_SCHEMA`, a probe without its
+radius, radii that name neither a set nor a table, a method without its
+resolution or sample count, a summary without results, a negative diameter,
+a volume without its definition or region, a gravimetric value without its
+density, an edge without its image offset, its node indices or its window, a
+malformed image offset, a dimensionality outside 0 to 3, a distribution
+without its convention or normalization, a histogram without its bin width,
+and an unknown key in each kind. Five of them break a rule that JSON Schema
+cannot express, so every validator reports them with or without a schema
+engine: `pores_network_edge_index_out_of_range.qvf`,
+`pores_network_edge_self_no_image.qvf`,
+`pores_network_node_system_out_of_range.qvf`,
+`pores_network_node_system_without_systems.qvf` and
+`pores_size_distribution_length_mismatch.qvf`.
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and

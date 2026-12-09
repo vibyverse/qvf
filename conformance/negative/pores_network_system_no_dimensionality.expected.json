@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_system_no_dimensionality.qvf",
+  "description": "A pores.network system without its dimensionality (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

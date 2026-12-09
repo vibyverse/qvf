@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_node_no_diameter.qvf",
+  "description": "A pores.network node without its included-sphere diameter (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

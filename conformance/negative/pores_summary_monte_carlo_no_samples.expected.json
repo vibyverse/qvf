@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_monte_carlo_no_samples.qvf",
+  "description": "A pores.summary Monte Carlo analysis that does not state its number of samples (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

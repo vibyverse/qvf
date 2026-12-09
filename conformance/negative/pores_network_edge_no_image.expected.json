@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_edge_no_image.qvf",
+  "description": "A pores.network edge without the image offset of its second node: in a periodic cell the two node indices alone do not say which neighbour is meant (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

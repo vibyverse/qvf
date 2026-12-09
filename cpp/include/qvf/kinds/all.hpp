@@ -5468,6 +5468,472 @@ struct DiffractionReflectionsPayload {
     }
 };
 
+struct PoreProbe {
+    double radius_angstrom{};
+    std::optional<std::string> name{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("radius_angstrom")) throw std::invalid_argument("use the typed field, not extra: radius_angstrom");
+        codec::put(out, "radius_angstrom", radius_angstrom);
+        if (out.has("name")) throw std::invalid_argument("use the typed field, not extra: name");
+        if (name) codec::put(out, "name", *name);
+        return out;
+    }
+    static PoreProbe from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreProbe out;
+        out.radius_angstrom = codec::get<double>(j, "radius_angstrom");
+        if (j.has("name")) out.name.emplace(codec::get<std::string>(j, "name"));
+        for (const auto& kv : j.items()) if (kv.first != "radius_angstrom" && kv.first != "name") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreRadius {
+    std::string symbol{};
+    double radius_angstrom{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("symbol")) throw std::invalid_argument("use the typed field, not extra: symbol");
+        codec::put(out, "symbol", symbol);
+        if (out.has("radius_angstrom")) throw std::invalid_argument("use the typed field, not extra: radius_angstrom");
+        codec::put(out, "radius_angstrom", radius_angstrom);
+        return out;
+    }
+    static PoreRadius from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreRadius out;
+        out.symbol = codec::get<std::string>(j, "symbol");
+        out.radius_angstrom = codec::get<double>(j, "radius_angstrom");
+        for (const auto& kv : j.items()) if (kv.first != "symbol" && kv.first != "radius_angstrom") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreRadii {
+    std::optional<std::string> set{};
+    std::optional<std::string> source{};
+    std::optional<std::string> doi{};
+    std::optional<std::vector<PoreRadius>> table{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("set")) throw std::invalid_argument("use the typed field, not extra: set");
+        if (set) codec::put(out, "set", *set);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        if (source) codec::put(out, "source", *source);
+        if (out.has("doi")) throw std::invalid_argument("use the typed field, not extra: doi");
+        if (doi) codec::put(out, "doi", *doi);
+        if (out.has("table")) throw std::invalid_argument("use the typed field, not extra: table");
+        if (table) codec::put(out, "table", *table);
+        return out;
+    }
+    static PoreRadii from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreRadii out;
+        if (j.has("set")) out.set.emplace(codec::get<std::string>(j, "set"));
+        if (j.has("source")) out.source.emplace(codec::get<std::string>(j, "source"));
+        if (j.has("doi")) out.doi.emplace(codec::get<std::string>(j, "doi"));
+        if (j.has("table")) out.table.emplace(codec::get<std::vector<PoreRadius>>(j, "table"));
+        for (const auto& kv : j.items()) if (kv.first != "set" && kv.first != "source" && kv.first != "doi" && kv.first != "table") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreMethod {
+    std::string type{};
+    std::optional<double> resolution_angstrom{};
+    std::optional<std::array<int64_t, 3>> grid_shape{};
+    std::optional<int64_t> samples{};
+    std::optional<bool> converged{};
+    std::optional<std::string> program{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("resolution_angstrom")) throw std::invalid_argument("use the typed field, not extra: resolution_angstrom");
+        if (resolution_angstrom) codec::put(out, "resolution_angstrom", *resolution_angstrom);
+        if (out.has("grid_shape")) throw std::invalid_argument("use the typed field, not extra: grid_shape");
+        if (grid_shape) codec::put(out, "grid_shape", *grid_shape);
+        if (out.has("samples")) throw std::invalid_argument("use the typed field, not extra: samples");
+        if (samples) codec::put(out, "samples", *samples);
+        if (out.has("converged")) throw std::invalid_argument("use the typed field, not extra: converged");
+        if (converged) codec::put(out, "converged", *converged);
+        if (out.has("program")) throw std::invalid_argument("use the typed field, not extra: program");
+        if (program) codec::put(out, "program", *program);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static PoreMethod from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreMethod out;
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("resolution_angstrom")) out.resolution_angstrom.emplace(codec::get<double>(j, "resolution_angstrom"));
+        if (j.has("grid_shape")) out.grid_shape.emplace(codec::get<std::array<int64_t, 3>>(j, "grid_shape"));
+        if (j.has("samples")) out.samples.emplace(codec::get<int64_t>(j, "samples"));
+        if (j.has("converged")) out.converged.emplace(codec::get<bool>(j, "converged"));
+        if (j.has("program")) out.program.emplace(codec::get<std::string>(j, "program"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "resolution_angstrom" && kv.first != "grid_shape" && kv.first != "samples" && kv.first != "converged" && kv.first != "program" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoresSummaryPayloadDiameters {
+    std::optional<double> largest_included_angstrom{};
+    std::optional<double> largest_free_angstrom{};
+    std::optional<double> largest_included_along_free_path_angstrom{};
+    std::optional<double> uncertainty_angstrom{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("largest_included_angstrom")) throw std::invalid_argument("use the typed field, not extra: largest_included_angstrom");
+        if (largest_included_angstrom) codec::put(out, "largest_included_angstrom", *largest_included_angstrom);
+        if (out.has("largest_free_angstrom")) throw std::invalid_argument("use the typed field, not extra: largest_free_angstrom");
+        if (largest_free_angstrom) codec::put(out, "largest_free_angstrom", *largest_free_angstrom);
+        if (out.has("largest_included_along_free_path_angstrom")) throw std::invalid_argument("use the typed field, not extra: largest_included_along_free_path_angstrom");
+        if (largest_included_along_free_path_angstrom) codec::put(out, "largest_included_along_free_path_angstrom", *largest_included_along_free_path_angstrom);
+        if (out.has("uncertainty_angstrom")) throw std::invalid_argument("use the typed field, not extra: uncertainty_angstrom");
+        if (uncertainty_angstrom) codec::put(out, "uncertainty_angstrom", *uncertainty_angstrom);
+        return out;
+    }
+    static PoresSummaryPayloadDiameters from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoresSummaryPayloadDiameters out;
+        if (j.has("largest_included_angstrom")) out.largest_included_angstrom.emplace(codec::get<double>(j, "largest_included_angstrom"));
+        if (j.has("largest_free_angstrom")) out.largest_free_angstrom.emplace(codec::get<double>(j, "largest_free_angstrom"));
+        if (j.has("largest_included_along_free_path_angstrom")) out.largest_included_along_free_path_angstrom.emplace(codec::get<double>(j, "largest_included_along_free_path_angstrom"));
+        if (j.has("uncertainty_angstrom")) out.uncertainty_angstrom.emplace(codec::get<double>(j, "uncertainty_angstrom"));
+        for (const auto& kv : j.items()) if (kv.first != "largest_included_angstrom" && kv.first != "largest_free_angstrom" && kv.first != "largest_included_along_free_path_angstrom" && kv.first != "uncertainty_angstrom") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreVolume {
+    std::string definition{};
+    std::string region{};
+    double volume_angstrom3{};
+    std::optional<double> fraction{};
+    std::optional<double> uncertainty_angstrom3{};
+    std::optional<double> volume_cm3_per_g{};
+    std::optional<double> density_g_per_cm3{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("definition")) throw std::invalid_argument("use the typed field, not extra: definition");
+        codec::put(out, "definition", definition);
+        if (out.has("region")) throw std::invalid_argument("use the typed field, not extra: region");
+        codec::put(out, "region", region);
+        if (out.has("volume_angstrom3")) throw std::invalid_argument("use the typed field, not extra: volume_angstrom3");
+        codec::put(out, "volume_angstrom3", volume_angstrom3);
+        if (out.has("fraction")) throw std::invalid_argument("use the typed field, not extra: fraction");
+        if (fraction) codec::put(out, "fraction", *fraction);
+        if (out.has("uncertainty_angstrom3")) throw std::invalid_argument("use the typed field, not extra: uncertainty_angstrom3");
+        if (uncertainty_angstrom3) codec::put(out, "uncertainty_angstrom3", *uncertainty_angstrom3);
+        if (out.has("volume_cm3_per_g")) throw std::invalid_argument("use the typed field, not extra: volume_cm3_per_g");
+        if (volume_cm3_per_g) codec::put(out, "volume_cm3_per_g", *volume_cm3_per_g);
+        if (out.has("density_g_per_cm3")) throw std::invalid_argument("use the typed field, not extra: density_g_per_cm3");
+        if (density_g_per_cm3) codec::put(out, "density_g_per_cm3", *density_g_per_cm3);
+        return out;
+    }
+    static PoreVolume from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreVolume out;
+        out.definition = codec::get<std::string>(j, "definition");
+        out.region = codec::get<std::string>(j, "region");
+        out.volume_angstrom3 = codec::get<double>(j, "volume_angstrom3");
+        if (j.has("fraction")) out.fraction.emplace(codec::get<double>(j, "fraction"));
+        if (j.has("uncertainty_angstrom3")) out.uncertainty_angstrom3.emplace(codec::get<double>(j, "uncertainty_angstrom3"));
+        if (j.has("volume_cm3_per_g")) out.volume_cm3_per_g.emplace(codec::get<double>(j, "volume_cm3_per_g"));
+        if (j.has("density_g_per_cm3")) out.density_g_per_cm3.emplace(codec::get<double>(j, "density_g_per_cm3"));
+        for (const auto& kv : j.items()) if (kv.first != "definition" && kv.first != "region" && kv.first != "volume_angstrom3" && kv.first != "fraction" && kv.first != "uncertainty_angstrom3" && kv.first != "volume_cm3_per_g" && kv.first != "density_g_per_cm3") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreSurfaceArea {
+    std::string definition{};
+    std::string region{};
+    double area_angstrom2{};
+    std::optional<double> uncertainty_angstrom2{};
+    std::optional<double> area_m2_per_cm3{};
+    std::optional<double> area_m2_per_g{};
+    std::optional<double> density_g_per_cm3{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("definition")) throw std::invalid_argument("use the typed field, not extra: definition");
+        codec::put(out, "definition", definition);
+        if (out.has("region")) throw std::invalid_argument("use the typed field, not extra: region");
+        codec::put(out, "region", region);
+        if (out.has("area_angstrom2")) throw std::invalid_argument("use the typed field, not extra: area_angstrom2");
+        codec::put(out, "area_angstrom2", area_angstrom2);
+        if (out.has("uncertainty_angstrom2")) throw std::invalid_argument("use the typed field, not extra: uncertainty_angstrom2");
+        if (uncertainty_angstrom2) codec::put(out, "uncertainty_angstrom2", *uncertainty_angstrom2);
+        if (out.has("area_m2_per_cm3")) throw std::invalid_argument("use the typed field, not extra: area_m2_per_cm3");
+        if (area_m2_per_cm3) codec::put(out, "area_m2_per_cm3", *area_m2_per_cm3);
+        if (out.has("area_m2_per_g")) throw std::invalid_argument("use the typed field, not extra: area_m2_per_g");
+        if (area_m2_per_g) codec::put(out, "area_m2_per_g", *area_m2_per_g);
+        if (out.has("density_g_per_cm3")) throw std::invalid_argument("use the typed field, not extra: density_g_per_cm3");
+        if (density_g_per_cm3) codec::put(out, "density_g_per_cm3", *density_g_per_cm3);
+        return out;
+    }
+    static PoreSurfaceArea from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreSurfaceArea out;
+        out.definition = codec::get<std::string>(j, "definition");
+        out.region = codec::get<std::string>(j, "region");
+        out.area_angstrom2 = codec::get<double>(j, "area_angstrom2");
+        if (j.has("uncertainty_angstrom2")) out.uncertainty_angstrom2.emplace(codec::get<double>(j, "uncertainty_angstrom2"));
+        if (j.has("area_m2_per_cm3")) out.area_m2_per_cm3.emplace(codec::get<double>(j, "area_m2_per_cm3"));
+        if (j.has("area_m2_per_g")) out.area_m2_per_g.emplace(codec::get<double>(j, "area_m2_per_g"));
+        if (j.has("density_g_per_cm3")) out.density_g_per_cm3.emplace(codec::get<double>(j, "density_g_per_cm3"));
+        for (const auto& kv : j.items()) if (kv.first != "definition" && kv.first != "region" && kv.first != "area_angstrom2" && kv.first != "uncertainty_angstrom2" && kv.first != "area_m2_per_cm3" && kv.first != "area_m2_per_g" && kv.first != "density_g_per_cm3") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoresSummaryPayload {
+    std::optional<std::string> structure_sha256{};
+    PoreProbe probe{};
+    PoreRadii radii{};
+    PoreMethod method{};
+    std::optional<double> cell_volume_angstrom3{};
+    std::optional<PoresSummaryPayloadDiameters> diameters{};
+    std::optional<std::vector<PoreVolume>> volumes{};
+    std::optional<std::vector<PoreSurfaceArea>> surface_areas{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("structure_sha256")) throw std::invalid_argument("use the typed field, not extra: structure_sha256");
+        if (structure_sha256) codec::put(out, "structure_sha256", *structure_sha256);
+        if (out.has("probe")) throw std::invalid_argument("use the typed field, not extra: probe");
+        codec::put(out, "probe", probe);
+        if (out.has("radii")) throw std::invalid_argument("use the typed field, not extra: radii");
+        codec::put(out, "radii", radii);
+        if (out.has("method")) throw std::invalid_argument("use the typed field, not extra: method");
+        codec::put(out, "method", method);
+        if (out.has("cell_volume_angstrom3")) throw std::invalid_argument("use the typed field, not extra: cell_volume_angstrom3");
+        if (cell_volume_angstrom3) codec::put(out, "cell_volume_angstrom3", *cell_volume_angstrom3);
+        if (out.has("diameters")) throw std::invalid_argument("use the typed field, not extra: diameters");
+        if (diameters) codec::put(out, "diameters", *diameters);
+        if (out.has("volumes")) throw std::invalid_argument("use the typed field, not extra: volumes");
+        if (volumes) codec::put(out, "volumes", *volumes);
+        if (out.has("surface_areas")) throw std::invalid_argument("use the typed field, not extra: surface_areas");
+        if (surface_areas) codec::put(out, "surface_areas", *surface_areas);
+        return out;
+    }
+    static PoresSummaryPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoresSummaryPayload out;
+        if (j.has("structure_sha256")) out.structure_sha256.emplace(codec::get<std::string>(j, "structure_sha256"));
+        out.probe = codec::get<PoreProbe>(j, "probe");
+        out.radii = codec::get<PoreRadii>(j, "radii");
+        out.method = codec::get<PoreMethod>(j, "method");
+        if (j.has("cell_volume_angstrom3")) out.cell_volume_angstrom3.emplace(codec::get<double>(j, "cell_volume_angstrom3"));
+        if (j.has("diameters")) out.diameters.emplace(codec::get<PoresSummaryPayloadDiameters>(j, "diameters"));
+        if (j.has("volumes")) out.volumes.emplace(codec::get<std::vector<PoreVolume>>(j, "volumes"));
+        if (j.has("surface_areas")) out.surface_areas.emplace(codec::get<std::vector<PoreSurfaceArea>>(j, "surface_areas"));
+        for (const auto& kv : j.items()) if (kv.first != "structure_sha256" && kv.first != "probe" && kv.first != "radii" && kv.first != "method" && kv.first != "cell_volume_angstrom3" && kv.first != "diameters" && kv.first != "volumes" && kv.first != "surface_areas") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreNode {
+    std::array<double, 3> position_fractional{};
+    double diameter_angstrom{};
+    std::optional<int64_t> system{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("position_fractional")) throw std::invalid_argument("use the typed field, not extra: position_fractional");
+        codec::put(out, "position_fractional", position_fractional);
+        if (out.has("diameter_angstrom")) throw std::invalid_argument("use the typed field, not extra: diameter_angstrom");
+        codec::put(out, "diameter_angstrom", diameter_angstrom);
+        if (out.has("system")) throw std::invalid_argument("use the typed field, not extra: system");
+        if (system) codec::put(out, "system", *system);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static PoreNode from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreNode out;
+        out.position_fractional = codec::get<std::array<double, 3>>(j, "position_fractional");
+        out.diameter_angstrom = codec::get<double>(j, "diameter_angstrom");
+        if (j.has("system")) out.system.emplace(codec::get<int64_t>(j, "system"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "position_fractional" && kv.first != "diameter_angstrom" && kv.first != "system" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreEdge {
+    std::array<int64_t, 2> nodes{};
+    std::array<int64_t, 3> image{};
+    std::optional<double> window_diameter_angstrom{};
+    std::optional<std::array<double, 3>> window_position_fractional{};
+    std::optional<bool> unresolved{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("nodes")) throw std::invalid_argument("use the typed field, not extra: nodes");
+        codec::put(out, "nodes", nodes);
+        if (out.has("image")) throw std::invalid_argument("use the typed field, not extra: image");
+        codec::put(out, "image", image);
+        if (out.has("window_diameter_angstrom")) throw std::invalid_argument("use the typed field, not extra: window_diameter_angstrom");
+        if (window_diameter_angstrom) codec::put(out, "window_diameter_angstrom", *window_diameter_angstrom);
+        if (out.has("window_position_fractional")) throw std::invalid_argument("use the typed field, not extra: window_position_fractional");
+        if (window_position_fractional) codec::put(out, "window_position_fractional", *window_position_fractional);
+        if (out.has("unresolved")) throw std::invalid_argument("use the typed field, not extra: unresolved");
+        if (unresolved) codec::put(out, "unresolved", *unresolved);
+        return out;
+    }
+    static PoreEdge from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreEdge out;
+        out.nodes = codec::get<std::array<int64_t, 2>>(j, "nodes");
+        out.image = codec::get<std::array<int64_t, 3>>(j, "image");
+        if (j.has("window_diameter_angstrom")) out.window_diameter_angstrom.emplace(codec::get<double>(j, "window_diameter_angstrom"));
+        if (j.has("window_position_fractional")) out.window_position_fractional.emplace(codec::get<std::array<double, 3>>(j, "window_position_fractional"));
+        if (j.has("unresolved")) out.unresolved.emplace(codec::get<bool>(j, "unresolved"));
+        for (const auto& kv : j.items()) if (kv.first != "nodes" && kv.first != "image" && kv.first != "window_diameter_angstrom" && kv.first != "window_position_fractional" && kv.first != "unresolved") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoreSystem {
+    int64_t dimensionality{};
+    std::optional<std::vector<std::array<int64_t, 3>>> windings{};
+    std::optional<double> largest_included_angstrom{};
+    std::optional<double> largest_free_angstrom{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("dimensionality")) throw std::invalid_argument("use the typed field, not extra: dimensionality");
+        codec::put(out, "dimensionality", dimensionality);
+        if (out.has("windings")) throw std::invalid_argument("use the typed field, not extra: windings");
+        if (windings) codec::put(out, "windings", *windings);
+        if (out.has("largest_included_angstrom")) throw std::invalid_argument("use the typed field, not extra: largest_included_angstrom");
+        if (largest_included_angstrom) codec::put(out, "largest_included_angstrom", *largest_included_angstrom);
+        if (out.has("largest_free_angstrom")) throw std::invalid_argument("use the typed field, not extra: largest_free_angstrom");
+        if (largest_free_angstrom) codec::put(out, "largest_free_angstrom", *largest_free_angstrom);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static PoreSystem from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoreSystem out;
+        out.dimensionality = codec::get<int64_t>(j, "dimensionality");
+        if (j.has("windings")) out.windings.emplace(codec::get<std::vector<std::array<int64_t, 3>>>(j, "windings"));
+        if (j.has("largest_included_angstrom")) out.largest_included_angstrom.emplace(codec::get<double>(j, "largest_included_angstrom"));
+        if (j.has("largest_free_angstrom")) out.largest_free_angstrom.emplace(codec::get<double>(j, "largest_free_angstrom"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "dimensionality" && kv.first != "windings" && kv.first != "largest_included_angstrom" && kv.first != "largest_free_angstrom" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoresNetworkPayload {
+    std::optional<std::string> structure_sha256{};
+    PoreProbe probe{};
+    PoreRadii radii{};
+    PoreMethod method{};
+    std::vector<PoreNode> nodes{};
+    std::vector<PoreEdge> edges{};
+    std::optional<std::vector<PoreSystem>> systems{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("structure_sha256")) throw std::invalid_argument("use the typed field, not extra: structure_sha256");
+        if (structure_sha256) codec::put(out, "structure_sha256", *structure_sha256);
+        if (out.has("probe")) throw std::invalid_argument("use the typed field, not extra: probe");
+        codec::put(out, "probe", probe);
+        if (out.has("radii")) throw std::invalid_argument("use the typed field, not extra: radii");
+        codec::put(out, "radii", radii);
+        if (out.has("method")) throw std::invalid_argument("use the typed field, not extra: method");
+        codec::put(out, "method", method);
+        if (out.has("nodes")) throw std::invalid_argument("use the typed field, not extra: nodes");
+        codec::put(out, "nodes", nodes);
+        if (out.has("edges")) throw std::invalid_argument("use the typed field, not extra: edges");
+        codec::put(out, "edges", edges);
+        if (out.has("systems")) throw std::invalid_argument("use the typed field, not extra: systems");
+        if (systems) codec::put(out, "systems", *systems);
+        return out;
+    }
+    static PoresNetworkPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoresNetworkPayload out;
+        if (j.has("structure_sha256")) out.structure_sha256.emplace(codec::get<std::string>(j, "structure_sha256"));
+        out.probe = codec::get<PoreProbe>(j, "probe");
+        out.radii = codec::get<PoreRadii>(j, "radii");
+        out.method = codec::get<PoreMethod>(j, "method");
+        out.nodes = codec::get<std::vector<PoreNode>>(j, "nodes");
+        out.edges = codec::get<std::vector<PoreEdge>>(j, "edges");
+        if (j.has("systems")) out.systems.emplace(codec::get<std::vector<PoreSystem>>(j, "systems"));
+        for (const auto& kv : j.items()) if (kv.first != "structure_sha256" && kv.first != "probe" && kv.first != "radii" && kv.first != "method" && kv.first != "nodes" && kv.first != "edges" && kv.first != "systems") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct PoresSizeDistributionPayload {
+    std::optional<std::string> structure_sha256{};
+    PoreProbe probe{};
+    PoreRadii radii{};
+    PoreMethod method{};
+    std::string convention{};
+    std::string normalization{};
+    std::optional<double> bin_width_angstrom{};
+    std::vector<double> diameters_angstrom{};
+    std::vector<double> values{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("structure_sha256")) throw std::invalid_argument("use the typed field, not extra: structure_sha256");
+        if (structure_sha256) codec::put(out, "structure_sha256", *structure_sha256);
+        if (out.has("probe")) throw std::invalid_argument("use the typed field, not extra: probe");
+        codec::put(out, "probe", probe);
+        if (out.has("radii")) throw std::invalid_argument("use the typed field, not extra: radii");
+        codec::put(out, "radii", radii);
+        if (out.has("method")) throw std::invalid_argument("use the typed field, not extra: method");
+        codec::put(out, "method", method);
+        if (out.has("convention")) throw std::invalid_argument("use the typed field, not extra: convention");
+        codec::put(out, "convention", convention);
+        if (out.has("normalization")) throw std::invalid_argument("use the typed field, not extra: normalization");
+        codec::put(out, "normalization", normalization);
+        if (out.has("bin_width_angstrom")) throw std::invalid_argument("use the typed field, not extra: bin_width_angstrom");
+        if (bin_width_angstrom) codec::put(out, "bin_width_angstrom", *bin_width_angstrom);
+        if (out.has("diameters_angstrom")) throw std::invalid_argument("use the typed field, not extra: diameters_angstrom");
+        codec::put(out, "diameters_angstrom", diameters_angstrom);
+        if (out.has("values")) throw std::invalid_argument("use the typed field, not extra: values");
+        codec::put(out, "values", values);
+        return out;
+    }
+    static PoresSizeDistributionPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        PoresSizeDistributionPayload out;
+        if (j.has("structure_sha256")) out.structure_sha256.emplace(codec::get<std::string>(j, "structure_sha256"));
+        out.probe = codec::get<PoreProbe>(j, "probe");
+        out.radii = codec::get<PoreRadii>(j, "radii");
+        out.method = codec::get<PoreMethod>(j, "method");
+        out.convention = codec::get<std::string>(j, "convention");
+        out.normalization = codec::get<std::string>(j, "normalization");
+        if (j.has("bin_width_angstrom")) out.bin_width_angstrom.emplace(codec::get<double>(j, "bin_width_angstrom"));
+        out.diameters_angstrom = codec::get<std::vector<double>>(j, "diameters_angstrom");
+        out.values = codec::get<std::vector<double>>(j, "values");
+        for (const auto& kv : j.items()) if (kv.first != "structure_sha256" && kv.first != "probe" && kv.first != "radii" && kv.first != "method" && kv.first != "convention" && kv.first != "normalization" && kv.first != "bin_width_angstrom" && kv.first != "diameters_angstrom" && kv.first != "values") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -6985,6 +7451,60 @@ struct DiffractionReflections : SectionFields {
     }
 };
 
+struct PoresSummary : SectionFields {
+    static constexpr std::string_view kind = "pores.summary";
+    PoresSummary() { id = "pores_summary"; }
+    PoresSummaryPayload summary{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"summary", codec::Value<PoresSummaryPayload>::encode(summary)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static PoresSummary from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        PoresSummary out; out.load(section);
+        out.summary = codec::Value<PoresSummaryPayload>::decode(reader.json(section, "summary"));
+        return out;
+    }
+};
+
+struct PoresNetwork : SectionFields {
+    static constexpr std::string_view kind = "pores.network";
+    PoresNetwork() { id = "pores_network"; }
+    PoresNetworkPayload network{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"network", codec::Value<PoresNetworkPayload>::encode(network)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static PoresNetwork from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        PoresNetwork out; out.load(section);
+        out.network = codec::Value<PoresNetworkPayload>::decode(reader.json(section, "network"));
+        return out;
+    }
+};
+
+struct PoresSizeDistribution : SectionFields {
+    static constexpr std::string_view kind = "pores.size_distribution";
+    PoresSizeDistribution() { id = "pores_size_distribution"; }
+    PoresSizeDistributionPayload distribution{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"distribution", codec::Value<PoresSizeDistributionPayload>::encode(distribution)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static PoresSizeDistribution from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        PoresSizeDistribution out; out.load(section);
+        out.distribution = codec::Value<PoresSizeDistributionPayload>::decode(reader.json(section, "distribution"));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -7049,6 +7569,9 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "energy_decomposition") return writer.add(EnergyDecomposition::from_section(reader, section));
     if (*section.kind == "diffraction.powder") return writer.add(DiffractionPowder::from_section(reader, section));
     if (*section.kind == "diffraction.reflections") return writer.add(DiffractionReflections::from_section(reader, section));
+    if (*section.kind == "pores.summary") return writer.add(PoresSummary::from_section(reader, section));
+    if (*section.kind == "pores.network") return writer.add(PoresNetwork::from_section(reader, section));
+    if (*section.kind == "pores.size_distribution") return writer.add(PoresSizeDistribution::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

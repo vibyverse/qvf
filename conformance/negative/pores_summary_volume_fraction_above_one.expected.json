@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_volume_fraction_above_one.qvf",
+  "description": "A pores.summary volume fraction given in percent; it is a fraction of the cell volume between 0 and 1 (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

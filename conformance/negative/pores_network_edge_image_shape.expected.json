@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_edge_image_shape.qvf",
+  "description": "A pores.network edge with a two-component image offset; it is three integers (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

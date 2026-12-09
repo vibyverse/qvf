@@ -512,6 +512,84 @@ fn diffraction_payload_errors(sid: &str, kind: &str, docs: &Docs) -> Vec<(&'stat
     errors
 }
 
+/// The rules of the pore analysis payloads that their definitions cannot express (spec § 5.18),
+/// as `(role, message)`: every node index of a `pores.network` edge names a row of `nodes`, an
+/// edge from a node to itself has a non-zero `image`, every `system` of a node names a row of
+/// `systems`, and `diameters_angstrom` and `values` of a `pores.size_distribution` have one
+/// shared length.
+fn pores_payload_errors(sid: &str, kind: &str, docs: &Docs) -> Vec<(&'static str, String)> {
+    let mut errors = Vec::new();
+    if kind == "pores.network" {
+        let Some(p) = as_obj(docs.get("network")) else { return errors };
+        let Some(nodes) = p.get("nodes").and_then(Value::as_array) else { return errors };
+        let n_nodes = nodes.len() as i128;
+        let n_systems = p.get("systems").and_then(Value::as_array).map_or(0, Vec::len) as i128;
+        for (k, node) in nodes.iter().enumerate() {
+            if let Some(system) = strict_int(node.get("system")) {
+                if system >= 0 && system >= n_systems {
+                    errors.push((
+                        "network",
+                        format!(
+                            "section {}: nodes[{k}].system is {system} but systems has {n_systems} entries (spec § 5.18)",
+                            quote(sid)
+                        ),
+                    ));
+                }
+            }
+        }
+        let Some(edges) = p.get("edges").and_then(Value::as_array) else { return errors };
+        for (k, edge) in edges.iter().enumerate() {
+            let Some(pair) = edge.get("nodes").and_then(Value::as_array) else { continue };
+            let mut in_range = true;
+            for v in pair {
+                if let Some(v) = strict_int(Some(v)) {
+                    if v >= 0 && v >= n_nodes {
+                        in_range = false;
+                        errors.push((
+                            "network",
+                            format!(
+                                "section {}: edges[{k}].nodes names node {v} but nodes has {n_nodes} entries (spec § 5.18)",
+                                quote(sid)
+                            ),
+                        ));
+                    }
+                }
+            }
+            if !in_range || pair.len() != 2 {
+                continue;
+            }
+            let (Some(a), Some(b)) = (strict_int(pair.first()), strict_int(pair.get(1))) else { continue };
+            if a >= 0 && a == b && int3(edge.get("image")) == Some([0, 0, 0]) {
+                errors.push((
+                    "network",
+                    format!(
+                        "section {}: edges[{k}] joins node {a} to itself with image [0, 0, 0]; an edge from a node to itself ends at another periodic image (spec § 5.18)",
+                        quote(sid)
+                    ),
+                ));
+            }
+        }
+    } else if kind == "pores.size_distribution" {
+        let Some(p) = as_obj(docs.get("distribution")) else { return errors };
+        let x = p.get("diameters_angstrom").and_then(Value::as_array);
+        let y = p.get("values").and_then(Value::as_array);
+        if let (Some(x), Some(y)) = (x, y) {
+            if x.len() != y.len() {
+                errors.push((
+                    "distribution",
+                    format!(
+                        "section {}: distribution values has {} entries but diameters_angstrom has {}; they must have the same length (spec § 5.18)",
+                        quote(sid),
+                        y.len(),
+                        x.len()
+                    ),
+                ));
+            }
+        }
+    }
+    errors
+}
+
 fn declared_units<'a>(kind: &str, role: &str, payload: &'a Value) -> Vec<(String, &'a Value)> {
     let Some(p) = payload.as_object() else { return vec![] };
     let mut out = Vec::new();
@@ -3152,6 +3230,11 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         }
         if level >= Level::Semantics {
             for (role, msg) in diffraction_payload_errors(sid, kind, &docs) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, role), msg);
+            }
+        }
+        if level >= Level::Semantics {
+            for (role, msg) in pores_payload_errors(sid, kind, &docs) {
                 out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, role), msg);
             }
         }

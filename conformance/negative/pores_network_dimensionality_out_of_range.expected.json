@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_dimensionality_out_of_range.qvf",
+  "description": "A pores.network system of dimensionality 4; it is 0 for a cavity and 1 to 3 for channels (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

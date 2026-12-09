@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_no_results.qvf",
+  "description": "A pores.summary payload with settings but no diameter, volume or surface area (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -66,6 +66,9 @@ export const CANONICAL_KINDS: readonly string[] = [
   "energy_decomposition",
   "diffraction.powder",
   "diffraction.reflections",
+  "pores.summary",
+  "pores.network",
+  "pores.size_distribution",
 ];
 
 /** The `qvf_version` values a consumer opens (registry `readable_versions`). */

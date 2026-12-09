@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_no_nodes.qvf",
+  "description": "A pores.network payload without nodes: a network states its nodes (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "archive": "pores_blocked_cavities.qvf",
+  "description": "Pore networks of a dense primitive hexagonal lattice of argon spheres (a = 7 \u00c5, c = 5 \u00c5) at two probes. For a probe of radius 2.3 \u00c5 the windows in the plane (4.84 \u00c5) pass and those along c (4.32 \u00c5) are smaller than the probe, so the edges along c are blocked and the system is two-dimensional. For a probe of radius 2.4 \u00c5 on a 0.1 \u00c5 grid the in-plane windows lie within the resolution of the probe diameter: the producer flags those edges unresolved and reports two isolated cavities (dimensionality 0). The summary gives only the largest included sphere, with its uncertainty; the other diameters are absent, not zero (spec \u00a7 5.18). The values are synthetic: closed-form results of the hard-sphere model.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "pores.network",
+    "pores.summary",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "network_blocked",
+      "member": "network",
+      "json_pointer": [
+        "probe",
+        "radius_angstrom"
+      ],
+      "equals": 2.3,
+      "tol": 1e-12
+    },
+    {
+      "section": "network_blocked",
+      "member": "network",
+      "json_pointer": [
+        "systems",
+        0,
+        "dimensionality"
+      ],
+      "equals": 2
+    },
+    {
+      "section": "network_blocked",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        0,
+        "window_diameter_angstrom"
+      ],
+      "equals": 4.8423,
+      "tol": 1e-12
+    },
+    {
+      "section": "network_blocked",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        4,
+        "window_diameter_angstrom"
+      ],
+      "equals": 4.3229,
+      "tol": 1e-12
+    },
+    {
+      "section": "network_blocked",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        4,
+        "image"
+      ],
+      "equals": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "section": "network_cavities",
+      "member": "network",
+      "json_pointer": [
+        "method",
+        "resolution_angstrom"
+      ],
+      "equals": 0.1,
+      "tol": 1e-12
+    },
+    {
+      "section": "network_cavities",
+      "member": "network",
+      "json_pointer": [
+        "nodes",
+        1,
+        "system"
+      ],
+      "equals": 1
+    },
+    {
+      "section": "network_cavities",
+      "member": "network",
+      "json_pointer": [
+        "systems",
+        1,
+        "dimensionality"
+      ],
+      "equals": 0
+    },
+    {
+      "section": "network_cavities",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        2,
+        "unresolved"
+      ],
+      "equals": true
+    },
+    {
+      "section": "network_cavities",
+      "member": "network",
+      "json_pointer": [
+        "edges",
+        2,
+        "image"
+      ],
+      "equals": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "section": "summary_partial",
+      "member": "summary",
+      "json_pointer": [
+        "diameters",
+        "largest_included_angstrom"
+      ],
+      "equals": 5.7444,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary_partial",
+      "member": "summary",
+      "json_pointer": [
+        "diameters",
+        "uncertainty_angstrom"
+      ],
+      "equals": 0.1,
+      "tol": 1e-12
+    },
+    {
+      "section": "summary_partial",
+      "member": "summary",
+      "json_pointer": [
+        "radii",
+        "set"
+      ],
+      "equals": "Bondi"
+    }
+  ]
+}

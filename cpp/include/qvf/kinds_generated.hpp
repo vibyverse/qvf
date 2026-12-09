@@ -414,6 +414,18 @@ inline constexpr RoleInfo kRoles60[] = {
 inline constexpr RoleInfo kRoles61[] = {
     {"reflections", true, Format::Json, nullptr, 0, -1, -1, "DiffractionReflectionsPayload", false},
 };
+// pores.summary ($defs/SectionPoresSummary)
+inline constexpr RoleInfo kRoles62[] = {
+    {"summary", true, Format::Json, nullptr, 0, -1, -1, "PoresSummaryPayload", false},
+};
+// pores.network ($defs/SectionPoresNetwork)
+inline constexpr RoleInfo kRoles63[] = {
+    {"network", true, Format::Json, nullptr, 0, -1, -1, "PoresNetworkPayload", false},
+};
+// pores.size_distribution ($defs/SectionPoresSizeDistribution)
+inline constexpr RoleInfo kRoles64[] = {
+    {"distribution", true, Format::Json, nullptr, 0, -1, -1, "PoresSizeDistributionPayload", false},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -480,8 +492,11 @@ inline constexpr KindInfo kKindInfos[] = {
     {"energy_decomposition", tables::kRoles59, 1, false},
     {"diffraction.powder", tables::kRoles60, 1, false},
     {"diffraction.reflections", tables::kRoles61, 1, false},
+    {"pores.summary", tables::kRoles62, 1, false},
+    {"pores.network", tables::kRoles63, 1, false},
+    {"pores.size_distribution", tables::kRoles64, 1, false},
 };
-inline constexpr std::size_t kKindCount = 62;
+inline constexpr std::size_t kKindCount = 65;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -498,7 +513,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "hessian", "excited_states", "volume.transition_density", "properties.electric",
     "properties.elastic", "properties.dielectric", "reaction.scheme", "preview", "spectra.xas",
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
-    "diffraction.reflections",
+    "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -589,6 +604,9 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"energy_decomposition", "decomposition", "EnergyDecompositionPayload"},
     {"diffraction.powder", "pattern", "DiffractionPowderPayload"},
     {"diffraction.reflections", "reflections", "DiffractionReflectionsPayload"},
+    {"pores.summary", "summary", "PoresSummaryPayload"},
+    {"pores.network", "network", "PoresNetworkPayload"},
+    {"pores.size_distribution", "distribution", "PoresSizeDistributionPayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 

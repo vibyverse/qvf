@@ -913,6 +913,7 @@ units as the contract (they may convert for display).
 | `spectra.mossbauer` isomer shift, quadrupole splitting, linewidth / hyperfine field | mm/s / tesla, fixed by the field names; EFG tensor and contact density in atomic units (§ 5.4) |
 | `diffraction.powder.x` | degrees (`axis.quantity: two_theta`), Å⁻¹ (`q`) or Å (`d`), fixed by the axis quantity (§ 5.17) |
 | `diffraction.*` wavelengths, d spacings / angles and profile widths | Å / degrees, fixed by the field names; \|F\|² in electrons² (X-rays) or fm² (neutrons) (§ 5.17) |
+| `pores.*` diameters / areas / volumes | Å / Å² / Å³ per cell, fixed by the field names; gravimetric and volumetric values in cm³/g, m²/g and m²/cm³ with the density in g/cm³; `pores.size_distribution.values` as its `convention` and `normalization` say (§ 5.18) |
 | `vibrations.metadata.frequencies` | cm⁻¹ |
 | `wavefunction.gto.basis.shells[].exponents` | bohr⁻² |
 | `wavefunction.gto.mo_metadata.energies` | Hartree |
@@ -1217,6 +1218,9 @@ subsections give the payload shapes that matter for interoperability.
 | `energy_decomposition` | `decomposition` (JSON, `$defs/EnergyDecompositionPayload`); optional section field `wavefunction_ref` (§ 5.16) |
 | `diffraction.powder` (provisional) | `pattern` (JSON, `$defs/DiffractionPowderPayload`) (§ 5.17) |
 | `diffraction.reflections` (provisional) | `reflections` (JSON, `$defs/DiffractionReflectionsPayload`); the section field `structure_ref` is required (§ 5.17) |
+| `pores.summary` (provisional) | `summary` (JSON, `$defs/PoresSummaryPayload`); the section field `structure_ref` is required (§ 5.18) |
+| `pores.network` (provisional) | `network` (JSON, `$defs/PoresNetworkPayload`); the section field `structure_ref` is required (§ 5.18) |
+| `pores.size_distribution` (provisional) | `distribution` (JSON, `$defs/PoresSizeDistributionPayload`); the section field `structure_ref` is required (§ 5.18) |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -4626,6 +4630,288 @@ and the section's `structure_ref`. It does not recompute d spacings, angles,
 multiplicities or structure factors from the structure, and does not check
 that P is invertible or that the structure is periodic.
 
+### 5.18 Pore analysis
+
+Three kinds carry the results of a geometric pore analysis of a periodic
+structure: `pores.summary`, the scalar results; `pores.network`, the pores
+and the windows between them; and `pores.size_distribution`, a pore size
+distribution as a series. All three are **provisional** (§ 7.5) and, beyond
+that, still **proposed**: the maintainer has not yet decided on them
+(GOVERNANCE.md, record of 2026-12-09 on pore analysis results), no release
+carries them, and producers write them only once both have happened. Each
+has one JSON member with a **strict** payload (§ 5.4): only the listed keys
+and keys that begin with `x_`, at the root and in every listed object.
+
+The kinds carry what an analysis program reports, with the settings that
+make the numbers comparable. They do not carry the sampled void itself: a
+distance or accessibility field on a grid is ordinary volumetric data, a
+`volume.generic` section (§ 5.2) with a `label`, its grid `structure_ref` and,
+for a distance in Å, `units.data` `angstrom`.
+
+**Units.** Lengths are in Å, areas in Å² and volumes in Å³, per cell of the
+structure. Every unit follows from the field name (`_angstrom`,
+`_angstrom2`, `_angstrom3`, `_cm3_per_g`, `_m2_per_g`, `_m2_per_cm3`,
+`_g_per_cm3`), so no payload has a `units` object; the unit of a size
+distribution's `values` follows from its `convention` and `normalization`.
+The vocabulary of § 4.3 gains no name.
+
+**The structure analysed.** In all three kinds the section's `structure_ref`
+(§ 4.1) is **REQUIRED**: it names the `structure` section that was analysed,
+whose `lattice_vectors` (§ 5.1) are the cell that fractional positions, image
+offsets and per-cell values refer to. Each payload **MAY** also carry
+`structure_sha256`: the `sha256` (§ 4.2) that the manifest recorded for the
+`structure` member of that section when the analysis ran. A consumer compares
+it with the `sha256` the manifest records for that member now. When they
+differ, the structure has been replaced or edited since (§ 2.3), and the
+consumer **MUST NOT** present the results as results of the structure it
+shows without saying so. The digest covers the whole structure payload, so a
+change that leaves the geometry alone also marks the results stale; it never
+passes changed geometry as unchanged. Without `structure_sha256` the payload
+makes no statement, and a consumer that edits the geometry itself knows
+without it that results it loaded no longer apply.
+
+**Settings.** Every payload carries the three objects that the numbers
+depend on.
+
+`$defs/PoreProbe`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `radius_angstrom` | number ≥ 0 | **yes** | Radius of the spherical probe; 0 for a point probe. | Å |
+| `name` | string | no | What the probe stands for, e.g. `N2` or `He`. | — |
+
+`$defs/PoreRadii`, **strict**, with at least one of `set` and `table`:
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `set` | string | Name of the radii set, e.g. `UFF`, `Bondi` or `CCDC`. | — |
+| `source` | string | Where the set comes from: a reference, or the program and version that ships it. | — |
+| `doi` | string | DOI of the publication of the set, without a resolver prefix. | — |
+| `table` | object[] | The radii used, one row per element: `symbol` (**required**, the element symbol as the atoms of the structure carry it) and `radius_angstrom` (**required**, ≥ 0). With `set`, the table restates the radii as they were used and takes precedence. | Å |
+
+`$defs/PoreMethod`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `type` | string | **yes** | `grid` (the void is sampled on a grid of points), `voronoi` (it is described by a Voronoi decomposition of the atoms) or `monte_carlo` (it is sampled at random points). | — |
+| `resolution_angstrom` | number > 0 | for `grid` | Spacing of the sampling: for a grid, the largest distance between neighbouring grid points along a cell axis. | Å |
+| `grid_shape` | integer[3] ≥ 1 | no | Number of grid points along the three cell axes. | — |
+| `samples` | integer ≥ 1 | for `monte_carlo` | Number of sample points per cell. | — |
+| `converged` | boolean | no | Outcome of the producer's own convergence test, e.g. a repetition at another resolution. Absent means no test, or not stated. | — |
+| `program` | string | no | Name and version of the analysis program. | — |
+| `description` | string | no | Free-text account of the method, e.g. how the uncertainties were obtained. | — |
+
+#### `pores.summary`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `summary` | JSON | **yes** | `$defs/PoresSummaryPayload`, **strict**. |
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `structure_sha256` | string, 64 hex digits | no | Digest of the structure analysed (above). | — |
+| `probe`, `radii`, `method` | object | **yes** | The settings (above). | — |
+| `cell_volume_angstrom3` | number > 0 | no | Volume of the cell the per-cell values refer to. | Å³ |
+| `diameters` | object | one of three | The pore diameters (below), at least one. | Å |
+| `volumes` | object[] | one of three | The pore volumes, one row per definition and region, `$defs/PoreVolume` (below). | — |
+| `surface_areas` | object[] | one of three | The surface areas, one row per definition and region, `$defs/PoreSurfaceArea` (below). | — |
+
+A summary gives at least one of `diameters`, `volumes` and `surface_areas`.
+**An absent result was not determined; it is never zero**, and a consumer
+**MUST NOT** show it as zero. Several analyses of one structure, for example
+with several probes, are several sections.
+
+**Diameters.** The three diameters are those of Willems, Rycroft, Kazi, Meza
+and Haranczyk, *Microporous Mesoporous Mater.* **149**, 134 (2012),
+doi:10.1016/j.micromeso.2011.08.020. They depend on the atomic radii and not
+on the probe:
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `largest_included_angstrom` | number ≥ 0 | Dᵢ: diameter of the largest sphere that fits in the void without overlapping an atom. | Å |
+| `largest_free_angstrom` | number ≥ 0 | D_f: diameter of the largest sphere that can move through the structure along a periodic path without overlapping an atom. | Å |
+| `largest_included_along_free_path_angstrom` | number ≥ 0 | D_if: diameter of the largest sphere that fits somewhere on the path of the largest free sphere. | Å |
+| `uncertainty_angstrom` | number ≥ 0 | The producer's stated uncertainty of these diameters: a bound or an estimate, as `method` describes. | Å |
+
+By these definitions D_f ≤ D_if ≤ Dᵢ.
+
+**Volumes.** Each row, `$defs/PoreVolume`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `definition` | string | **yes** | `geometric`, `probe_centre` or `probe_occupiable` (below). | — |
+| `region` | string | **yes** | `accessible`: the part in pores the probe can reach along a periodic path; `non_accessible`: the part in isolated cavities; `total`: both. | — |
+| `volume_angstrom3` | number ≥ 0 | **yes** | The volume per cell. | Å³ |
+| `fraction` | number in [0, 1] | no | The volume as a fraction of the cell volume. | — |
+| `uncertainty_angstrom3` | number ≥ 0 | no | The producer's stated uncertainty of `volume_angstrom3`. | Å³ |
+| `volume_cm3_per_g` | number ≥ 0 | no | The volume per mass of the structure. | cm³/g |
+| `density_g_per_cm3` | number > 0 | with `volume_cm3_per_g` | The mass density the gravimetric value was converted with. | g/cm³ |
+
+`geometric` is the volume outside every atom sphere, whatever the probe, the
+geometric pore volume of Sarkisov and Harrison, *Mol. Simul.* **37**, 1248
+(2011), doi:10.1080/08927022.2011.592832. `probe_centre` is the volume that
+the centre of the probe can occupy without the probe overlapping an atom, and
+`probe_occupiable` the volume that some part of such a probe can cover; the
+two are distinguished by Ongari, Boyd, Barthel, Witman, Haranczyk and Smit,
+*Langmuir* **33**, 14529 (2017), doi:10.1021/acs.langmuir.7b01682. Programs
+use "accessible volume" for either, which is why a row names its definition.
+
+**Surface areas.** Each row, `$defs/PoreSurfaceArea`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `definition` | string | **yes** | `probe_centre`: the accessible surface, traced by the centre of the probe as it rolls over the atoms (Willems et al.; Sarkisov and Harrison); `connolly`: the surface traced by the probe sphere itself, its contact and reentrant parts (Connolly, *J. Appl. Crystallogr.* **16**, 548 (1983)). | — |
+| `region` | string | **yes** | As for volumes. | — |
+| `area_angstrom2` | number ≥ 0 | **yes** | The area per cell. | Å² |
+| `uncertainty_angstrom2` | number ≥ 0 | no | The producer's stated uncertainty of `area_angstrom2`. | Å² |
+| `area_m2_per_cm3` | number ≥ 0 | no | The area per volume of the structure: 10⁴ × `area_angstrom2` / the cell volume in Å³. | m²/cm³ |
+| `area_m2_per_g` | number ≥ 0 | no | The area per mass of the structure. | m²/g |
+| `density_g_per_cm3` | number > 0 | with `area_m2_per_g` | The mass density the gravimetric value was converted with. | g/cm³ |
+
+A summary of an N₂-sized probe on a grid:
+
+```json
+{
+  "structure_sha256": "<64 hex digits>",
+  "probe": {"radius_angstrom": 1.82, "name": "N2"},
+  "radii": {"set": "Bondi", "table": [{"symbol": "Ar", "radius_angstrom": 1.88}]},
+  "method": {"type": "grid", "resolution_angstrom": 0.2, "converged": true},
+  "diameters": {"largest_included_angstrom": 10.29, "largest_free_angstrom": 9.05,
+                "uncertainty_angstrom": 0.2},
+  "volumes": [{"definition": "probe_centre", "region": "accessible",
+               "volume_angstrom3": 480.6, "fraction": 0.694}],
+  "surface_areas": [{"definition": "probe_centre", "region": "accessible",
+                     "area_angstrom2": 172.0, "area_m2_per_g": 25930.0,
+                     "density_g_per_cm3": 0.0957}]
+}
+```
+
+#### `pores.network`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `network` | JSON | **yes** | `$defs/PoresNetworkPayload`, **strict**. |
+
+| Field | Type | Required | Meaning |
+|---|---|:--:|---|
+| `structure_sha256` | string, 64 hex digits | no | Digest of the structure analysed (above). |
+| `probe`, `radii`, `method` | object | **yes** | The settings (above). The pore systems are those of this probe. |
+| `nodes` | object[] | **yes** | The nodes, at least one (below). |
+| `edges` | object[] | **yes** | The edges; an empty array when there are none (below). |
+| `systems` | object[] | when a node names one | The pore systems (below). |
+
+Each node, `$defs/PoreNode`, **strict**, is a point of the void, such as a
+node of the Voronoi network of Willems et al. or a local maximum of the
+distance to the nearest atom surface:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `position_fractional` | number[3] | **yes** | Position f in fractional coordinates of the structure's cell: the point f₁ a₁ + f₂ a₂ + f₃ a₃, with a_k row k of `lattice_vectors`. | — |
+| `diameter_angstrom` | number ≥ 0 | **yes** | Diameter of the largest sphere centred at the node that overlaps no atom. | Å |
+| `system` | integer ≥ 0 | no | 0-based index into `systems` of the pore system the node belongs to. Absent: the node is in no system, because the probe does not fit there. | — |
+| `label` | string | no | Name for display. | — |
+
+Each edge, `$defs/PoreEdge`, **strict**, is a connection between two nodes
+through a window:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `nodes` | integer[2] ≥ 0 | **yes** | 0-based indices into `nodes` of the two nodes. They are equal for an edge from a node to its own periodic image. | — |
+| `image` | integer[3] | **yes** | The lattice translation n of the second node (`$defs/LatticeImage`, § 5.1): the edge runs from the first node at f_a to the second at f_b + n. `[0, 0, 0]` inside the cell. | — |
+| `window_diameter_angstrom` | number ≥ 0 | unless `unresolved` | Diameter of the largest sphere that can pass along the edge without overlapping an atom: the limiting window between the two nodes. | Å |
+| `window_position_fractional` | number[3] | no | Position of that window, in fractional coordinates of the same cell, on the way from f_a to f_b + n; it may lie outside [0, 1). | — |
+| `unresolved` | boolean | no | True when the producer could not decide at its resolution whether the probe passes the window. Absent means false. | — |
+
+**The image offset is not optional.** In a periodic structure two node
+indices do not say which neighbour is meant: a node may connect to several
+images of another node, and to images of itself. An edge therefore always
+carries `image`, even `[0, 0, 0]`, and a consumer draws it from f_a to
+f_b + n and never to the copy of the second node inside the cell unless n
+says so. The convention is that of `bonds` (§ 5.1). An edge listed once
+stands for all its lattice translates; a producer **SHOULD NOT** also list
+the reverse edge (the nodes exchanged and n negated).
+
+**Blocked and unresolved windows.** The probe passes an edge when
+`window_diameter_angstrom` is at least twice `probe.radius_angstrom`. An
+edge with a smaller window is *blocked*: it stays in the list, and its two
+nodes are not thereby in one system. A producer that cannot decide, because
+the window is within its resolution of the probe diameter or the window
+could not be located, sets `unresolved: true` and **MUST NOT** omit the edge;
+only such an edge may omit `window_diameter_angstrom`. How the producer
+treated unresolved edges when it formed the systems follows from the
+`system` values of the nodes.
+
+Each pore system, `$defs/PoreSystem`, **strict**, is a set of nodes the
+probe can move between (the channels and inaccessible pockets of Willems et
+al.):
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `dimensionality` | integer in [0, 3] | **yes** | Number of independent lattice directions along which the probe can cross the structure in this system: 0 for an isolated cavity, 1 to 3 for a channel system. | — |
+| `windings` | integer[3][] | no | Lattice translations that closed paths of the system accumulate; their rank is `dimensionality`. Absent for a cavity. | — |
+| `largest_included_angstrom` | number ≥ 0 | no | Diameter of the largest included sphere of the system. | Å |
+| `largest_free_angstrom` | number ≥ 0 | no | Diameter of the largest sphere that can cross the structure in this system. Absent for a cavity. | Å |
+| `label` | string | no | Name for display. | — |
+
+A node's accessibility follows from its system: a node of a system with
+`dimensionality` ≥ 1 is accessible to the probe, a node of a system with
+`dimensionality` 0 lies in an isolated cavity, and a node without `system`
+cannot hold the probe. The payload has no second field that could contradict
+this.
+
+Three rules that JSON Schema cannot express **MUST** hold, and a validator
+checks them separately (§ 6): every index in an edge's `nodes` names a row of
+`nodes`; an edge from a node to itself has an `image` other than `[0, 0, 0]`;
+and every `system` of a node names a row of `systems`.
+
+#### `pores.size_distribution`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `distribution` | JSON | **yes** | `$defs/PoresSizeDistributionPayload`, **strict**. |
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `structure_sha256` | string, 64 hex digits | no | Digest of the structure analysed (above). | — |
+| `probe`, `radii`, `method` | object | **yes** | The settings (above). | — |
+| `convention` | string | **yes** | What `values` holds: `cumulative_volume`, `derivative` or `histogram` (below). | — |
+| `normalization` | string | **yes** | The scale of the volume: `void_fraction`, `cell_fraction` or `volume_per_cell` (below). | — |
+| `bin_width_angstrom` | number > 0 | for `histogram` | Width of every bin. Absent for the other conventions. | Å |
+| `diameters_angstrom` | number[] ≥ 0 | **yes** | The pore diameters D, at least one, in ascending order by preference; the bin centres of a histogram. | Å |
+| `values` | number[] ≥ 0 | **yes** | The value at each diameter. | as `convention` and `normalization` say |
+
+`diameters_angstrom` and `values` **MUST** have the same length. JSON Schema
+cannot express this rule, so a validator checks it separately (§ 6).
+
+**Conventions.** The distribution is the geometric one of Gelb and Gubbins,
+*Langmuir* **15**, 305 (1999), doi:10.1021/la9808418, which Sarkisov and
+Harrison compute: V(D) is the volume of the void that spheres of diameter D
+which overlap no atom can cover, that is the void in pores of diameter D or
+larger, a function that does not increase with D.
+
+| `convention` | `values[i]` | Unit for `void_fraction`, `cell_fraction` / `volume_per_cell` |
+|---|---|---|
+| `cumulative_volume` | V(Dᵢ) | dimensionless / Å³ |
+| `derivative` | −dV/dD at Dᵢ | Å⁻¹ / Å² |
+| `histogram` | V(Dᵢ − w/2) − V(Dᵢ + w/2), with w = `bin_width_angstrom` | dimensionless / Å³ |
+
+`normalization` `void_fraction` divides the volume by the whole void volume
+the distribution covers, so that V(0) = 1 and a histogram sums to 1;
+`cell_fraction` divides it by the cell volume; `volume_per_cell` leaves it
+in Å³ per cell. A producer whose program reports another convention converts
+it, or keeps it in its vendor namespace; a consumer **MUST NOT** guess the
+convention of a payload from the shape of its values.
+
+A validator checks the three payload definitions, the four rules above and
+the section's `structure_ref`. It does not compare `structure_sha256` with
+the manifest: a stale result is a statement a consumer acts on, not a
+malformed archive. It does not recompute any value from the structure, and
+does not check that the structure is periodic, that D_f ≤ D_if ≤ Dᵢ, that
+fractions, volumes and the cell volume agree, that the radii table covers
+the elements of the structure or lists each once, that a window passes the
+probe exactly when its two nodes share a system, that `windings` has the
+rank `dimensionality`, or that a cumulative distribution does not increase.
+
 ---
 
 ## 6. Validation semantics
@@ -4865,6 +5151,12 @@ Members and kind-specific rules:
   `diffraction.reflections` row has one entry per line of the payload's
   `radiation.lines`, none without lines: two rules their payload definitions
   cannot express (§ 5.17). A violation is `E_PAYLOAD_SCHEMA`.
+* Every node index of a `pores.network` edge names a row of the payload's
+  `nodes`, an edge from a node to itself has an `image` other than
+  `[0, 0, 0]`, every `system` of a node names a row of `systems`, and a
+  `pores.size_distribution` payload's `diameters_angstrom` and `values` have
+  the same length: four rules their payload definitions cannot express
+  (§ 5.18). A violation is `E_PAYLOAD_SCHEMA`.
 * `energy_decomposition` (§ 5.16): there are at least two interacting fragments (no
   `parent`), their atom sets are disjoint, every atom index addresses an atom
   of the section's structure when that resolves (the section-level
@@ -5167,6 +5459,16 @@ These are acknowledged limitations of v1, not defects:
    intensities per radiation line, single-crystal and two-dimensional data,
    and the results of indexing or refinement are left to later, additive
    revisions.
+12. **Pore analysis.** `pores.summary`, `pores.network` and
+   `pores.size_distribution` (§ 5.18) are provisional and proposed for the
+   maintainer's decision. They carry scalars, tables and series as JSON. A
+   format-defined fingerprint of the geometry alone (the proposal uses the
+   digest of the structure member), per-atom rather than per-element radii,
+   a kind or role for probe surfaces and sampled void fields (ordinary
+   `volume.generic` data today), per-direction free-sphere diameters,
+   per-system volumes, binary members for very large networks, and results
+   for non-spherical probes or flexible frameworks are left to later,
+   additive revisions.
 
 ---
 
@@ -5469,7 +5771,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), or a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, or a pore size distribution's arrays differ in length (§ 5.18). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge` is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
 | `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, or an orbital pair's `density_ref` a `volume.difference` section; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |

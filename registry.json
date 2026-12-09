@@ -103,7 +103,10 @@
     "spectra.mossbauer",
     "energy_decomposition",
     "diffraction.powder",
-    "diffraction.reflections"
+    "diffraction.reflections",
+    "pores.summary",
+    "pores.network",
+    "pores.size_distribution"
   ],
   "reserved_kinds": [
     "volume.orbital_projection",
@@ -143,6 +146,27 @@
     }
   ],
   "promotions": [
+    {
+      "kind": "pores.summary",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Proposed for maintainer decision (GOVERNANCE.md, record of 2026-12-09 on pore analysis results, vibyverse/qvf#39; Change process: clear ecosystem need + reference consumer). The scalar results of one pore analysis of the periodic structure the required structure_ref names, in one strict JSON payload: the probe radius, the atomic radii (a named set or the table per element), the method (grid, Voronoi or Monte Carlo, with its resolution or sample count), and at least one of the pore diameters (largest included sphere, largest free sphere, largest included sphere along the free path), the pore volumes and the surface areas, each row naming its definition and region. Units are fixed by the field names."
+    },
+    {
+      "kind": "pores.network",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Proposed for maintainer decision with pores.summary (vibyverse/qvf#39). The pore network of a periodic structure in one strict JSON payload: nodes with a fractional position in the cell of the structure the required structure_ref names and an included-sphere diameter, edges with two node indices, the lattice image of the second node, the limiting window diameter and a flag for an unresolved window, and pore systems with their dimensionality (0 for an isolated cavity, 1 to 3 for channels)."
+    },
+    {
+      "kind": "pores.size_distribution",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Proposed for maintainer decision with pores.summary (vibyverse/qvf#39). One pore size distribution of the structure the required structure_ref names as a series in one strict JSON payload: pore diameters in ångström against values in a required convention (cumulative volume, its derivative, or a histogram with its bin width) and a required normalization (fraction of the void, fraction of the cell, or ångström³ per cell), with the probe radius, the atomic radii and the method."
+    },
     {
       "kind": "diffraction.powder",
       "from": null,

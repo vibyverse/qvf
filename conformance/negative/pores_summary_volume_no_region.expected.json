@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_volume_no_region.qvf",
+  "description": "A pores.summary volume that does not say which part of the void it covers (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

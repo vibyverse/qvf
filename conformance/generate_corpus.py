@@ -5922,6 +5922,318 @@ def build_diffraction():
        "(a′, b′, c′) = (a, b, c) P, so (1 1 0) of this table is (2 0 0) of "
        "the structure's cell (spec § 5.17, diffraction.reflections).")
 
+
+def build_pores():
+    """pores_channels_hexagonal, pores_blocked_cavities: the pore analysis
+    kinds (spec § 5.18). Every number is synthetic and computed here from one
+    geometric model, a primitive hexagonal lattice of hard spheres (one argon
+    atom of radius 1.88 Å per cell, stacked along c); no analysis program
+    produced them. The distance to the nearest atom surface has its maxima at
+    the two trigonal sites (1/3, 2/3, 1/2) and (2/3, 1/3, 1/2), each
+    sqrt(a²/3 + c²/4) from six atom centres. The windows between them lie at
+    the edge midpoints of the plane z = 1/2, sqrt(a²/4 + c²/4) from four atom
+    centres, and the windows along c at the same sites in the atom plane,
+    a/√3 from three. While the spheres enlarged by the probe radius do not
+    overlap, the probe-centre volume is the cell volume less one such sphere
+    and its surface is that sphere's."""
+    radius = 1.88
+    radii = {"set": "Bondi",
+             "source": "A. Bondi, J. Phys. Chem. 68, 441 (1964)",
+             "doi": "10.1021/j100785a001",
+             "table": [{"symbol": "Ar", "radius_angstrom": radius}]}
+    program = "synthetic conformance model, not an analysis program"
+
+    def model(a, c):
+        node = 2.0 * (math.sqrt(a * a / 3.0 + c * c / 4.0) - radius)
+        in_plane = 2.0 * (math.sqrt(a * a / 4.0 + c * c / 4.0) - radius)
+        along_c = 2.0 * (a / math.sqrt(3.0) - radius)
+        return (round(node, 4), round(in_plane, 4), round(along_c, 4),
+                a * a * math.sqrt(3.0) / 2.0 * c)
+
+    def structure(title, a, c):
+        w = QvfWriter(_PROGRAM, _VERSION, title)
+        w.add_structure(
+            [{"symbol": "Ar", "position": [0.0, 0.0, 0.0], "atomic_number": 18}],
+            pbc=[True, True, True],
+            lattice_vectors=[[a, 0.0, 0.0],
+                             [-a / 2.0, round(a * math.sqrt(3.0) / 2.0, 10), 0.0],
+                             [0.0, 0.0, c]])
+        return w
+
+    site_a, site_b = [1 / 3, 2 / 3, 0.5], [2 / 3, 1 / 3, 0.5]
+    # Node A to the three images of node B around it, and each node to its
+    # own image one cell up: (image of the second node, window position).
+    in_plane_edges = [([0, 0, 0], [0.5, 0.5, 0.5]),
+                      ([-1, 0, 0], [0.0, 0.5, 0.5]),
+                      ([0, 1, 0], [0.5, 1.0, 0.5])]
+
+    def edges(in_plane, along_c, **flag):
+        rows = [{"nodes": [0, 1], "image": image,
+                 "window_diameter_angstrom": in_plane,
+                 "window_position_fractional": window, **flag}
+                for image, window in in_plane_edges]
+        rows += [{"nodes": [k, k], "image": [0, 0, 1],
+                  "window_diameter_angstrom": along_c,
+                  "window_position_fractional": site[:2] + [1.0]}
+                 for k, site in enumerate((site_a, site_b))]
+        return rows
+
+    # 1) An open three-dimensional channel system in a wide cell.
+    a, c, probe = 10.0, 8.0, 1.82
+    di, df, window_c, cell = model(a, c)
+    reach = radius + probe                # < c / 2: enlarged spheres are apart
+    sphere = lambda r: 4.0 / 3.0 * math.pi * r ** 3        # noqa: E731
+    density = 39.948 / (6.02214076e23 * cell * 1e-24)      # g/cm³, one Ar
+    geometric = cell - sphere(radius)
+    centre = cell - sphere(reach)
+    area_centre = 4.0 * math.pi * reach ** 2
+    area_connolly = 4.0 * math.pi * radius ** 2
+
+    def volume_row(definition, value):
+        return {"definition": definition, "region": "accessible",
+                "volume_angstrom3": round(value, 4),
+                "fraction": round(value / cell, 6),
+                "volume_cm3_per_g": round(value / cell / density, 4),
+                "density_g_per_cm3": round(density, 6)}
+
+    def area_row(definition, value):
+        return {"definition": definition, "region": "accessible",
+                "area_angstrom2": round(value, 4),
+                "area_m2_per_cm3": round(1e4 * value / cell, 3),
+                "area_m2_per_g": round(1e4 * value / cell / density, 2),
+                "density_g_per_cm3": round(density, 6)}
+
+    n2 = {"radius_angstrom": probe, "name": "N2"}
+    exact = {"type": "voronoi", "program": program,
+             "description": "Closed-form values of the model; exact."}
+    w = structure("Hexagonal Ar lattice, open channels", a, c)
+    w.add_pore_summary(
+        structure_ref="structure", probe=n2, radii=radii, method=exact,
+        cell_volume_angstrom3=round(cell, 4),
+        diameters={"largest_included_angstrom": di,
+                   "largest_free_angstrom": df,
+                   "largest_included_along_free_path_angstrom": di},
+        volumes=[volume_row("geometric", geometric),
+                 volume_row("probe_centre", centre),
+                 volume_row("probe_occupiable", geometric)],
+        surface_areas=[area_row("probe_centre", area_centre),
+                       area_row("connolly", area_connolly)],
+        label="Pore summary, N2 probe", section_id="summary")
+    w.add_pore_network(
+        [{"position_fractional": [round(v, 10) for v in site_a],
+          "diameter_angstrom": di, "system": 0, "label": "A"},
+         {"position_fractional": [round(v, 10) for v in site_b],
+          "diameter_angstrom": di, "system": 0, "label": "B"}],
+        edges(df, window_c),
+        systems=[{"dimensionality": 3,
+                  "windings": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                  "largest_included_angstrom": di,
+                  "largest_free_angstrom": df, "label": "channels"}],
+        structure_ref="structure", probe=n2, radii=radii, method=exact,
+        label="Pore network, N2 probe", section_id="network")
+    # One model distribution in the three conventions: the void is spread
+    # over the diameters from the window along c to the largest included
+    # sphere with a triangular weight. It is not derived from the structure;
+    # the three series are consistent with one another.
+    bins = 10
+    width = round((di - window_c) / bins, 4)
+    centres = [round(window_c + (k + 0.5) * width, 4) for k in range(bins)]
+    weights = [min(k + 1, bins - k) for k in range(bins)]
+    histogram = [round(v / sum(weights), 6) for v in weights]
+    cumulative = [round(sum(histogram[k:]), 6) for k in range(bins)]
+    series = {"type": "grid", "resolution_angstrom": width, "program": program,
+              "description": "Triangular model distribution between the "
+                             "window along c and the largest included "
+                             "sphere; not derived from the structure."}
+    common = dict(structure_ref="structure", probe=n2, radii=radii,
+                  method=series)
+    w.add_pore_size_distribution(
+        centres, histogram, convention="histogram",
+        normalization="void_fraction", bin_width_angstrom=width,
+        label="Pore size distribution, histogram", section_id="psd_histogram",
+        **common)
+    w.add_pore_size_distribution(
+        [round(v - width / 2.0, 4) for v in centres], cumulative,
+        convention="cumulative_volume", normalization="void_fraction",
+        label="Pore size distribution, cumulative",
+        section_id="psd_cumulative", **common)
+    derivative = [round(v * geometric / width, 4) for v in histogram]
+    w.add_pore_size_distribution(
+        centres, derivative, convention="derivative",
+        normalization="volume_per_cell",
+        label="Pore size distribution, derivative",
+        section_id="psd_derivative", **common)
+    digest = w.build_manifest()["sections"][0]["members"]["structure"]["sha256"]
+    _write("pores_channels_hexagonal", w, [
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["structure_sha256"], "equals": digest},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["probe", "radius_angstrom"], "equals": probe,
+         "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["radii", "table", 0, "radius_angstrom"],
+         "equals": radius, "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["method", "type"], "equals": "voronoi"},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["diameters", "largest_included_angstrom"],
+         "equals": di, "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["diameters", "largest_free_angstrom"],
+         "equals": df, "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["diameters",
+                          "largest_included_along_free_path_angstrom"],
+         "equals": di, "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["volumes", 1, "definition"],
+         "equals": "probe_centre"},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["volumes", 1, "volume_angstrom3"],
+         "equals": round(centre, 4), "tol": 1e-9},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["volumes", 1, "density_g_per_cm3"],
+         "equals": round(density, 6), "tol": 1e-12},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["surface_areas", 0, "area_angstrom2"],
+         "equals": round(area_centre, 4), "tol": 1e-9},
+        {"section": "summary", "member": "summary",
+         "json_pointer": ["surface_areas", 1, "definition"],
+         "equals": "connolly"},
+        {"section": "network", "member": "network",
+         "json_pointer": ["nodes", 1, "position_fractional", 2],
+         "equals": 0.5, "tol": 1e-12},
+        {"section": "network", "member": "network",
+         "json_pointer": ["nodes", 0, "diameter_angstrom"],
+         "equals": di, "tol": 1e-12},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 1, "nodes"], "equals": [0, 1]},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 1, "image"], "equals": [-1, 0, 0]},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 1, "window_diameter_angstrom"],
+         "equals": df, "tol": 1e-12},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 3, "nodes"], "equals": [0, 0]},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 3, "image"], "equals": [0, 0, 1]},
+        {"section": "network", "member": "network",
+         "json_pointer": ["edges", 3, "window_diameter_angstrom"],
+         "equals": window_c, "tol": 1e-12},
+        {"section": "network", "member": "network",
+         "json_pointer": ["systems", 0, "dimensionality"], "equals": 3},
+        {"section": "psd_histogram", "member": "distribution",
+         "json_pointer": ["convention"], "equals": "histogram"},
+        {"section": "psd_histogram", "member": "distribution",
+         "json_pointer": ["bin_width_angstrom"], "equals": width,
+         "tol": 1e-12},
+        {"section": "psd_histogram", "member": "distribution",
+         "json_pointer": ["values", 4], "equals": histogram[4], "tol": 1e-12},
+        {"section": "psd_cumulative", "member": "distribution",
+         "json_pointer": ["normalization"], "equals": "void_fraction"},
+        {"section": "psd_cumulative", "member": "distribution",
+         "json_pointer": ["values", 0], "equals": cumulative[0], "tol": 1e-12},
+        {"section": "psd_derivative", "member": "distribution",
+         "json_pointer": ["normalization"], "equals": "volume_per_cell"},
+        {"section": "psd_derivative", "member": "distribution",
+         "json_pointer": ["diameters_angstrom", 9], "equals": centres[9],
+         "tol": 1e-12},
+    ], "Pore analysis results of a primitive hexagonal lattice of argon "
+       "spheres (a = 10 Å, c = 8 Å, γ = 120°) for an N2-sized probe: the "
+       "summary with all three diameters, the geometric, probe-centre and "
+       "probe-occupiable volumes and the probe-centre and Connolly surface "
+       "areas with their gravimetric values and density; the network of the "
+       "two trigonal sites, joined in the plane across the cell boundaries of "
+       "the non-orthogonal cell (images [-1, 0, 0] and [0, 1, 0]) and along c "
+       "to their own images, one three-dimensional channel system; and one "
+       "size distribution as a histogram, cumulative and as a derivative "
+       "(spec § 5.18). The values are synthetic: closed-form results of the "
+       "hard-sphere model, and a model distribution that is not derived from "
+       "the structure.")
+
+    # 2) A dense cell at two larger probes: channels blocked along c, and
+    # isolated cavities with windows the grid cannot resolve.
+    a, c = 7.0, 5.0
+    di, in_plane, along_c, cell = model(a, c)
+    nodes = [{"position_fractional": [round(v, 10) for v in site],
+              "diameter_angstrom": di} for site in (site_a, site_b)]
+    w = structure("Hexagonal Ar lattice, blocked channels and cavities", a, c)
+    wide = {"radius_angstrom": 2.3}       # passes in the plane, not along c
+    w.add_pore_network(
+        [dict(node, system=0) for node in nodes], edges(in_plane, along_c),
+        systems=[{"dimensionality": 2, "windings": [[1, 0, 0], [0, 1, 0]],
+                  "largest_included_angstrom": di,
+                  "largest_free_angstrom": in_plane, "label": "layer"}],
+        structure_ref="structure", probe=wide, radii=radii, method=exact,
+        label="Pore network, 2.3 Å probe: blocked along c",
+        section_id="network_blocked")
+    step = 0.1
+    grid = {"type": "grid", "resolution_angstrom": step,
+            "grid_shape": [70, 70, 50], "converged": False, "program": program,
+            "description": "Closed-form values of the model, reported as a "
+                           "grid of 0.1 Å spacing would resolve them."}
+    wider = {"radius_angstrom": 2.4}      # 4.8 Å: within 0.1 Å of the window
+    w.add_pore_network(
+        [dict(node, system=k) for k, node in enumerate(nodes)],
+        edges(in_plane, along_c, unresolved=True),
+        systems=[{"dimensionality": 0, "largest_included_angstrom": di,
+                  "label": "cavity A"},
+                 {"dimensionality": 0, "largest_included_angstrom": di,
+                  "label": "cavity B"}],
+        structure_ref="structure", probe=wider, radii=radii, method=grid,
+        label="Pore network, 2.4 Å probe: isolated cavities",
+        section_id="network_cavities")
+    w.add_pore_summary(
+        structure_ref="structure", probe=wider, radii="Bondi", method=grid,
+        diameters={"largest_included_angstrom": di,
+                   "uncertainty_angstrom": step},
+        label="Pore summary, 2.4 Å probe", section_id="summary_partial")
+    _write("pores_blocked_cavities", w, [
+        {"section": "network_blocked", "member": "network",
+         "json_pointer": ["probe", "radius_angstrom"], "equals": 2.3,
+         "tol": 1e-12},
+        {"section": "network_blocked", "member": "network",
+         "json_pointer": ["systems", 0, "dimensionality"], "equals": 2},
+        {"section": "network_blocked", "member": "network",
+         "json_pointer": ["edges", 0, "window_diameter_angstrom"],
+         "equals": in_plane, "tol": 1e-12},
+        {"section": "network_blocked", "member": "network",
+         "json_pointer": ["edges", 4, "window_diameter_angstrom"],
+         "equals": along_c, "tol": 1e-12},
+        {"section": "network_blocked", "member": "network",
+         "json_pointer": ["edges", 4, "image"], "equals": [0, 0, 1]},
+        {"section": "network_cavities", "member": "network",
+         "json_pointer": ["method", "resolution_angstrom"], "equals": step,
+         "tol": 1e-12},
+        {"section": "network_cavities", "member": "network",
+         "json_pointer": ["nodes", 1, "system"], "equals": 1},
+        {"section": "network_cavities", "member": "network",
+         "json_pointer": ["systems", 1, "dimensionality"], "equals": 0},
+        {"section": "network_cavities", "member": "network",
+         "json_pointer": ["edges", 2, "unresolved"], "equals": True},
+        {"section": "network_cavities", "member": "network",
+         "json_pointer": ["edges", 2, "image"], "equals": [0, 1, 0]},
+        {"section": "summary_partial", "member": "summary",
+         "json_pointer": ["diameters", "largest_included_angstrom"],
+         "equals": di, "tol": 1e-12},
+        {"section": "summary_partial", "member": "summary",
+         "json_pointer": ["diameters", "uncertainty_angstrom"],
+         "equals": step, "tol": 1e-12},
+        {"section": "summary_partial", "member": "summary",
+         "json_pointer": ["radii", "set"], "equals": "Bondi"},
+    ], "Pore networks of a dense primitive hexagonal lattice of argon spheres "
+       "(a = 7 Å, c = 5 Å) at two probes. For a probe of radius 2.3 Å the "
+       "windows in the plane (4.84 Å) pass and those along c (4.32 Å) are "
+       "smaller than the probe, so the edges along c are blocked and the "
+       "system is two-dimensional. For a probe of radius 2.4 Å on a 0.1 Å "
+       "grid the in-plane windows lie within the resolution of the probe "
+       "diameter: the producer flags those edges unresolved and reports two "
+       "isolated cavities (dimensionality 0). The summary gives only the "
+       "largest included sphere, with its uncertainty; the other diameters "
+       "are absent, not zero (spec § 5.18). The values are synthetic: "
+       "closed-form results of the hard-sphere model.")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -5937,3 +6249,4 @@ if __name__ == "__main__":
     build_crystal_sites()
     build_declared_conventions()
     build_diffraction()
+    build_pores()

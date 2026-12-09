@@ -297,6 +297,166 @@ def _diffraction_hkl(value: Any, where: str) -> list[int]:
     return out
 
 
+# Pore analysis (spec § 5.18): the keys and enumerations of
+# $defs/PoresSummaryPayload, $defs/PoresNetworkPayload,
+# $defs/PoresSizeDistributionPayload and the definitions they share.
+_PORE_ENUMS = {
+    "method.type": ("grid", "voronoi", "monte_carlo"),
+    "volumes.definition": ("geometric", "probe_centre", "probe_occupiable"),
+    "volumes.region": ("accessible", "non_accessible", "total"),
+    "surface_areas.definition": ("probe_centre", "connolly"),
+    "surface_areas.region": ("accessible", "non_accessible", "total"),
+    "convention": ("cumulative_volume", "derivative", "histogram"),
+    "normalization": ("void_fraction", "cell_fraction", "volume_per_cell"),
+}
+_PORE_KEYS = {
+    "probe": ("radius_angstrom", "name"),
+    "radii": ("set", "source", "doi", "table"),
+    "radii.table": ("symbol", "radius_angstrom"),
+    "method": ("type", "resolution_angstrom", "grid_shape", "samples",
+               "converged", "program", "description"),
+    "diameters": ("largest_included_angstrom", "largest_free_angstrom",
+                  "largest_included_along_free_path_angstrom",
+                  "uncertainty_angstrom"),
+    "volumes": ("definition", "region", "volume_angstrom3", "fraction",
+                "uncertainty_angstrom3", "volume_cm3_per_g",
+                "density_g_per_cm3"),
+    "surface_areas": ("definition", "region", "area_angstrom2",
+                      "uncertainty_angstrom2", "area_m2_per_cm3",
+                      "area_m2_per_g", "density_g_per_cm3"),
+    "nodes": ("position_fractional", "diameter_angstrom", "system", "label"),
+    "edges": ("nodes", "image", "window_diameter_angstrom",
+              "window_position_fractional", "unresolved"),
+    "systems": ("dimensionality", "windings", "largest_included_angstrom",
+                "largest_free_angstrom", "label"),
+}
+_SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _pore_block(value: Any, where: str, table: str,
+                required: Sequence[str] = ()) -> dict[str, Any]:
+    """``value`` as a dict with only the keys ``_PORE_KEYS[table]`` allows
+    (and ``x_`` keys), its ``required`` keys present and its enumerated
+    values checked (spec § 5.18)."""
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{where} must be a mapping, got {value!r}")
+    out = dict(value)
+    allowed = _PORE_KEYS[table]
+    unknown = [k for k in out if k not in allowed
+               and not str(k).startswith("x_")]
+    if unknown:
+        raise ValueError(f"{where}: unknown keys {unknown}; it takes "
+                         f"{', '.join(allowed)} and x_ keys (spec § 5.18)")
+    for key in required:
+        if key not in out:
+            raise ValueError(f"{where} needs {key} (spec § 5.18)")
+    for key, v in out.items():
+        choices = _PORE_ENUMS.get(f"{table}.{key}")
+        if choices is not None and v not in choices:
+            raise ValueError(f"{where}: {key} {v!r} is not one of "
+                             f"{', '.join(choices)} (spec § 5.18)")
+    return out
+
+
+def _pore_rows(value: Any, where: str, *, empty: bool = False) -> list[Any]:
+    """``value`` as a list of rows; an empty one only where ``empty``."""
+    if isinstance(value, (str, bytes, Mapping)) or not hasattr(value, "__len__") \
+            or (len(value) == 0 and not empty):
+        raise ValueError(f"{where} must be a{'' if empty else ' non-empty'} "
+                         f"list")
+    return list(value)
+
+
+def _pore_numbers(block: dict[str, Any], keys: Sequence[str], where: str,
+                  *, positive: Sequence[str] = ()) -> None:
+    """The ``keys`` of ``block`` that are present as floats >= 0, those in
+    ``positive`` as floats > 0."""
+    for key in keys:
+        if key in block:
+            block[key] = _real_number(block[key], f"{where} {key}", 0.0)
+            if key in positive and block[key] <= 0.0:
+                raise ValueError(f"{where} {key} must be positive")
+
+
+def _pore_text(block: dict[str, Any], keys: Sequence[str], where: str) -> None:
+    for key in keys:
+        if key in block and (not isinstance(block[key], str) or not block[key]):
+            raise ValueError(f"{where}: {key} must be a non-empty string")
+
+
+def _pore_ints(value: Any, count: int, where: str,
+               minimum: int | None = None) -> list[int]:
+    """``count`` integers (each at least ``minimum`` when given)."""
+    if isinstance(value, (str, bytes, Mapping)) or not hasattr(value, "__len__") \
+            or len(value) != count:
+        raise ValueError(f"{where} must be {count} integers, got {value!r}")
+    out = []
+    for v in value:
+        if isinstance(v, bool) or not isinstance(v, (int, np.integer)) \
+                or (minimum is not None and int(v) < minimum):
+            raise ValueError(f"{where} must be {count} integers"
+                             f"{'' if minimum is None else f' >= {minimum}'}, "
+                             f"got {value!r}")
+        out.append(int(v))
+    return out
+
+
+def _pore_settings(what: str, probe: Any, radii: Any,
+                   method: Any) -> dict[str, Any]:
+    """The ``probe``, ``radii`` and ``method`` objects every pore payload
+    carries (``$defs/PoreProbe``, ``PoreRadii``, ``PoreMethod``), checked. A
+    number stands for ``probe.radius_angstrom``, a string for ``radii.set``
+    and for ``method.type``."""
+    if not isinstance(probe, (Mapping, str)):
+        probe = {"radius_angstrom": probe}
+    p = _pore_block(probe, f"{what} probe", "probe", ("radius_angstrom",))
+    _pore_numbers(p, ("radius_angstrom",), f"{what} probe")
+    _pore_text(p, ("name",), f"{what} probe")
+    r = _pore_block({"set": radii} if isinstance(radii, str) else radii,
+                    f"{what} radii", "radii")
+    if "set" not in r and "table" not in r:
+        raise ValueError(f"{what}: radii names its set, gives its table, or "
+                         f"both (spec § 5.18)")
+    _pore_text(r, ("set", "source"), f"{what} radii")
+    if "doi" in r and not (isinstance(r["doi"], str)
+                           and _DOI_RE.fullmatch(r["doi"])):
+        raise ValueError(f"{what} radii: doi {r['doi']!r} must be a DOI "
+                         f"without a resolver prefix")
+    if "table" in r:
+        table = r["table"]
+        if isinstance(table, Mapping):      # {symbol: radius} shorthand
+            table = [{"symbol": k, "radius_angstrom": v}
+                     for k, v in table.items()]
+        rows = []
+        for n, row in enumerate(_pore_rows(table, f"{what} radii table")):
+            rw = f"{what} radii table[{n}]"
+            entry = _pore_block(row, rw, "radii.table",
+                                ("symbol", "radius_angstrom"))
+            _pore_text(entry, ("symbol",), rw)
+            _pore_numbers(entry, ("radius_angstrom",), rw)
+            rows.append(entry)
+        r["table"] = rows
+    m = _pore_block({"type": method} if isinstance(method, str) else method,
+                    f"{what} method", "method", ("type",))
+    mw = f"{what} method"
+    if m["type"] == "grid" and "resolution_angstrom" not in m:
+        raise ValueError(f"{mw}: a grid analysis states its "
+                         f"resolution_angstrom (spec § 5.18)")
+    if m["type"] == "monte_carlo" and "samples" not in m:
+        raise ValueError(f"{mw}: a Monte Carlo analysis states its samples "
+                         f"(spec § 5.18)")
+    _pore_numbers(m, ("resolution_angstrom",), mw,
+                  positive=("resolution_angstrom",))
+    if "grid_shape" in m:
+        m["grid_shape"] = _pore_ints(m["grid_shape"], 3, f"{mw} grid_shape", 1)
+    if "samples" in m:
+        m["samples"] = _positive_int(m["samples"], f"{mw} samples", 1)
+    if "converged" in m and not isinstance(m["converged"], bool):
+        raise ValueError(f"{mw} converged must be a boolean")
+    _pore_text(m, ("program", "description"), mw)
+    return {"probe": p, "radii": r, "method": m}
+
+
 # Excited states (spec § 5.12, $defs/ExcitedState and
 # $defs/ExcitedStateContribution): the fields of a state and of a
 # contribution, and the kinds a state's density_ref may name.
@@ -4494,6 +4654,294 @@ class QvfWriter:
                                    "structure_ref": structure_ref}
         section["members"] = {"reflections": self._json_member(
             f"{sid}/reflections.json", payload)}
+        return self._push(section, label=label)
+
+    # -- pore analysis (spec § 5.18) ---------------------------------------
+
+    def _pore_payload(self, what: str, structure_ref: str, probe: Any,
+                      radii: Any, method: Any,
+                      structure_sha256: str | None) -> dict[str, Any]:
+        """The head of a pore payload: ``structure_sha256`` and the analysis
+        settings. ``structure_sha256`` ``"current"`` records the digest of the
+        ``structure`` member of the section ``structure_ref`` names."""
+        self._check_ref(f"{what} structure_ref", structure_ref, "structure")
+        payload: dict[str, Any] = {}
+        if structure_sha256 == "current":
+            section = next(s for s in self._sections
+                           if s["id"] == structure_ref)
+            payload["structure_sha256"] = section["members"]["structure"]["sha256"]
+        elif structure_sha256 is not None:
+            if not (isinstance(structure_sha256, str)
+                    and _SHA256_RE.fullmatch(structure_sha256)):
+                raise ValueError(f"{what}: structure_sha256 must be 64 "
+                                 f"lowercase hex digits, 'current' or None")
+            payload["structure_sha256"] = structure_sha256
+        payload.update(_pore_settings(what, probe, radii, method))
+        return payload
+
+    def add_pore_summary(self, *, structure_ref: str,
+                         probe: float | Mapping[str, Any],
+                         radii: str | Mapping[str, Any],
+                         method: str | Mapping[str, Any],
+                         diameters: Mapping[str, Any] | None = None,
+                         volumes: Sequence[Mapping[str, Any]] | None = None,
+                         surface_areas: Sequence[Mapping[str, Any]] | None = None,
+                         cell_volume_angstrom3: float | None = None,
+                         structure_sha256: str | None = "current",
+                         label: str | None = None,
+                         section_id: str = "pores_summary") -> str:
+        """Add a ``pores.summary`` section (spec § 5.18,
+        ``$defs/PoresSummaryPayload``, strict): the scalar results of one
+        pore analysis of one periodic structure.
+
+        ``structure_ref`` (required) names the ``structure`` section, already
+        added, that was analysed. ``structure_sha256`` is the digest of that
+        section's ``structure`` member at the time of the analysis, by which
+        a reader tells that the structure has changed since: ``"current"``
+        (the default) records the digest the member has now, which is right
+        when the analysis ran on the structure as it was added; pass the
+        digest itself, or ``None`` to state nothing.
+
+        ``probe`` is the probe radius in Å or ``{radius_angstrom, name?}``.
+        ``radii`` is the name of the radii set or ``{set?, source?, doi?,
+        table?}`` with at least one of ``set`` and ``table``; the table is a
+        list of ``{symbol, radius_angstrom}`` rows or a ``{symbol: radius}``
+        mapping. ``method`` is ``"voronoi"`` or ``{type, resolution_angstrom?,
+        grid_shape?, samples?, converged?, program?, description?}`` with
+        ``type`` ``"grid"`` (needs ``resolution_angstrom``), ``"voronoi"`` or
+        ``"monte_carlo"`` (needs ``samples``).
+
+        At least one of the results is given. ``diameters`` takes
+        ``largest_included_angstrom``, ``largest_free_angstrom``,
+        ``largest_included_along_free_path_angstrom`` (at least one; an
+        absent one was not determined) and ``uncertainty_angstrom``. Each row
+        of ``volumes`` is ``{definition, region, volume_angstrom3, fraction?,
+        uncertainty_angstrom3?, volume_cm3_per_g?, density_g_per_cm3?}`` with
+        ``definition`` ``"geometric"``, ``"probe_centre"`` or
+        ``"probe_occupiable"`` and ``region`` ``"accessible"``,
+        ``"non_accessible"`` or ``"total"``. Each row of ``surface_areas`` is
+        ``{definition, region, area_angstrom2, uncertainty_angstrom2?,
+        area_m2_per_cm3?, area_m2_per_g?, density_g_per_cm3?}`` with
+        ``definition`` ``"probe_centre"`` or ``"connolly"``. A gravimetric
+        value (``_per_g``) needs the ``density_g_per_cm3`` it was converted
+        with. Units are fixed by the field names; nothing is converted.
+        Raises ``ValueError`` before anything is written.
+        """
+        self._check_new_id(section_id)
+        what = "pores.summary"
+        payload = self._pore_payload(what, structure_ref, probe, radii, method,
+                                     structure_sha256)
+        if diameters is None and volumes is None and surface_areas is None:
+            raise ValueError(f"{what}: give at least one of diameters, volumes "
+                             f"and surface_areas (spec § 5.18)")
+        if cell_volume_angstrom3 is not None:
+            v = _real_number(cell_volume_angstrom3,
+                             f"{what} cell_volume_angstrom3")
+            if v <= 0.0:
+                raise ValueError(f"{what} cell_volume_angstrom3 must be positive")
+            payload["cell_volume_angstrom3"] = v
+        if diameters is not None:
+            d = _pore_block(diameters, f"{what} diameters", "diameters")
+            if not any(k in d for k in _PORE_KEYS["diameters"][:3]):
+                raise ValueError(f"{what}: diameters gives at least one "
+                                 f"diameter (spec § 5.18)")
+            _pore_numbers(d, _PORE_KEYS["diameters"], f"{what} diameters")
+            payload["diameters"] = d
+        for key, value, gravimetric in (
+                ("volumes", volumes, "volume_cm3_per_g"),
+                ("surface_areas", surface_areas, "area_m2_per_g")):
+            if value is None:
+                continue
+            keys = _PORE_KEYS[key]
+            rows = []
+            for n, row in enumerate(_pore_rows(value, f"{what} {key}")):
+                rw = f"{what} {key}[{n}]"
+                entry = _pore_block(row, rw, key, keys[:3])
+                _pore_numbers(entry, keys[2:], rw,
+                              positive=("density_g_per_cm3",))
+                if entry.get("fraction", 0.0) > 1.0:
+                    raise ValueError(f"{rw} fraction must be at most 1")
+                if gravimetric in entry and "density_g_per_cm3" not in entry:
+                    raise ValueError(f"{rw}: {gravimetric} needs the "
+                                     f"density_g_per_cm3 it was converted "
+                                     f"with (spec § 5.18)")
+                rows.append(entry)
+            payload[key] = rows
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what,
+                                   "structure_ref": structure_ref}
+        section["members"] = {"summary": self._json_member(
+            f"{sid}/summary.json", payload)}
+        return self._push(section, label=label)
+
+    def add_pore_network(self, nodes: Sequence[Mapping[str, Any]],
+                         edges: Sequence[Mapping[str, Any]], *,
+                         structure_ref: str,
+                         probe: float | Mapping[str, Any],
+                         radii: str | Mapping[str, Any],
+                         method: str | Mapping[str, Any],
+                         systems: Sequence[Mapping[str, Any]] | None = None,
+                         structure_sha256: str | None = "current",
+                         label: str | None = None,
+                         section_id: str = "pores_network") -> str:
+        """Add a ``pores.network`` section (spec § 5.18,
+        ``$defs/PoresNetworkPayload``, strict): the pores of a periodic
+        structure and the windows between them.
+
+        ``structure_ref``, ``structure_sha256``, ``probe``, ``radii`` and
+        ``method`` are as for :meth:`add_pore_summary`; the fractional
+        positions and image offsets refer to the cell of that structure.
+
+        Each node is ``{position_fractional, diameter_angstrom, system?,
+        label?}``: three fractional coordinates, the diameter of the largest
+        sphere centred there that overlaps no atom, and the 0-based index of
+        its row of ``systems`` (absent when the probe does not fit at the
+        node). Each edge is ``{nodes, image, window_diameter_angstrom?,
+        window_position_fractional?, unresolved?}``: two 0-based node
+        indices, the lattice translation of the second node as three integers
+        (``[0, 0, 0]`` inside the cell), and the limiting window diameter,
+        which only an edge with ``unresolved: True`` may leave out. ``edges``
+        may be empty. Each system is ``{dimensionality, windings?,
+        largest_included_angstrom?, largest_free_angstrom?, label?}`` with
+        ``dimensionality`` 0 for an isolated cavity and 1 to 3 for channels.
+        Raises ``ValueError`` before anything is written.
+        """
+        from . import _pores
+
+        self._check_new_id(section_id)
+        what = "pores.network"
+        payload = self._pore_payload(what, structure_ref, probe, radii, method,
+                                     structure_sha256)
+        checked = []
+        for n, row in enumerate(_pore_rows(nodes, f"{what} nodes")):
+            rw = f"{what} nodes[{n}]"
+            entry = _pore_block(row, rw, "nodes",
+                                ("position_fractional", "diameter_angstrom"))
+            entry["position_fractional"] = _vec3(
+                entry["position_fractional"], f"{rw} position_fractional")
+            _pore_numbers(entry, ("diameter_angstrom",), rw)
+            if "system" in entry:
+                entry["system"] = _positive_int(entry["system"],
+                                                f"{rw} system", 0)
+            _pore_text(entry, ("label",), rw)
+            checked.append(entry)
+        payload["nodes"] = checked
+        checked = []
+        for n, row in enumerate(_pore_rows(edges, f"{what} edges", empty=True)):
+            rw = f"{what} edges[{n}]"
+            entry = _pore_block(row, rw, "edges", ("nodes", "image"))
+            entry["nodes"] = _pore_ints(entry["nodes"], 2, f"{rw} nodes", 0)
+            entry["image"] = _pore_ints(entry["image"], 3, f"{rw} image")
+            if "unresolved" in entry and not isinstance(entry["unresolved"],
+                                                        bool):
+                raise ValueError(f"{rw} unresolved must be a boolean")
+            if "window_diameter_angstrom" not in entry \
+                    and entry.get("unresolved") is not True:
+                raise ValueError(f"{rw}: an edge gives its "
+                                 f"window_diameter_angstrom unless it is "
+                                 f"unresolved (spec § 5.18)")
+            _pore_numbers(entry, ("window_diameter_angstrom",), rw)
+            if "window_position_fractional" in entry:
+                entry["window_position_fractional"] = _vec3(
+                    entry["window_position_fractional"],
+                    f"{rw} window_position_fractional")
+            checked.append(entry)
+        payload["edges"] = checked
+        if systems is not None:
+            checked = []
+            for n, row in enumerate(_pore_rows(systems, f"{what} systems")):
+                rw = f"{what} systems[{n}]"
+                entry = _pore_block(row, rw, "systems", ("dimensionality",))
+                entry["dimensionality"] = _positive_int(
+                    entry["dimensionality"], f"{rw} dimensionality", 0)
+                if entry["dimensionality"] > 3:
+                    raise ValueError(f"{rw} dimensionality must be 0 to 3")
+                if "windings" in entry:
+                    entry["windings"] = [
+                        _pore_ints(v, 3, f"{rw} windings[{k}]")
+                        for k, v in enumerate(_pore_rows(
+                            entry["windings"], f"{rw} windings"))]
+                _pore_numbers(entry, ("largest_included_angstrom",
+                                      "largest_free_angstrom"), rw)
+                _pore_text(entry, ("label",), rw)
+                checked.append(entry)
+            payload["systems"] = checked
+        problems = _pores.network_errors(section_id, payload)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems))
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what,
+                                   "structure_ref": structure_ref}
+        section["members"] = {"network": self._json_member(
+            f"{sid}/network.json", payload)}
+        return self._push(section, label=label)
+
+    def add_pore_size_distribution(self, diameters_angstrom: Sequence[float],
+                                   values: Sequence[float], *,
+                                   convention: str,
+                                   normalization: str,
+                                   structure_ref: str,
+                                   probe: float | Mapping[str, Any],
+                                   radii: str | Mapping[str, Any],
+                                   method: str | Mapping[str, Any],
+                                   bin_width_angstrom: float | None = None,
+                                   structure_sha256: str | None = "current",
+                                   label: str | None = None,
+                                   section_id: str = "pores_size_distribution"
+                                   ) -> str:
+        """Add a ``pores.size_distribution`` section (spec § 5.18,
+        ``$defs/PoresSizeDistributionPayload``, strict): one pore size
+        distribution as a series.
+
+        ``diameters_angstrom`` (pore diameters in Å, >= 0) and ``values``
+        (>= 0) have one length. ``convention`` says what the values are:
+        ``"cumulative_volume"`` (the void volume in pores of that diameter or
+        larger), ``"derivative"`` (its negative derivative) or
+        ``"histogram"`` (the void volume per bin, which needs
+        ``bin_width_angstrom``; no other convention takes it).
+        ``normalization`` is the scale of the volume: ``"void_fraction"``,
+        ``"cell_fraction"`` or ``"volume_per_cell"`` (Å³). ``structure_ref``,
+        ``structure_sha256``, ``probe``, ``radii`` and ``method`` are as for
+        :meth:`add_pore_summary`. Nothing is converted. Raises ``ValueError``
+        before anything is written.
+        """
+        from . import _pores
+
+        self._check_new_id(section_id)
+        what = "pores.size_distribution"
+        payload = self._pore_payload(what, structure_ref, probe, radii, method,
+                                     structure_sha256)
+        for key, value in (("convention", convention),
+                           ("normalization", normalization)):
+            if value not in _PORE_ENUMS[key]:
+                raise ValueError(f"{what}: {key} {value!r} is not one of "
+                                 f"{', '.join(_PORE_ENUMS[key])} (spec § 5.18)")
+            payload[key] = value
+        if (convention == "histogram") != (bin_width_angstrom is not None):
+            raise ValueError(f"{what}: a histogram gives its "
+                             f"bin_width_angstrom and no other convention "
+                             f"carries one (spec § 5.18)")
+        if bin_width_angstrom is not None:
+            width = _real_number(bin_width_angstrom,
+                                 f"{what} bin_width_angstrom")
+            if width <= 0.0:
+                raise ValueError(f"{what} bin_width_angstrom must be positive")
+            payload["bin_width_angstrom"] = width
+        for key, series in (("diameters_angstrom", diameters_angstrom),
+                            ("values", values)):
+            if isinstance(series, (str, bytes, Mapping)) \
+                    or not hasattr(series, "__len__") or len(series) == 0:
+                raise ValueError(f"{what}: {key} must be a non-empty array")
+            payload[key] = [_real_number(v, f"{what} {key}", 0.0)
+                            for v in series]
+        problems = _pores.size_distribution_errors(section_id, payload)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems))
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what,
+                                   "structure_ref": structure_ref}
+        section["members"] = {"distribution": self._json_member(
+            f"{sid}/distribution.json", payload)}
         return self._push(section, label=label)
 
     # -- bands / dos ------------------------------------------------------

@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_no_edges.qvf",
+  "description": "A pores.network payload without edges: a network states its edges, an empty list when it has none (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

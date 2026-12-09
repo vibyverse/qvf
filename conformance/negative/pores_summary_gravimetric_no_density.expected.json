@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_gravimetric_no_density.qvf",
+  "description": "A pores.summary gravimetric surface area without the density it was converted with (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

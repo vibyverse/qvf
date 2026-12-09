@@ -1,0 +1,10 @@
+{
+  "archive": "pores_size_distribution_histogram_no_bin_width.qvf",
+  "description": "A pores.size_distribution histogram that does not give its bin width (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

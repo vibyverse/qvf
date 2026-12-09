@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_no_structure_ref.qvf",
+  "description": "A pores.network section without structure_ref: pore results belong to the structure and cell that were analysed (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

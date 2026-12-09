@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_radius_no_symbol.qvf",
+  "description": "A pores.summary radii table row without its element symbol (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

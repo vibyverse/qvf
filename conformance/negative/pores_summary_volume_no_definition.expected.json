@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_volume_no_definition.qvf",
+  "description": "A pores.summary volume that does not name its definition (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_node_system_out_of_range.qvf",
+  "description": "A pores.network node in system 1 of a payload with one system; a system index names a row of systems (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

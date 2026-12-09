@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_edge_no_window.qvf",
+  "description": "A pores.network edge without its window diameter that is not flagged unresolved (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

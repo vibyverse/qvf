@@ -596,6 +596,76 @@ const STATE_DENSITY_KINDS: ReadonlySet<string> = new Set(["volume.transition_den
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
 /**
+ * The rules of the pore analysis payloads that their definitions cannot
+ * express (spec § 5.18), as `[role, message]`: every node index of a
+ * `pores.network` edge names a row of `nodes`, an edge from a node to itself
+ * has a non-zero `image`, every `system` of a node names a row of `systems`,
+ * and `diameters_angstrom` and `values` of a `pores.size_distribution` have
+ * one shared length.
+ */
+function poresPayloadErrors(sid: string, kind: string, docs: Map<string, unknown>): Array<[string, string]> {
+  const errors: Array<[string, string]> = [];
+  if (kind === "pores.network") {
+    const p = docs.get("network");
+    if (!isObject(p) || !Array.isArray(p.nodes)) return errors;
+    const nNodes = p.nodes.length;
+    const nSystems = Array.isArray(p.systems) ? p.systems.length : 0;
+    p.nodes.forEach((node: unknown, k: number) => {
+      const system = isObject(node) ? node.system : undefined;
+      if (isInt(system) && system >= 0 && system >= nSystems) {
+        errors.push([
+          "network",
+          `section ${quote(sid)}: nodes[${k}].system is ${system} but systems has ${nSystems} entries (spec § 5.18)`,
+        ]);
+      }
+    });
+    const edges: unknown[] = Array.isArray(p.edges) ? p.edges : [];
+    edges.forEach((edge: unknown, k: number) => {
+      const pair = isObject(edge) ? edge.nodes : undefined;
+      if (!isObject(edge) || !Array.isArray(pair)) return;
+      let inRange = true;
+      for (const v of pair) {
+        if (isInt(v) && v >= 0 && v >= nNodes) {
+          inRange = false;
+          errors.push([
+            "network",
+            `section ${quote(sid)}: edges[${k}].nodes names node ${v} but nodes has ${nNodes} entries (spec § 5.18)`,
+          ]);
+        }
+      }
+      const image = edge.image;
+      if (
+        inRange &&
+        pair.length === 2 &&
+        isInt(pair[0]) &&
+        pair[0] >= 0 &&
+        pair[0] === pair[1] &&
+        Array.isArray(image) &&
+        image.length === 3 &&
+        image.every((v: unknown) => isInt(v) && v === 0)
+      ) {
+        errors.push([
+          "network",
+          `section ${quote(sid)}: edges[${k}] joins node ${pair[0]} to itself with image [0, 0, 0]; an edge from a node to itself ends at another periodic image (spec § 5.18)`,
+        ]);
+      }
+    });
+  } else if (kind === "pores.size_distribution") {
+    const p = docs.get("distribution");
+    if (!isObject(p)) return errors;
+    const x = p.diameters_angstrom;
+    const y = p.values;
+    if (Array.isArray(x) && Array.isArray(y) && x.length !== y.length) {
+      errors.push([
+        "distribution",
+        `section ${quote(sid)}: distribution values has ${y.length} entries but diameters_angstrom has ${x.length}; they must have the same length (spec § 5.18)`,
+      ]);
+    }
+  }
+  return errors;
+}
+
+/**
  * The structure a standalone `bonds`, `bond_orders` or `structure.symmetry`
  * section describes, for the periodic-image and site-map rules (spec § 5.1,
  * § 5.7): the one its `structure_ref` names, else the archive's only
@@ -2628,6 +2698,13 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
     // Powder diffraction: one array length; one angle per line (spec § 5.17).
     if (rank >= AT_SEMANTICS) {
       for (const [role, msg] of diffractionPayloadErrors(sid, kind, docs)) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, role), msg);
+      }
+    }
+
+    // Pore analysis: node, system and length rules (spec § 5.18).
+    if (rank >= AT_SEMANTICS) {
+      for (const [role, msg] of poresPayloadErrors(sid, kind, docs)) {
         out.error("E_PAYLOAD_SCHEMA", memberPointer(i, role), msg);
       }
     }

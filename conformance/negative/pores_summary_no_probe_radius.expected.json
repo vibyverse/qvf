@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_no_probe_radius.qvf",
+  "description": "A pores.summary payload whose probe has no radius (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

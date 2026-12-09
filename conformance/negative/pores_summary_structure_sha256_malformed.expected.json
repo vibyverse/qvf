@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_structure_sha256_malformed.qvf",
+  "description": "A pores.summary structure_sha256 of 16 hex digits; it is the 64-digit sha256 of the structure member (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

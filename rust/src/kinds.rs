@@ -3738,6 +3738,267 @@ pub struct DiffractionReflectionsPayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresSummaryFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    pub structure_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreProbe {
+    pub radius_angstrom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreRadius {
+    pub symbol: String,
+    pub radius_angstrom: f64,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreRadii {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub set: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doi: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<Vec<PoreRadius>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreMethod {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_shape: Option<[i64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub samples: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub converged: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresSummaryPayloadDiameters {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_included_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_free_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_included_along_free_path_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_angstrom: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreVolume {
+    pub definition: String,
+    pub region: String,
+    pub volume_angstrom3: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fraction: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_angstrom3: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_cm3_per_g: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density_g_per_cm3: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreSurfaceArea {
+    pub definition: String,
+    pub region: String,
+    pub area_angstrom2: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty_angstrom2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area_m2_per_cm3: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area_m2_per_g: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density_g_per_cm3: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresSummaryPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_sha256: Option<String>,
+    pub probe: PoreProbe,
+    pub radii: PoreRadii,
+    pub method: PoreMethod,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell_volume_angstrom3: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diameters: Option<PoresSummaryPayloadDiameters>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volumes: Option<Vec<PoreVolume>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_areas: Option<Vec<PoreSurfaceArea>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresNetworkFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    pub structure_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreNode {
+    pub position_fractional: [f64; 3],
+    pub diameter_angstrom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreEdge {
+    pub nodes: [i64; 2],
+    pub image: [i64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_diameter_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_position_fractional: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unresolved: Option<bool>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoreSystem {
+    pub dimensionality: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windings: Option<Vec<[i64; 3]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_included_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest_free_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresNetworkPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_sha256: Option<String>,
+    pub probe: PoreProbe,
+    pub radii: PoreRadii,
+    pub method: PoreMethod,
+    pub nodes: Vec<PoreNode>,
+    pub edges: Vec<PoreEdge>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub systems: Option<Vec<PoreSystem>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresSizeDistributionFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    pub structure_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PoresSizeDistributionPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_sha256: Option<String>,
+    pub probe: PoreProbe,
+    pub radii: PoreRadii,
+    pub method: PoreMethod,
+    pub convention: String,
+    pub normalization: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bin_width_angstrom: Option<f64>,
+    pub diameters_angstrom: Vec<f64>,
+    pub values: Vec<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -5901,6 +6162,90 @@ impl TypedKind for DiffractionReflections {
     }
 }
 
+/// A `pores.summary` section with typed members (`SectionPoresSummary`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoresSummary {
+    /// The section fields other than `kind` and `members`.
+    pub fields: PoresSummaryFields,
+    pub summary: PoresSummaryPayload,
+}
+
+impl TypedKind for PoresSummary {
+    const KIND: &'static str = "pores.summary";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let summary = json_member(reader, section, "summary")?;
+        Ok(Self { fields: section_fields(section)?, summary, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "summary", &self.summary)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
+/// A `pores.network` section with typed members (`SectionPoresNetwork`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoresNetwork {
+    /// The section fields other than `kind` and `members`.
+    pub fields: PoresNetworkFields,
+    pub network: PoresNetworkPayload,
+}
+
+impl TypedKind for PoresNetwork {
+    const KIND: &'static str = "pores.network";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let network = json_member(reader, section, "network")?;
+        Ok(Self { fields: section_fields(section)?, network, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "network", &self.network)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
+/// A `pores.size_distribution` section with typed members (`SectionPoresSizeDistribution`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PoresSizeDistribution {
+    /// The section fields other than `kind` and `members`.
+    pub fields: PoresSizeDistributionFields,
+    pub distribution: PoresSizeDistributionPayload,
+}
+
+impl TypedKind for PoresSizeDistribution {
+    const KIND: &'static str = "pores.size_distribution";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let distribution = json_member(reader, section, "distribution")?;
+        Ok(Self { fields: section_fields(section)?, distribution, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "distribution", &self.distribution)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -5967,6 +6312,9 @@ pub enum AnyKind {
     EnergyDecomposition(EnergyDecomposition),
     DiffractionPowder(DiffractionPowder),
     DiffractionReflections(DiffractionReflections),
+    PoresSummary(PoresSummary),
+    PoresNetwork(PoresNetwork),
+    PoresSizeDistribution(PoresSizeDistribution),
 }
 
 impl AnyKind {
@@ -6035,6 +6383,9 @@ impl AnyKind {
             EnergyDecomposition::KIND => AnyKind::EnergyDecomposition(EnergyDecomposition::from_section(reader, section)?),
             DiffractionPowder::KIND => AnyKind::DiffractionPowder(DiffractionPowder::from_section(reader, section)?),
             DiffractionReflections::KIND => AnyKind::DiffractionReflections(DiffractionReflections::from_section(reader, section)?),
+            PoresSummary::KIND => AnyKind::PoresSummary(PoresSummary::from_section(reader, section)?),
+            PoresNetwork::KIND => AnyKind::PoresNetwork(PoresNetwork::from_section(reader, section)?),
+            PoresSizeDistribution::KIND => AnyKind::PoresSizeDistribution(PoresSizeDistribution::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -6104,6 +6455,9 @@ impl AnyKind {
             AnyKind::EnergyDecomposition(_) => EnergyDecomposition::KIND,
             AnyKind::DiffractionPowder(_) => DiffractionPowder::KIND,
             AnyKind::DiffractionReflections(_) => DiffractionReflections::KIND,
+            AnyKind::PoresSummary(_) => PoresSummary::KIND,
+            AnyKind::PoresNetwork(_) => PoresNetwork::KIND,
+            AnyKind::PoresSizeDistribution(_) => PoresSizeDistribution::KIND,
         }
     }
 
@@ -6172,6 +6526,9 @@ impl AnyKind {
             AnyKind::EnergyDecomposition(v) => v.id(),
             AnyKind::DiffractionPowder(v) => v.id(),
             AnyKind::DiffractionReflections(v) => v.id(),
+            AnyKind::PoresSummary(v) => v.id(),
+            AnyKind::PoresNetwork(v) => v.id(),
+            AnyKind::PoresSizeDistribution(v) => v.id(),
         }
     }
 
@@ -6240,6 +6597,9 @@ impl AnyKind {
             AnyKind::EnergyDecomposition(v) => v.to_writer(writer),
             AnyKind::DiffractionPowder(v) => v.to_writer(writer),
             AnyKind::DiffractionReflections(v) => v.to_writer(writer),
+            AnyKind::PoresSummary(v) => v.to_writer(writer),
+            AnyKind::PoresNetwork(v) => v.to_writer(writer),
+            AnyKind::PoresSizeDistribution(v) => v.to_writer(writer),
         }
     }
 }

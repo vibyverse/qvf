@@ -168,6 +168,83 @@ int main(int argc, char** argv) {
             refused("one angle per radiation line",[&](Writer& bw){
                 auto bad=table; bad.reflections.reflections[0].two_theta_deg->pop_back(); bw.add(bad);});
         }
+        // Pore analysis (QVF spec § 5.18) through the typed kinds; synthetic values.
+        {
+            Writer pw({"facade-test","1","pores"}); pw.set_auto_metadata(false); pw.add(structure());
+            kinds::PoreProbe probe; probe.radius_angstrom=1.82; probe.name="N2";
+            kinds::PoreRadius ar; ar.symbol="Ar"; ar.radius_angstrom=1.88;
+            kinds::PoreRadii radii; radii.set="Bondi"; radii.table=std::vector<kinds::PoreRadius>{ar};
+            kinds::PoreMethod method; method.type="grid"; method.resolution_angstrom=0.2;
+            kinds::PoresSummary summary; summary.structure_ref="structure";
+            summary.summary.probe=probe; summary.summary.radii=radii; summary.summary.method=method;
+            kinds::PoresSummaryPayloadDiameters diameters;
+            diameters.largest_included_angstrom=10.2876; diameters.largest_free_angstrom=9.0462;
+            summary.summary.diameters=diameters;
+            kinds::PoreVolume volume; volume.definition="probe_centre"; volume.region="accessible";
+            volume.volume_angstrom3=480.6478; volume.volume_cm3_per_g=7.2456; volume.density_g_per_cm3=0.095748;
+            summary.summary.volumes=std::vector<kinds::PoreVolume>{volume}; pw.add(summary);
+            kinds::PoresNetwork network; network.structure_ref="structure";
+            network.network.probe=probe; network.network.radii=radii; network.network.method=method;
+            kinds::PoreNode a; a.position_fractional={1.0/3,2.0/3,0.5}; a.diameter_angstrom=10.2876; a.system=0;
+            kinds::PoreNode b=a; b.position_fractional={2.0/3,1.0/3,0.5};
+            network.network.nodes={a,b};
+            kinds::PoreEdge across; across.nodes={0,1}; across.image={-1,0,0}; across.window_diameter_angstrom=9.0462;
+            kinds::PoreEdge up; up.nodes={0,0}; up.image={0,0,1}; up.unresolved=true;
+            network.network.edges={across,up};
+            kinds::PoreSystem channels; channels.dimensionality=3;
+            network.network.systems=std::vector<kinds::PoreSystem>{channels}; pw.add(network);
+            kinds::PoresSizeDistribution psd; psd.structure_ref="structure";
+            psd.distribution.probe=probe; psd.distribution.radii=radii; psd.distribution.method=method;
+            psd.distribution.convention="histogram"; psd.distribution.normalization="void_fraction";
+            psd.distribution.bin_width_angstrom=0.8;
+            psd.distribution.diameters_angstrom={7.8,8.6,9.4}; psd.distribution.values={0.2,0.5,0.3}; pw.add(psd);
+            auto pr=Reader::from_bytes(pw.to_bytes());
+            check(pr.validate().ok,"typed pore archive validates");
+            auto sback=pr.get<kinds::PoresSummary>("pores_summary");
+            check(sback.structure_ref==std::string("structure") && sback.summary.probe.radius_angstrom==1.82 &&
+                      sback.summary.diameters && sback.summary.diameters->largest_free_angstrom==9.0462 &&
+                      !sback.summary.diameters->largest_included_along_free_path_angstrom &&
+                      !sback.summary.surface_areas && sback.summary.volumes->at(0).density_g_per_cm3==0.095748,
+                  "typed pore summary round-trips, an absent diameter stays absent");
+            auto nback=pr.get<kinds::PoresNetwork>("pores_network");
+            check(nback.network.nodes.size()==2 && nback.network.edges.at(0).image[0]==-1 &&
+                      nback.network.edges.at(1).nodes[1]==0 && nback.network.edges.at(1).unresolved==true &&
+                      !nback.network.edges.at(1).window_diameter_angstrom &&
+                      nback.network.systems->at(0).dimensionality==3,
+                  "typed pore network round-trips with its image offsets");
+            auto dback=pr.get<kinds::PoresSizeDistribution>("pores_size_distribution");
+            check(dback.distribution.convention=="histogram" && dback.distribution.bin_width_angstrom==0.8 &&
+                      dback.distribution.values.size()==3,
+                  "typed pore size distribution round-trips");
+            // What the payload definitions and the four rules refuse.
+            auto refused=[&](const char* what, const std::function<void(Writer&)>& add){
+                Writer bw({"facade-test","1","pores-bad"}); bw.set_auto_metadata(false); bw.add(structure());
+                bool thrown=throws([&]{add(bw);});
+                check(thrown || !Reader::from_bytes(bw.to_bytes()).validate().ok,what);
+            };
+            refused("pore results need structure_ref",[&](Writer& bw){
+                auto bad=summary; bad.structure_ref.reset(); bw.add(bad);});
+            refused("a grid analysis states its resolution",[&](Writer& bw){
+                auto bad=summary; bad.summary.method.resolution_angstrom.reset(); bw.add(bad);});
+            refused("a summary has at least one result",[&](Writer& bw){
+                auto bad=summary; bad.summary.diameters.reset(); bad.summary.volumes.reset(); bw.add(bad);});
+            refused("a gravimetric volume states its density",[&](Writer& bw){
+                auto bad=summary; (*bad.summary.volumes)[0].density_g_per_cm3.reset(); bw.add(bad);});
+            refused("an edge names existing nodes",[&](Writer& bw){
+                auto bad=network; bad.network.edges[0].nodes={0,2}; bw.add(bad);});
+            refused("an edge to the same node leaves the cell",[&](Writer& bw){
+                auto bad=network; bad.network.edges[1].image={0,0,0}; bw.add(bad);});
+            refused("an edge gives its window unless unresolved",[&](Writer& bw){
+                auto bad=network; bad.network.edges[0].window_diameter_angstrom.reset(); bw.add(bad);});
+            refused("a node names an existing system",[&](Writer& bw){
+                auto bad=network; bad.network.nodes[1].system=1; bw.add(bad);});
+            refused("dimensionality is 0 to 3",[&](Writer& bw){
+                auto bad=network; (*bad.network.systems)[0].dimensionality=4; bw.add(bad);});
+            refused("a histogram gives its bin width",[&](Writer& bw){
+                auto bad=psd; bad.distribution.bin_width_angstrom.reset(); bw.add(bad);});
+            refused("distribution arrays have one length",[&](Writer& bw){
+                auto bad=psd; bad.distribution.values.pop_back(); bw.add(bad);});
+        }
         // Conversion is chunked, byte-order independent, exact for integer copies.
         auto expected=tensor_f64({1.25,-2.5,3.75},{3}); auto big=expected.bytes;
         for(size_t i=0;i<big.size();i+=8) std::reverse(big.begin()+i,big.begin()+i+8);

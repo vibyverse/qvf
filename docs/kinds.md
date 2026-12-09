@@ -84,6 +84,9 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`energy_decomposition`](#kind-energy-decomposition)
 - [`diffraction.powder`](#kind-diffraction-powder)
 - [`diffraction.reflections`](#kind-diffraction-reflections)
+- [`pores.summary`](#kind-pores-summary)
+- [`pores.network`](#kind-pores-network)
+- [`pores.size_distribution`](#kind-pores-size-distribution)
 
 <a id="kind-structure"></a>
 
@@ -3976,6 +3979,224 @@ Manifest section:
 }
 ```
 
+<a id="kind-pores-summary"></a>
+
+## `pores.summary`
+
+Schema definition: `$defs/SectionPoresSummary`.
+
+The scalar results of one pore analysis of one periodic structure: pore diameters, pore volumes and surface areas, with the probe, the atomic radii and the method, in the JSON member `summary`, whose payload is `#/$defs/PoresSummaryPayload`. The section's `structure_ref` is REQUIRED: it names the structure that was analysed. See QVF spec § 5.18 (Pore analysis).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `summary` | yes | json |  |  | [`PoresSummaryPayload`](#def-poressummarypayload) |
+
+**Example** (from `conformance/corpus/pores_blocked_cavities.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "summary_partial",
+  "kind": "pores.summary",
+  "label": "Pore summary, 2.4 Å probe",
+  "structure_ref": "structure",
+  "members": {
+    "summary": {
+      "path": "summary_partial/summary.json",
+      "format": "json",
+      "sha256": "18de9c8830559ba139a005950a5471cc5dc1bb12f00beb611eb8c21befd7dc23",
+      "size": 602
+    }
+  }
+}
+```
+
+`summary` payload (`summary_partial/summary.json`):
+
+```json
+{
+  "structure_sha256": "5f840733c00bb3b0274f53265c57825daec8f80b3e0ec02c4cc66787fc3ba841",
+  "probe": {"radius_angstrom": 2.4},
+  "radii": {"set": "Bondi"},
+  "method": {
+    "type": "grid",
+    "resolution_angstrom": 0.1,
+    "grid_shape": [70, 70, 50],
+    "converged": false,
+    "program": "synthetic conformance model, not an analysis program",
+    "description": "Closed-form values of the model, reported as a grid of 0.1 Å spacing would resolve them."
+  },
+  "diameters": {"largest_included_angstrom": 5.7444, "uncertainty_angstrom": 0.1}
+}
+```
+
+<a id="kind-pores-network"></a>
+
+## `pores.network`
+
+Schema definition: `$defs/SectionPoresNetwork`.
+
+The pore network of one periodic structure: nodes (local maxima of the void, with their included-sphere diameters), edges between them across cell boundaries with their limiting window diameters, and the pore systems the nodes form, in the JSON member `network`, whose payload is `#/$defs/PoresNetworkPayload`. The section's `structure_ref` is REQUIRED: it names the structure whose cell the fractional positions and the image offsets refer to. See QVF spec § 5.18 (Pore analysis).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `network` | yes | json |  |  | [`PoresNetworkPayload`](#def-poresnetworkpayload) |
+
+**Example** (from `conformance/corpus/pores_blocked_cavities.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "network_blocked",
+  "kind": "pores.network",
+  "label": "Pore network, 2.3 Å probe: blocked along c",
+  "structure_ref": "structure",
+  "members": {
+    "network": {
+      "path": "network_blocked/network.json",
+      "format": "json",
+      "sha256": "01689f2107947635b06bd88e88dfd3ffe51e17882e452f565eeea9488b0c6b9c",
+      "size": 2482
+    }
+  }
+}
+```
+
+`network` payload (`network_blocked/network.json`):
+
+```json
+{
+  "structure_sha256": "5f840733c00bb3b0274f53265c57825daec8f80b3e0ec02c4cc66787fc3ba841",
+  "probe": {"radius_angstrom": 2.3},
+  "radii": {
+    "set": "Bondi",
+    "source": "A. Bondi, J. Phys. Chem. 68, 441 (1964)",
+    "doi": "10.1021/j100785a001",
+    "table": [
+      {"symbol": "Ar", "radius_angstrom": 1.88}
+    ]
+  },
+  "method": {
+    "type": "voronoi",
+    "program": "synthetic conformance model, not an analysis program",
+    "description": "Closed-form values of the model; exact."
+  },
+  "nodes": [
+    {
+      "position_fractional": [0.3333333333, 0.6666666667, 0.5],
+      "diameter_angstrom": 5.7444,
+      "system": 0
+    },
+    {
+      "position_fractional": [0.6666666667, 0.3333333333, 0.5],
+      "diameter_angstrom": 5.7444,
+      "system": 0
+    }
+  ],
+  "edges": [
+    {
+      "nodes": [0, 1],
+      "image": [0, 0, 0],
+      "window_diameter_angstrom": 4.8423,
+      "window_position_fractional": [0.5, 0.5, 0.5]
+    },
+    {
+      "nodes": [0, 1],
+      "image": [-1, 0, 0],
+      "window_diameter_angstrom": 4.8423,
+      "window_position_fractional": [0.0, 0.5, 0.5]
+    },
+    {
+      "nodes": [0, 1],
+      "image": [0, 1, 0],
+      "window_diameter_angstrom": 4.8423,
+      "window_position_fractional": [0.5, 1.0, 0.5]
+    },
+    "… 2 more"
+  ],
+  "systems": [
+    {
+      "dimensionality": 2,
+      "windings": [
+        ["… 3 items"],
+        ["… 3 items"]
+      ],
+      "largest_included_angstrom": 5.7444,
+      "largest_free_angstrom": 4.8423,
+      "label": "layer"
+    }
+… 2 more lines
+```
+
+<a id="kind-pores-size-distribution"></a>
+
+## `pores.size_distribution`
+
+Schema definition: `$defs/SectionPoresSizeDistribution`.
+
+A pore size distribution of one periodic structure as a series: a value per pore diameter, in a stated convention and normalization, with the probe, the atomic radii and the method, in the JSON member `distribution`, whose payload is `#/$defs/PoresSizeDistributionPayload`. The section's `structure_ref` is REQUIRED: it names the structure that was analysed. See QVF spec § 5.18 (Pore analysis).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `distribution` | yes | json |  |  | [`PoresSizeDistributionPayload`](#def-poressizedistributionpayload) |
+
+**Example** (from `conformance/corpus/pores_channels_hexagonal.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "psd_histogram",
+  "kind": "pores.size_distribution",
+  "label": "Pore size distribution, histogram",
+  "structure_ref": "structure",
+  "members": {
+    "distribution": {
+      "path": "psd_histogram/distribution.json",
+      "format": "json",
+      "sha256": "4ae3009eb427db599878fe171df4c795d72aecf8205d190d028691af5e808e68",
+      "size": 1048
+    }
+  }
+}
+```
+
+`distribution` payload (`psd_histogram/distribution.json`):
+
+```json
+{
+  "structure_sha256": "b604eb552b752ab62bfbc236cbfe534cd35281313791d46bbd3f0e9cc2a349eb",
+  "probe": {"radius_angstrom": 1.82, "name": "N2"},
+  "radii": {
+    "set": "Bondi",
+    "source": "A. Bondi, J. Phys. Chem. 68, 441 (1964)",
+    "doi": "10.1021/j100785a001",
+    "table": [
+      {"symbol": "Ar", "radius_angstrom": 1.88}
+    ]
+  },
+  "method": {
+    "type": "grid",
+    "resolution_angstrom": 0.25,
+    "program": "synthetic conformance model, not an analysis program",
+    "description": "Triangular model distribution between the window along c and the largest included sphere; not derived from the structure."
+  },
+  "convention": "histogram",
+  "normalization": "void_fraction",
+  "bin_width_angstrom": 0.25,
+  "diameters_angstrom": [7.912, 8.162, 8.412, "… 7 more"],
+  "values": [0.033333, 0.066667, 0.1, "… 7 more"]
+}
+```
+
 ## Payload definitions
 
 The JSON payload definitions named in the member tables, in alphabetical order.
@@ -4463,6 +4684,63 @@ The JSON payload named by a `phonon_dos` section's `meta` member: counts, broade
 | `units` |  | object | Optional map from a field name of this payload, or the role of a member of the section, to the unit name of its values. The units are fixed by QVF spec § 4.3 (Units and numeric conventions); a declaration restates them and does not change them, so `frequencies` is `cm-1`. |
 
 Fixed units: `frequencies` = `cm-1`.
+
+<a id="def-poresnetworkpayload"></a>
+
+### `PoresNetworkPayload`
+
+Used by: [`pores.network`](#kind-pores-network).
+
+The JSON payload named by a `pores.network` section's `network` member. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. Every node index of an edge names a row of `nodes`, an edge from a node to itself has a non-zero `image`, and every `system` of a node names a row of `systems`. JSON Schema cannot express those rules, so a validator checks them separately; see QVF spec § 5.18 (Pore analysis) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `structure_sha256` |  | string | The `sha256` that the manifest recorded for the `structure` member of the section `structure_ref` names when the analysis ran; see `PoresSummaryPayload`. |
+| `probe` | yes | [`PoreProbe`](#def-poreprobe) | The spherical probe the pore systems were determined for. |
+| `radii` | yes | [`PoreRadii`](#def-poreradii) | The atomic radii of the analysis. |
+| `method` | yes | [`PoreMethod`](#def-poremethod) | How the network was computed. |
+| `nodes` | yes | array[1..] of [`PoreNode`](#def-porenode) | The nodes, at least one. An edge names a node by its 0-based position in this array. |
+| `edges` | yes | array of [`PoreEdge`](#def-poreedge) | The edges; empty when the producer found none. |
+| `systems` |  | array[1..] of [`PoreSystem`](#def-poresystem) | The pore systems: sets of nodes the probe can move between. A node names its system by the 0-based position in this array. |
+
+<a id="def-poressizedistributionpayload"></a>
+
+### `PoresSizeDistributionPayload`
+
+Used by: [`pores.size_distribution`](#kind-pores-size-distribution).
+
+The JSON payload named by a `pores.size_distribution` section's `distribution` member: one distribution as a series. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `diameters_angstrom` and `values` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.18 (Pore analysis) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `structure_sha256` |  | string | The `sha256` that the manifest recorded for the `structure` member of the section `structure_ref` names when the analysis ran; see `PoresSummaryPayload`. |
+| `probe` | yes | [`PoreProbe`](#def-poreprobe) | The spherical probe of the analysis. |
+| `radii` | yes | [`PoreRadii`](#def-poreradii) | The atomic radii of the analysis. |
+| `method` | yes | [`PoreMethod`](#def-poremethod) | How the distribution was computed. |
+| `convention` | yes | one of `"cumulative_volume"` \| `"derivative"` \| `"histogram"` | What `values` holds. `cumulative_volume`: V(D), the void volume in pores of diameter D or larger, that is the volume that spheres of diameter D overlapping no atom can cover; `derivative`: −dV/dD; `histogram`: the void volume in pores whose diameter lies in the bin of width `bin_width_angstrom` centred at D. |
+| `normalization` | yes | one of `"void_fraction"` \| `"cell_fraction"` \| `"volume_per_cell"` | The scale of the volume: `void_fraction`, a fraction of the whole void volume the distribution covers, so V(0) = 1; `cell_fraction`, a fraction of the cell volume; `volume_per_cell`, Å³ per cell. It fixes the unit of `values`: dimensionless or Å³, and for a `derivative` Å⁻¹ or Å². |
+| `bin_width_angstrom` |  | number | Width of every bin of a `histogram`, in Å, where it is REQUIRED; absent otherwise. |
+| `diameters_angstrom` | yes | array[1..] of number | The pore diameters D in Å, one per point; the bin centres of a `histogram`. Producers SHOULD write them in ascending order. |
+| `values` | yes | array[1..] of number | The value at each diameter, as `convention` and `normalization` say. |
+
+<a id="def-poressummarypayload"></a>
+
+### `PoresSummaryPayload`
+
+Used by: [`pores.summary`](#kind-pores-summary).
+
+The JSON payload named by a `pores.summary` section's `summary` member: the scalar results of one analysis, with at least one of `diameters`, `volumes` and `surface_areas`. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. An absent result was not determined; it is never zero. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `structure_sha256` |  | string | The `sha256` that the manifest recorded for the `structure` member of the section `structure_ref` names when the analysis ran. A consumer compares it with the value the manifest records now; a difference says the structure has changed since and the results no longer belong to it. Absent means not stated. |
+| `probe` | yes | [`PoreProbe`](#def-poreprobe) | The spherical probe of the analysis. |
+| `radii` | yes | [`PoreRadii`](#def-poreradii) | The atomic radii of the analysis. |
+| `method` | yes | [`PoreMethod`](#def-poremethod) | How the results were computed. |
+| `cell_volume_angstrom3` |  | number | Volume of the cell the per-cell values refer to, in Å³: the cell of the structure `structure_ref` names. |
+| `diameters` |  | any | The pore diameters of Willems et al., Microporous Mesoporous Mater. 149, 134 (2012), in Å, at least one. They do not depend on the probe. An absent diameter was not determined. |
+| `volumes` |  | array[1..] of [`PoreVolume`](#def-porevolume) | The pore volumes, one row per definition and region. |
+| `surface_areas` |  | array[1..] of [`PoreSurfaceArea`](#def-poresurfacearea) | The surface areas, one row per definition and region. |
 
 <a id="def-qpathpayload"></a>
 
@@ -5224,6 +5502,130 @@ The Mössbauer parameters of one resonant site of a `MossbauerSpectrumPayload`; 
 | `hyperfine_field_t` |  | number | Magnetic hyperfine field at the nucleus, in tesla; signed when the producer knows its direction relative to the electron spin. |
 | `linewidth_mm_s` |  | number | Full width at half maximum of each Lorentzian line, in mm/s. |
 | `population` |  | number | Fraction of the resonant nuclei at this site, the relative area of its subspectrum. |
+
+<a id="def-poreedge"></a>
+
+### `PoreEdge`
+
+One edge of a `PoresNetworkPayload`: a connection between two nodes through a window. It joins the first node, in the cell of the structure, to the periodic image of the second node that `image` names. An edge gives its window diameter unless it is `unresolved`. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `nodes` | yes | array[2] of integer | 0-based indices into `nodes` of the two nodes the edge joins. They are equal for an edge from a node to its own periodic image. |
+| `image` | yes | array[3] of integer | The lattice translation of the second node: the edge ends at its position plus n1 a1 + n2 a2 + n3 a3. [0, 0, 0] for an edge inside the cell. |
+| `window_diameter_angstrom` |  | number | Diameter of the largest sphere that can pass along the edge without overlapping an atom, in Å: the limiting window between the two nodes. |
+| `window_position_fractional` |  | array[3] of number | Position of the limiting window, in fractional coordinates of the same cell, on the way from the first node to the image of the second; it may lie outside [0, 1). |
+| `unresolved` |  | boolean | True when the producer could not decide at its resolution whether the probe passes the window. Absent means false. |
+
+<a id="def-poremethod"></a>
+
+### `PoreMethod`
+
+How a pore analysis was computed: its kind and its resolution. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `type` | yes | one of `"grid"` \| `"voronoi"` \| `"monte_carlo"` | `grid`: the void is sampled on a grid of points; `voronoi`: the void is described by a Voronoi decomposition of the atoms; `monte_carlo`: the void is sampled at random points. |
+| `resolution_angstrom` |  | number | Spacing of the sampling, in Å: for a grid, the largest distance between neighbouring grid points along a cell axis. REQUIRED for `grid`. |
+| `grid_shape` |  | array[3] of integer | Number of grid points along the three cell axes. |
+| `samples` |  | integer | Number of sample points per cell. REQUIRED for `monte_carlo`. |
+| `converged` |  | boolean | The outcome of the producer's own convergence test, e.g. a repetition at another resolution. Absent means no test was made, or not stated. |
+| `program` |  | string | Name and version of the analysis program. |
+| `description` |  | string | Free-text account of the method, e.g. how the uncertainties were obtained. |
+
+<a id="def-porenode"></a>
+
+### `PoreNode`
+
+One node of a `PoresNetworkPayload`: a point of the void and the largest sphere centred there that overlaps no atom. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `position_fractional` | yes | array[3] of number | Position in fractional coordinates of the cell of the structure `structure_ref` names: the point f1 a1 + f2 a2 + f3 a3, with a_k row k of `lattice_vectors`. |
+| `diameter_angstrom` | yes | number | Diameter of the largest sphere centred at the node that overlaps no atom, in Å. |
+| `system` |  | integer | 0-based index into `systems` of the pore system the node belongs to. Absent means the node is in no system: the probe does not fit there. |
+| `label` |  | string | Name of the node for display. |
+
+<a id="def-poreprobe"></a>
+
+### `PoreProbe`
+
+The spherical probe of a pore analysis. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `radius_angstrom` | yes | number | Radius of the probe sphere, in Å; 0 for a point probe. |
+| `name` |  | string | What the probe stands for, e.g. 'N2', 'He' or 'H2O'. |
+
+<a id="def-poreradii"></a>
+
+### `PoreRadii`
+
+The atomic radii of a pore analysis: a named set, the explicit table, or both. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `set` |  | string | Name of the radii set, e.g. 'UFF', 'Bondi' or 'CCDC'. |
+| `source` |  | string | Where the set comes from: a bibliographic reference, or the program and version that ships it. |
+| `doi` |  | string | DOI of the publication of the set, without a resolver prefix. |
+| `table` |  | array[1..] of [`PoreRadius`](#def-poreradius) | The radii used, one row per element of the structure. With `set`, the table restates the radii of that set as they were used, and it takes precedence. |
+
+<a id="def-poreradius"></a>
+
+### `PoreRadius`
+
+One row of a `PoreRadii` table; see QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `symbol` | yes | string | Element symbol, as the atoms of the structure carry it. |
+| `radius_angstrom` | yes | number | Radius of the atoms of that element, in Å. |
+
+<a id="def-poresurfacearea"></a>
+
+### `PoreSurfaceArea`
+
+One surface area of a `PoresSummaryPayload`, with the definition it follows and the part of the void it covers. A gravimetric value states the density it was converted with. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `definition` | yes | one of `"probe_centre"` \| `"connolly"` | `probe_centre`: the accessible surface, traced by the centre of the probe as it rolls over the atoms; `connolly`: the surface traced by the probe sphere itself, its contact and reentrant parts (Connolly, J. Appl. Crystallogr. 16, 548 (1983)). |
+| `region` | yes | one of `"accessible"` \| `"non_accessible"` \| `"total"` | `accessible`: the part in pores the probe can reach along a periodic path; `non_accessible`: the part in isolated cavities; `total`: both. |
+| `area_angstrom2` | yes | number | The area per cell, in Å². |
+| `uncertainty_angstrom2` |  | number | The producer's stated uncertainty of `area_angstrom2`, in Å². |
+| `area_m2_per_cm3` |  | number | The area per volume of the structure, in m²/cm³: 10⁴ × `area_angstrom2` / the cell volume in Å³. |
+| `area_m2_per_g` |  | number | The area per mass of the structure, in m²/g, converted with `density_g_per_cm3`. |
+| `density_g_per_cm3` |  | number | The mass density of the structure used for `area_m2_per_g`, in g/cm³. |
+
+<a id="def-poresystem"></a>
+
+### `PoreSystem`
+
+One pore system of a `PoresNetworkPayload`: a set of nodes the probe can move between. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `dimensionality` | yes | integer | Number of independent lattice directions along which the probe can cross the structure in this system: 0 for an isolated cavity, 1 to 3 for a channel system. |
+| `windings` |  | array[1..] of array[3] of integer | Lattice translations that closed paths of the system accumulate; their rank is `dimensionality`. Absent for a cavity. |
+| `largest_included_angstrom` |  | number | Diameter of the largest included sphere of the system, in Å. |
+| `largest_free_angstrom` |  | number | Diameter of the largest sphere that can cross the structure in this system, in Å. Absent for a cavity. |
+| `label` |  | string | Name of the system for display. |
+
+<a id="def-porevolume"></a>
+
+### `PoreVolume`
+
+One pore volume of a `PoresSummaryPayload`, with the definition it follows and the part of the void it covers. A gravimetric value states the density it was converted with. See QVF spec § 5.18 (Pore analysis).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `definition` | yes | one of `"geometric"` \| `"probe_centre"` \| `"probe_occupiable"` | `geometric`: the volume outside every atom sphere, whatever the probe; `probe_centre`: the volume the centre of the probe can occupy without the probe overlapping an atom; `probe_occupiable`: the volume that some part of such a probe can cover (Ongari et al., Langmuir 33, 14529 (2017)). |
+| `region` | yes | one of `"accessible"` \| `"non_accessible"` \| `"total"` | `accessible`: the part in pores the probe can reach along a periodic path; `non_accessible`: the part in isolated cavities; `total`: both. |
+| `volume_angstrom3` | yes | number | The volume per cell, in Å³. |
+| `fraction` |  | number | The volume as a fraction of the cell volume. |
+| `uncertainty_angstrom3` |  | number | The producer's stated uncertainty of `volume_angstrom3`, in Å³. |
+| `volume_cm3_per_g` |  | number | The volume per mass of the structure, in cm³/g, converted with `density_g_per_cm3`. |
+| `density_g_per_cm3` |  | number | The mass density of the structure used for `volume_cm3_per_g`, in g/cm³. |
 
 <a id="def-previewimage"></a>
 

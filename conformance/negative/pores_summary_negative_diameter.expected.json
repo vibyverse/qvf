@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_negative_diameter.qvf",
+  "description": "A pores.summary largest free sphere of negative diameter; a diameter that was not determined is left out (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

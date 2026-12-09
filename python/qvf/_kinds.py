@@ -382,6 +382,15 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
     "diffraction.reflections": KindInfo("diffraction.reflections", (
         RoleInfo("reflections", True, "json", (), None, None, "DiffractionReflectionsPayload", False),
     ), False),
+    "pores.summary": KindInfo("pores.summary", (
+        RoleInfo("summary", True, "json", (), None, None, "PoresSummaryPayload", False),
+    ), False),
+    "pores.network": KindInfo("pores.network", (
+        RoleInfo("network", True, "json", (), None, None, "PoresNetworkPayload", False),
+    ), False),
+    "pores.size_distribution": KindInfo("pores.size_distribution", (
+        RoleInfo("distribution", True, "json", (), None, None, "PoresSizeDistributionPayload", False),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -459,6 +468,9 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("energy_decomposition", "decomposition"): "EnergyDecompositionPayload",
     ("diffraction.powder", "pattern"): "DiffractionPowderPayload",
     ("diffraction.reflections", "reflections"): "DiffractionReflectionsPayload",
+    ("pores.summary", "summary"): "PoresSummaryPayload",
+    ("pores.network", "network"): "PoresNetworkPayload",
+    ("pores.size_distribution", "distribution"): "PoresSizeDistributionPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -551,10 +563,15 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "SectionDiffractionPowder", "DiffractionPowderPayload",
     "DiffractionRadiation", "DiffractionRadiationLine", "DiffractionSource",
     "DiffractionCalculation", "SectionDiffractionReflections",
-    "DiffractionReflectionsPayload", "DiffractionReflection", "SectionVendor",
-    "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
-    "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
-    "EnergyByMethod", "Extensions",
+    "DiffractionReflectionsPayload", "DiffractionReflection",
+    "SectionPoresSummary", "PoresSummaryPayload", "PoreProbe", "PoreRadii",
+    "PoreRadius", "PoreMethod", "PoreVolume", "PoreSurfaceArea",
+    "SectionPoresNetwork", "PoresNetworkPayload", "PoreNode", "PoreEdge",
+    "PoreSystem", "SectionPoresSizeDistribution",
+    "PoresSizeDistributionPayload", "SectionVendor", "Metadata",
+    "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry", "DipoleMoment",
+    "Constraints", "Energies", "EnergyComponents", "EnergyByMethod",
+    "Extensions",
 )
 #: The unit each key of a definition's ``units`` object is fixed to (the
 #: ``const`` entries of its ``units`` property, following ``allOf``

@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_diameters_empty.qvf",
+  "description": "A pores.summary diameters object with an uncertainty but no diameter (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

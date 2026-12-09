@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_node_no_position.qvf",
+  "description": "A pores.network node without its fractional position (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

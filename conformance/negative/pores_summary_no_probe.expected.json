@@ -1,0 +1,10 @@
+{
+  "archive": "pores_summary_no_probe.qvf",
+  "description": "A pores.summary payload without probe: an analysis states its probe (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

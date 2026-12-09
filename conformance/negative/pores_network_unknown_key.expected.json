@@ -1,0 +1,10 @@
+{
+  "archive": "pores_network_unknown_key.qvf",
+  "description": "A pores.network payload with the probe radius in a root key 'probe_radius'; the strict payload takes it in probe.radius_angstrom only (spec \u00a7 5.18).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

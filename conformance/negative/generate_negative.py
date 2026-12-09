@@ -2944,6 +2944,290 @@ _diffraction_case(
     "line; there is one angle per line (spec § 5.17).")
 
 
+# Pore analysis (spec § 5.18). Each case changes one thing in a valid
+# pores.summary, pores.network or pores.size_distribution payload. The values
+# are synthetic.
+
+def _pore_settings_ok() -> dict:
+    return {"probe": {"radius_angstrom": 1.82},
+            "radii": {"set": "Bondi"},
+            "method": {"type": "voronoi"}}
+
+
+def _pores_summary_ok() -> dict:
+    return {**_pore_settings_ok(),
+            "diameters": {"largest_included_angstrom": 10.2876,
+                          "largest_free_angstrom": 9.0462},
+            "volumes": [{"definition": "probe_centre", "region": "accessible",
+                         "volume_angstrom3": 480.6478}],
+            "surface_areas": [{"definition": "probe_centre",
+                               "region": "accessible",
+                               "area_angstrom2": 172.0336}]}
+
+
+def _pores_network_ok() -> dict:
+    return {**_pore_settings_ok(),
+            "nodes": [{"position_fractional": [0.3333333333, 0.6666666667, 0.5],
+                       "diameter_angstrom": 10.2876, "system": 0},
+                      {"position_fractional": [0.6666666667, 0.3333333333, 0.5],
+                       "diameter_angstrom": 10.2876, "system": 0}],
+            "edges": [{"nodes": [0, 1], "image": [-1, 0, 0],
+                       "window_diameter_angstrom": 9.0462},
+                      {"nodes": [0, 0], "image": [0, 0, 1],
+                       "window_diameter_angstrom": 7.787}],
+            "systems": [{"dimensionality": 3}]}
+
+
+def _pores_distribution_ok() -> dict:
+    return {**_pore_settings_ok(),
+            "convention": "cumulative_volume",
+            "normalization": "void_fraction",
+            "diameters_angstrom": [7.8, 8.6, 9.4],
+            "values": [1.0, 0.6, 0.2]}
+
+
+_PORE_CASE = {"pores.summary": ("summary", "summary", _pores_summary_ok),
+              "pores.network": ("network", "network", _pores_network_ok),
+              "pores.size_distribution": ("distribution", "distribution",
+                                          _pores_distribution_ok)}
+
+
+def _pores_case(name: str, kind: str, edit: Callable[[dict], Any],
+                description: str, code: str = "E_PAYLOAD_SCHEMA",
+                section: Optional[Callable[[dict], Any]] = None) -> None:
+    """Register the case ``name``: the valid payload of ``kind`` after
+    ``edit``, in a section that ``section`` may change."""
+    def build_case():
+        sid, role, valid = _PORE_CASE[kind]
+        payload = valid()
+        edit(payload)
+        a = _payload_case(kind, sid, role, payload)
+        sec = a.manifest["sections"][-1]
+        sec["structure_ref"] = "structure"
+        if section is not None:
+            section(sec)
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+_S, _N, _D = "pores.summary", "pores.network", "pores.size_distribution"
+for _kind, _short in ((_S, "summary"), (_N, "network"),
+                      (_D, "size_distribution")):
+    _pores_case(
+        f"pores_{_short}_no_structure_ref", _kind, lambda p: None,
+        f"A {_kind} section without structure_ref: pore results belong to "
+        f"the structure and cell that were analysed (spec § 5.18).",
+        "E_SCHEMA", lambda s: s.pop("structure_ref"))
+    _pores_case(
+        f"pores_{_short}_no_probe_radius", _kind,
+        lambda p: p["probe"].pop("radius_angstrom"),
+        f"A {_kind} payload whose probe has no radius (spec § 5.18).")
+    _pores_case(
+        f"pores_{_short}_unknown_key", _kind,
+        lambda p: p.update(probe_radius=1.82),
+        f"A {_kind} payload with the probe radius in a root key "
+        f"'probe_radius'; the strict payload takes it in "
+        f"probe.radius_angstrom only (spec § 5.18).")
+_pores_case(
+    "pores_summary_structure_ref_unresolved", _S, lambda p: None,
+    "A pores.summary section whose structure_ref names a section that does "
+    "not exist (spec § 4.1, § 5.18).",
+    "E_REF_UNRESOLVED", lambda s: s.update(structure_ref="framework"))
+for _key, _why in (("probe", "its probe"), ("radii", "its atomic radii"),
+                   ("method", "its method")):
+    _pores_case(
+        f"pores_summary_no_{_key}", _S,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"A pores.summary payload without {_key}: an analysis states "
+        f"{_why} (spec § 5.18).")
+_pores_case(
+    "pores_summary_radii_unidentified", _S,
+    lambda p: p.update(radii={"source": "program default"}),
+    "A pores.summary payload whose radii give a source but neither the name "
+    "of the set nor the table (spec § 5.18).")
+_pores_case(
+    "pores_summary_radius_no_symbol", _S,
+    lambda p: p.update(radii={"table": [{"radius_angstrom": 1.88}]}),
+    "A pores.summary radii table row without its element symbol "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_summary_method_unknown", _S,
+    lambda p: p["method"].update(type="delaunay"),
+    "A pores.summary method type 'delaunay'; the type is one of grid, "
+    "voronoi and monte_carlo (spec § 5.18).")
+_pores_case(
+    "pores_summary_grid_no_resolution", _S,
+    lambda p: p.update(method={"type": "grid"}),
+    "A pores.summary grid analysis that does not state its resolution "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_summary_monte_carlo_no_samples", _S,
+    lambda p: p.update(method={"type": "monte_carlo"}),
+    "A pores.summary Monte Carlo analysis that does not state its number "
+    "of samples (spec § 5.18).")
+_pores_case(
+    "pores_summary_no_results", _S,
+    lambda p: [p.pop(k) for k in ("diameters", "volumes", "surface_areas")],
+    "A pores.summary payload with settings but no diameter, volume or "
+    "surface area (spec § 5.18).")
+_pores_case(
+    "pores_summary_diameters_empty", _S,
+    lambda p: p.update(diameters={"uncertainty_angstrom": 0.1}),
+    "A pores.summary diameters object with an uncertainty but no diameter "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_summary_negative_diameter", _S,
+    lambda p: p["diameters"].update(largest_free_angstrom=-1.0),
+    "A pores.summary largest free sphere of negative diameter; a diameter "
+    "that was not determined is left out (spec § 5.18).")
+_pores_case(
+    "pores_summary_volume_no_definition", _S,
+    lambda p: p["volumes"][0].pop("definition"),
+    "A pores.summary volume that does not name its definition "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_summary_volume_no_region", _S,
+    lambda p: p["volumes"][0].pop("region"),
+    "A pores.summary volume that does not say which part of the void it "
+    "covers (spec § 5.18).")
+_pores_case(
+    "pores_summary_volume_fraction_above_one", _S,
+    lambda p: p["volumes"][0].update(fraction=69.4),
+    "A pores.summary volume fraction given in percent; it is a fraction of "
+    "the cell volume between 0 and 1 (spec § 5.18).")
+_pores_case(
+    "pores_summary_gravimetric_no_density", _S,
+    lambda p: p["surface_areas"][0].update(area_m2_per_g=25932.0),
+    "A pores.summary gravimetric surface area without the density it was "
+    "converted with (spec § 5.18).")
+_pores_case(
+    "pores_summary_area_definition_unknown", _S,
+    lambda p: p["surface_areas"][0].update(definition="bet"),
+    "A pores.summary surface area of definition 'bet'; the definition is "
+    "probe_centre or connolly (spec § 5.18).")
+_pores_case(
+    "pores_summary_structure_sha256_malformed", _S,
+    lambda p: p.update(structure_sha256="3f2a9c0d5b7e4a16"),
+    "A pores.summary structure_sha256 of 16 hex digits; it is the 64-digit "
+    "sha256 of the structure member (spec § 5.18).")
+
+for _key, _why in (("nodes", "its nodes"),
+                   ("edges", "its edges, an empty list when it has none")):
+    _pores_case(
+        f"pores_network_no_{_key}", _N,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"A pores.network payload without {_key}: a network states {_why} "
+        f"(spec § 5.18).")
+_pores_case(
+    "pores_network_node_no_position", _N,
+    lambda p: p["nodes"][0].pop("position_fractional"),
+    "A pores.network node without its fractional position (spec § 5.18).")
+_pores_case(
+    "pores_network_node_no_diameter", _N,
+    lambda p: p["nodes"][0].pop("diameter_angstrom"),
+    "A pores.network node without its included-sphere diameter "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_network_node_negative_diameter", _N,
+    lambda p: p["nodes"][0].update(diameter_angstrom=-10.2876),
+    "A pores.network node of negative diameter (spec § 5.18).")
+_pores_case(
+    "pores_network_node_system_out_of_range", _N,
+    lambda p: p["nodes"][1].update(system=1),
+    "A pores.network node in system 1 of a payload with one system; a "
+    "system index names a row of systems (spec § 5.18).")
+_pores_case(
+    "pores_network_node_system_without_systems", _N,
+    lambda p: p.pop("systems"),
+    "A pores.network payload whose nodes name a system although it lists "
+    "none (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_no_image", _N,
+    lambda p: p["edges"][0].pop("image"),
+    "A pores.network edge without the image offset of its second node: in a "
+    "periodic cell the two node indices alone do not say which neighbour is "
+    "meant (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_image_shape", _N,
+    lambda p: p["edges"][0].update(image=[-1, 0]),
+    "A pores.network edge with a two-component image offset; it is three "
+    "integers (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_image_fractional", _N,
+    lambda p: p["edges"][0].update(image=[-0.5, 0, 0]),
+    "A pores.network edge with a fractional image offset; it is three "
+    "integers (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_no_nodes", _N,
+    lambda p: p["edges"][0].pop("nodes"),
+    "A pores.network edge without its two node indices (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_index_out_of_range", _N,
+    lambda p: p["edges"][0].update(nodes=[0, 2]),
+    "A pores.network edge to node 2 of a payload with two nodes; a node "
+    "index names a row of nodes (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_self_no_image", _N,
+    lambda p: p["edges"][1].update(image=[0, 0, 0]),
+    "A pores.network edge from a node to itself with image [0, 0, 0]; such "
+    "an edge ends at another periodic image (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_no_window", _N,
+    lambda p: p["edges"][0].pop("window_diameter_angstrom"),
+    "A pores.network edge without its window diameter that is not flagged "
+    "unresolved (spec § 5.18).")
+_pores_case(
+    "pores_network_edge_negative_window", _N,
+    lambda p: p["edges"][0].update(window_diameter_angstrom=-9.0462),
+    "A pores.network edge with a window of negative diameter "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_network_system_no_dimensionality", _N,
+    lambda p: p.update(systems=[{"label": "channels"}]),
+    "A pores.network system without its dimensionality (spec § 5.18).")
+_pores_case(
+    "pores_network_dimensionality_out_of_range", _N,
+    lambda p: p["systems"][0].update(dimensionality=4),
+    "A pores.network system of dimensionality 4; it is 0 for a cavity and "
+    "1 to 3 for channels (spec § 5.18).")
+
+for _key, _why in (
+        ("convention", "what its values are"),
+        ("normalization", "the scale of its values"),
+        ("diameters_angstrom", "its diameters"),
+        ("values", "its values")):
+    _pores_case(
+        f"pores_size_distribution_no_{_key}", _D,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"A pores.size_distribution payload without {_key}: a distribution "
+        f"states {_why} (spec § 5.18).")
+_pores_case(
+    "pores_size_distribution_convention_unknown", _D,
+    lambda p: p.update(convention="cumulative"),
+    "A pores.size_distribution convention 'cumulative'; the convention is "
+    "one of cumulative_volume, derivative and histogram (spec § 5.18).")
+_pores_case(
+    "pores_size_distribution_histogram_no_bin_width", _D,
+    lambda p: p.update(convention="histogram"),
+    "A pores.size_distribution histogram that does not give its bin width "
+    "(spec § 5.18).")
+_pores_case(
+    "pores_size_distribution_bin_width_on_cumulative", _D,
+    lambda p: p.update(bin_width_angstrom=0.8),
+    "A cumulative pores.size_distribution with a bin width; the width "
+    "belongs to a histogram (spec § 5.18).")
+_pores_case(
+    "pores_size_distribution_length_mismatch", _D,
+    lambda p: p.update(values=[1.0, 0.6]),
+    "A pores.size_distribution with three diameters but two values; the "
+    "arrays have one length (spec § 5.18).")
+_pores_case(
+    "pores_size_distribution_negative_diameter", _D,
+    lambda p: p.update(diameters_angstrom=[-7.8, 8.6, 9.4]),
+    "A pores.size_distribution with a negative pore diameter "
+    "(spec § 5.18).")
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []
