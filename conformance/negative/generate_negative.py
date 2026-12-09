@@ -870,6 +870,56 @@ def _():
             _err("E_MEMBER_MALFORMED"), None)
 
 
+def _dos_projected(channels: Any, n_channels: int, n_spin: int = 0) -> Archive:
+    """A dos.projected section with three energy points, n_channels rows of
+    projections and the given channels field (None: no field). With n_spin
+    the projections carry the spin axis and the section states n_spin."""
+    a = base_archive()
+    energies = struct.pack("<3d", -1.0, 0.0, 1.0)
+    count = 3 * n_channels * (n_spin or 1)
+    proj = struct.pack(f"<{count}d", *([0.5] * count))
+    shape = [n_spin, n_channels, 3] if n_spin else [n_channels, 3]
+    section = {"id": "dos_projected", "kind": "dos.projected", "members": {
+        "energies": binary_member("dos_projected/energies.bin", energies,
+                                  "float64", [3]),
+        "projections": binary_member("dos_projected/projections.bin", proj,
+                                     "float64", shape)}}
+    if n_spin:
+        section["n_spin"] = n_spin
+    if channels is not None:
+        section["channels"] = channels
+    a.add_section(section, {"dos_projected/energies.bin": energies,
+                            "dos_projected/projections.bin": proj})
+    return a
+
+
+@case("dos_projected_channels_empty")
+def _():
+    return (_dos_projected([], 2).to_bytes(),
+            "A dos.projected section whose channels is an empty array beside "
+            "two rows of projections: the projected DOS names no channel "
+            "(spec § 5.6). A warning only, the archive stays valid.",
+            [{"code": "W_DOS_CHANNELS_EMPTY", "severity": "warning"}], None)
+
+
+@case("dos_projected_no_channel_rows")
+def _():
+    return (_dos_projected(None, 0).to_bytes(),
+            "A dos.projected section without a channels field whose "
+            "projections have the shape [0, 3]: a channel axis of length 0 "
+            "(spec § 5.6). A warning only, the archive stays valid.",
+            [{"code": "W_DOS_CHANNELS_EMPTY", "severity": "warning"}], None)
+
+
+@case("dos_projected_spin_no_channel_rows")
+def _():
+    return (_dos_projected(None, 0, n_spin=2).to_bytes(),
+            "A spin-polarised dos.projected section whose projections have the "
+            "shape [2, 0, 3]: the channel axis, the second of three, has "
+            "length 0 (spec § 5.6). A warning only, the archive stays valid.",
+            [{"code": "W_DOS_CHANNELS_EMPTY", "severity": "warning"}], None)
+
+
 @case("eos_model_unknown")
 def _():
     a = base_archive()

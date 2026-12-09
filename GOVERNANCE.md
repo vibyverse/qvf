@@ -92,6 +92,85 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: A `dos.projected` section without a channel (#42)
+
+**Status.** Proposed, for the maintainer's decision under "Change process"
+(vibyverse/qvf#42). The rule is implemented as a warning so that no archive
+changes its verdict while the decision is open. It adds a finding code, which
+is a public contract change; the questions at the end of this record are the
+maintainer's.
+
+**Finding.** Every reference validator accepted a `dos.projected` section
+that carries no channel, without a finding. Checked on 2026-12-09 with the
+Python, C++, JavaScript and Rust validators: a section with `channels: []`
+beside two rows of `projections`, one with `projections` of shape `[0, 3]`,
+and one of shape `[2, 0, 3]` were all valid with no finding.
+
+**What the released text says.** The schema's `SectionDOSProjected` makes
+`channels` an optional array with no `minItems`, and
+`DOSProjectedProjections` bounds only the rank of `shape` (2 or 3); a
+binary member's `shape` is a list of non-negative integers, so an extent of
+0 is legal (spec § 4.2). Spec § 5.6 lists `channels` among the optional
+section fields, says it holds "one label object per row of `projections`,
+in row order", and that every item field is optional. Nothing in § 5.6 or
+§ 6 requires a channel, and no validator compares the length of `channels`
+with the channel axis. The text therefore does not require at least one
+channel: an archive without one conforms to the released contract.
+
+**Decision proposed.** A projected DOS without a channel holds no projected
+data, and a validator now says so, as the new **warning**
+`W_DOS_CHANNELS_EMPTY` (Appendix B): a `dos.projected` section whose
+`channels` is an empty array, or whose `projections` has a channel axis of
+length 0 (`[0, n_points]` or `[n_spin, 0, n_points]`). The finding points
+at `/sections/i/channels` or at the `projections` member spec. The Python,
+C++, JavaScript and Rust validators run it as a semantic check, with or
+without the JSON Schema check. Spec § 5.6, § 6 and Appendix B state the
+rule; § 6 now names it among the warnings. The negative corpus gains three
+warning-only archives: `dos_projected_channels_empty.qvf`,
+`dos_projected_no_channel_rows.qvf` and
+`dos_projected_spin_no_channel_rows.qvf`. **No `qvf_version` bump**, no
+schema or registry change, and no package version change.
+
+**Why a warning and not an error.** The versioning policy lets the format
+grow additively within a major version, and the compatibility commitments
+keep a released kind's required members unchanged. The earlier records that
+added an error to a released kind did so where the text already stated the
+rule: the 2026-11-04 record on the data unit of a volume grid
+(`E_UNIT_CONTRADICTED`) rests on § 4.3 calling the contradiction an error
+before the check existed, and the 2026-10-07 hardening record rejected only
+archives without a well-defined reading while keeping orphans valid as
+warnings. Here the text sets no minimum, so an error would be a new
+requirement on a released kind and would reject archives that validate
+today. A warning reports the defect and changes no verdict, as
+`W_ORPHAN_MEMBER` and `W_UNIT_UNKNOWN` do.
+
+**Why a new code.** Appendix B gives a new check a new code; codes are
+added, never renamed. No existing warning describes this, and
+`E_MEMBER_MALFORMED` is an error.
+
+**Compatibility.** Producers: an archive with channels, or with
+`projections` and no `channels` field, is unchanged. An archive without a
+channel stays valid and now carries one warning per defect. Consumers: no
+change. Validator authors: `W_DOS_CHANNELS_EMPTY` is appended after
+`E_SUM_RULE`, so the generated code order is unchanged for the earlier
+codes. Every positive, negative and legacy corpus archive keeps its
+verdict, and no positive or legacy archive produces the new warning.
+
+**Registry.** No entry changes. The change enters `CHANGELOG.md` through
+its `changelog.d` fragment.
+
+**Questions for the maintainer.** (a) Whether the finding stays a warning,
+or a projected DOS without a channel becomes an error (`minItems: 1` on
+`channels` and a minimum extent on the channel axis). That would tighten a
+released kind and needs the maintainer's view on whether such archives
+ever had a meaningful reading. (b) Whether the code name and its scope
+(both forms, one code) stand. (c) Whether a `channels` array whose length
+differs from the channel axis of `projections` should be reported. § 5.6
+describes one object per row, but no validator checks it and this record
+does not add that check. (d) Whether the same rule should cover the
+`channels` of `bands.kpath`, `dos.coop`, `dos.cohp` and `phonon_dos`,
+which this record leaves alone.
+
 ### 2026-12-09: CP2K projected-DOS importer (#41)
 
 The Unreleased Python converter gains `cp2k-pdos`, an importer for the

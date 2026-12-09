@@ -1,0 +1,10 @@
+{
+  "archive": "dos_projected_spin_no_channel_rows.qvf",
+  "description": "A spin-polarised dos.projected section whose projections have the shape [2, 0, 3]: the channel axis, the second of three, has length 0 (spec \u00a7 5.6). A warning only, the archive stays valid.",
+  "expect": [
+    {
+      "code": "W_DOS_CHANNELS_EMPTY",
+      "severity": "warning"
+    }
+  ]
+}

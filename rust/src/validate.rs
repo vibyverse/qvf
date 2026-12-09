@@ -236,6 +236,29 @@ fn within(d: f64, tol: f64) -> bool {
     d.abs() <= tol
 }
 
+// --- dos.projected ---------------------------------------------------------------------
+
+/// A `dos.projected` section without a channel (spec § 5.6): its `channels` is
+/// an empty array, or the channel axis of `projections` (`[n_channels,
+/// n_points]` or `[n_spin, n_channels, n_points]`) has length 0. Returns
+/// (pointer below the section, message) pairs for `W_DOS_CHANNELS_EMPTY`.
+fn dos_projected_channel_warnings(sid: &str, section: &Obj, members: &Obj) -> Vec<(&'static str, String)> {
+    let mut warnings = Vec::new();
+    let s = sec(sid);
+    if section.get("channels").and_then(Value::as_array).is_some_and(|c| c.is_empty()) {
+        warnings.push(("channels", format!("{s}channels is an empty array, so the projected DOS names no channel (spec § 5.6)")));
+    }
+    if let Some(proj) = shape_of(members.get("projections")) {
+        if (proj.len() == 2 || proj.len() == 3) && proj[proj.len() - 2] == 0.0 {
+            warnings.push((
+                "members/projections",
+                format!("{s}projections shape [{}] has a channel axis of length 0 (spec § 5.6)", join(&proj)),
+            ));
+        }
+    }
+    warnings
+}
+
 // --- bands ----------------------------------------------------------------------------
 
 fn bands_shape_errors(sid: &str, members: &Obj) -> Vec<(String, String)> {
@@ -3277,6 +3300,11 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         if level >= Level::Semantics && kind == "bands" {
             for (role, msg) in bands_shape_errors(sid, members) {
                 out.push(Code::E_MEMBER_MALFORMED, member_pointer(i, &role), msg);
+            }
+        }
+        if level >= Level::Semantics && kind == "dos.projected" {
+            for (below, msg) in dos_projected_channel_warnings(sid, s, members) {
+                out.push(Code::W_DOS_CHANNELS_EMPTY, format!("{}/{below}", section_pointer(i)), msg);
             }
         }
         if level >= Level::Semantics && is_trajectory_kind(kind) {

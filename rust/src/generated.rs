@@ -2085,4 +2085,5 @@ pub static FINDING_CODES: &[(&str, &str)] = &[
     ("E_NORMALIZATION", "error"),
     ("E_UNIT_CONTRADICTED", "error"),
     ("E_SUM_RULE", "error"),
+    ("W_DOS_CHANNELS_EMPTY", "warning"),
 ];

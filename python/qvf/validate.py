@@ -858,6 +858,28 @@ def _bands_shape_errors(sid: str, members: Any) -> list[tuple[str, str]]:
     return errors
 
 
+def _dos_projected_channel_warnings(sid: str, section: Any,
+                                    members: Any) -> list[tuple[str, str]]:
+    """A ``dos.projected`` section without a channel (spec § 5.6): its
+    ``channels`` is an empty array, or the channel axis of ``projections``
+    (``[n_channels, n_points]`` or ``[n_spin, n_channels, n_points]``) has
+    length 0. Returns ``(pointer below the section, message)`` pairs for the
+    warning ``W_DOS_CHANNELS_EMPTY``; other ranks are left to the schema.
+    """
+    warnings: list[tuple[str, str]] = []
+    channels = section.get("channels") if isinstance(section, dict) else None
+    if isinstance(channels, list) and not channels:
+        warnings.append(("channels",
+                         f"section {sid!r}: channels is an empty array, so the "
+                         f"projected DOS names no channel (spec § 5.6)"))
+    proj = _shape_of(members.get("projections")) if isinstance(members, dict) else None
+    if proj is not None and len(proj) in (2, 3) and proj[len(proj) - 2] == 0:
+        warnings.append(("members/projections",
+                         f"section {sid!r}: projections shape {proj} has a "
+                         f"channel axis of length 0 (spec § 5.6)"))
+    return warnings
+
+
 def _float64_values(raw: Optional[bytes], member: Any) -> Optional[list[float]]:
     """The values of a rank-1 float64 binary member whose byte length matches
     its shape, decoded little-endian; None for anything else."""
@@ -3161,6 +3183,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for role, msg in _bands_shape_errors(sid, members):
                 out.error("E_MEMBER_MALFORMED",
                           _pointer("sections", i, "members", role), msg)
+        if kind == "dos.projected":
+            for below, msg in _dos_projected_channel_warnings(sid, s, members):
+                out.warning("W_DOS_CHANNELS_EMPTY", here + "/" + below, msg)
         if kind in _TRAJECTORY_KINDS:
             for role, msg in _trajectory_errors(sid, kind, members,
                                                 docs.get("metadata"),

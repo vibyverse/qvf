@@ -3132,6 +3132,12 @@ projected atom in the `structure` section), `l` (integer ≥ 0), `m` (integer),
 `"O-2p"`). Every item field is optional. An item may carry further fields;
 a consumer ignores those it does not understand.
 
+A projected DOS without a channel holds no projected data. A validator
+reports a `dos.projected` section whose `channels` is an empty array, or
+whose `projections` has a channel axis of length 0 (`[0, n_points]` or
+`[n_spin, 0, n_points]`), as the warning `W_DOS_CHANNELS_EMPTY` (§ 6). The
+archive stays valid.
+
 **Phonon eigenvectors and projected phonon DOS.** `phonon_bands` may carry an
 optional binary member `eigenvectors`, float64 with shape
 `[n_q, n_modes, n_atoms, 3]` when the eigenvectors are real or
@@ -5287,7 +5293,8 @@ a spectrum satisfies the Kramers-Kronig relations.
 A validator treats every archive as untrusted input. A conforming validator
 performs the checks below and reports each problem as a **finding** with a
 severity: an **error** makes the archive invalid; a **warning** does not.
-Every check is an error except the orphan rule, the unit-name rule and the
+Every check is an error except the orphan rule, the unit-name rule, the
+empty-channel rule of a projected DOS and the
 withdrawn version `2`, which are warnings. The JSON Schema check is structural; the other checks are
 semantic rules that a validator performs whether or not it can run a JSON
 Schema engine.
@@ -5379,6 +5386,11 @@ Members and kind-specific rules:
 * `bands`: a rank-4 `projections` and an `occupations` have the
   `[n_spin, n_k, n_bands]` extents of `eigenvalues`, and a rank-3
   `projections` has its `[n_k, n_bands]` (§ 5.6).
+* **Warning:** a `dos.projected` section has a channel (§ 5.6): its
+  `channels`, when present, is not an empty array, and the channel axis of
+  its `projections` (`[n_channels, n_points]` or
+  `[n_spin, n_channels, n_points]`) is not of length 0. A violation is
+  `W_DOS_CHANNELS_EMPTY`; it needs no JSON Schema engine.
 * `trajectory` and `reaction.path` (§ 5.5): `coords` are float32 only when
   `metadata.precision` is `"float32"`, and `precision`, when present, names
   the dtype of `coords`. Against a `coords` of shape `[n_frames, n_atoms, 3]`,
@@ -6164,3 +6176,4 @@ finding about a member's payload points at the member spec that declares it.
 | `E_NORMALIZATION` | error | § 5.3, Appendix A.1 | The diagonal of a `wavefunction.gto` `overlap` member disagrees with the self-overlaps Appendix A.1 gives for its `basis` payload: `basis.json` coefficients are not on `N_i`-normalized primitives, or the AO order disagrees with Appendix A.2. |
 | `E_UNIT_CONTRADICTED` | error | § 4.3, § 5.2, § 5.16 | A grid `units.data` is a unit name other than the one § 4.3 fixes for the section's volume kind: `e_per_bohr3` for `volume.density` and `volume.transition_density`, `hartree_per_e` for `volume.potential`, `dimensionless` for `volume.rdg`, `e_per_bohr5` for `volume.laplacian`; or an energy of an `energy_decomposition` payload is not in an energy unit (`hartree`, `ev`, `kcal_per_mol`, `kj_per_mol`). The schema cannot fix this per kind, so the finding does not depend on the JSON Schema check. |
 | `E_SUM_RULE` | error | § 5.16 | A sum rule of an `energy_decomposition` payload does not hold: the energies of its `parts`, converted to hartree, differ from the energy of its `total` by more than its `tolerance` (default 1e-6 hartree). |
+| `W_DOS_CHANNELS_EMPTY` | warning | § 5.6 | A `dos.projected` section has no channel: its `channels` is an empty array, or the channel axis of its `projections` (`[n_channels, n_points]` or `[n_spin, n_channels, n_points]`) has length 0. The archive stays valid. The finding does not depend on the JSON Schema check. |

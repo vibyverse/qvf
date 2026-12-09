@@ -101,7 +101,8 @@ role, the per-frame members, `coords` precision, binary `energies` and
 check of an `overlap` member, `E_NORMALIZATION`, a structure's `charge` and
 `multiplicity`, `E_CHARGE_MULTIPLICITY`, the step ids of a `reaction.scheme`, a
 grid `units.data` against the unit spec § 4.3 fixes for its volume kind,
-`E_UNIT_CONTRADICTED`),
+`E_UNIT_CONTRADICTED`, a `dos.projected` section without a channel, the
+warning `W_DOS_CHANNELS_EMPTY`),
 `references` (operands, `trajectory_ref`, `job_ref`, `files` index, the
 participants of a `reaction.scheme`, the atom indices of a `bonds` section
 against the structure its `structure_ref` names, the periodic `image` of every

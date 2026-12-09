@@ -46,6 +46,7 @@ pub enum Code {
     E_NORMALIZATION,
     E_UNIT_CONTRADICTED,
     E_SUM_RULE,
+    W_DOS_CHANNELS_EMPTY,
 }
 
 impl Code {
@@ -89,6 +90,7 @@ impl Code {
         Code::E_NORMALIZATION,
         Code::E_UNIT_CONTRADICTED,
         Code::E_SUM_RULE,
+        Code::W_DOS_CHANNELS_EMPTY,
     ];
 
     /// The code as Appendix B spells it.
@@ -132,6 +134,7 @@ impl Code {
             Code::E_NORMALIZATION => "E_NORMALIZATION",
             Code::E_UNIT_CONTRADICTED => "E_UNIT_CONTRADICTED",
             Code::E_SUM_RULE => "E_SUM_RULE",
+            Code::W_DOS_CHANNELS_EMPTY => "W_DOS_CHANNELS_EMPTY",
         }
     }
 

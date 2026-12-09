@@ -1,0 +1,10 @@
+{
+  "archive": "dos_projected_channels_empty.qvf",
+  "description": "A dos.projected section whose channels is an empty array beside two rows of projections: the projected DOS names no channel (spec \u00a7 5.6). A warning only, the archive stays valid.",
+  "expect": [
+    {
+      "code": "W_DOS_CHANNELS_EMPTY",
+      "severity": "warning"
+    }
+  ]
+}

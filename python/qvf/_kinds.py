@@ -708,4 +708,5 @@ FINDING_CODES: Mapping[str, str] = MappingProxyType({
     "E_NORMALIZATION": "error",
     "E_UNIT_CONTRADICTED": "error",
     "E_SUM_RULE": "error",
+    "W_DOS_CHANNELS_EMPTY": "warning",
 })

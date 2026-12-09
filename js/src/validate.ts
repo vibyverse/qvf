@@ -193,6 +193,24 @@ function bandsShapeErrors(sid: string, members: Obj): Array<[string, string]> {
   return errors;
 }
 
+/**
+ * A `dos.projected` section without a channel (spec § 5.6): its `channels` is an
+ * empty array, or the channel axis of `projections` (`[n_channels, n_points]` or
+ * `[n_spin, n_channels, n_points]`) has length 0. Returns (pointer below the
+ * section, message) pairs for the warning `W_DOS_CHANNELS_EMPTY`.
+ */
+function dosProjectedChannelWarnings(sid: string, section: Obj, members: unknown): Array<[string, string]> {
+  const warnings: Array<[string, string]> = [];
+  if (Array.isArray(section.channels) && section.channels.length === 0) {
+    warnings.push(["channels", `section ${quote(sid)}: channels is an empty array, so the projected DOS names no channel (spec § 5.6)`]);
+  }
+  const proj = isObject(members) ? shapeOf(members.projections) : null;
+  if (proj !== null && (proj.length === 2 || proj.length === 3) && proj[proj.length - 2] === 0) {
+    warnings.push(["members/projections", `section ${quote(sid)}: projections shape [${proj}] has a channel axis of length 0 (spec § 5.6)`]);
+  }
+  return warnings;
+}
+
 /** The kinds whose sections are frames of one set of atoms (spec § 5.5). */
 const TRAJECTORY_KINDS: ReadonlySet<string> = new Set(["trajectory", "reaction.path"]);
 
@@ -2748,6 +2766,11 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
     if (rank >= AT_SEMANTICS && kind === "bands" && isObject(members)) {
       for (const [role, msg] of bandsShapeErrors(sid, members)) {
         out.error("E_MEMBER_MALFORMED", `${here}/members/${escapePointer(role)}`, msg);
+      }
+    }
+    if (rank >= AT_SEMANTICS && kind === "dos.projected") {
+      for (const [below, msg] of dosProjectedChannelWarnings(sid, s, members)) {
+        out.warning("W_DOS_CHANNELS_EMPTY", `${here}/${below}`, msg);
       }
     }
     if (rank >= AT_SEMANTICS && TRAJECTORY_KINDS.has(kind) && isObject(members)) {

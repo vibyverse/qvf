@@ -431,6 +431,29 @@ inline std::vector<std::pair<std::string, std::string>> bands_shape_errors(
     return errs;
 }
 
+// A `dos.projected` section without a channel (spec § 5.6): its `channels` is
+// an empty array, or the channel axis of `projections` ([n_channels, n_points]
+// or [n_spin, n_channels, n_points]) has length 0. Returns (pointer below the
+// section, message) pairs for the warning W_DOS_CHANNELS_EMPTY; mirrors
+// _dos_projected_channel_warnings() in python/qvf/validate.py.
+inline std::vector<std::pair<std::string, std::string>> dos_projected_channel_warnings(
+    const std::string& sid, const Json& section, const Json* members) {
+    std::vector<std::pair<std::string, std::string>> warns;
+    const std::string sec = "section " + quote_str(sid) + ": ";
+    const Json* channels = get(section, "channels");
+    if (channels && channels->is_array() && channels->size() == 0)
+        warns.emplace_back("channels",
+                           sec + "channels is an empty array, so the projected DOS names "
+                                 "no channel (spec § 5.6)");
+    std::vector<int64_t> proj;
+    if (members && shape_of(get(*members, "projections"), proj) &&
+        (proj.size() == 2 || proj.size() == 3) && proj[proj.size() - 2] == 0)
+        warns.emplace_back("members/projections",
+                           sec + "projections shape " + dims_str(proj) +
+                               " has a channel axis of length 0 (spec § 5.6)");
+    return warns;
+}
+
 // --- trajectory / reaction.path (spec § 5.5) ----------------------------------
 
 // Largest allowed difference, in hartree, between the binary `energies` member
@@ -3895,6 +3918,9 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         if (kind == "bands" && members)
             for (const auto& e : bands_shape_errors(sid, *members))
                 f.error("E_MEMBER_MALFORMED", member_pointer(i, e.first), e.second);
+        if (kind == "dos.projected")
+            for (const auto& w : dos_projected_channel_warnings(sid, s, members))
+                f.warning("W_DOS_CHANNELS_EMPTY", here + "/" + w.first, w.second);
         if (is_trajectory_kind(kind) && members) {
             auto it = docs.find("metadata");
             for (const auto& e : trajectory_errors(

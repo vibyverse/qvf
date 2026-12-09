@@ -1,0 +1,10 @@
+{
+  "archive": "dos_projected_no_channel_rows.qvf",
+  "description": "A dos.projected section without a channels field whose projections have the shape [0, 3]: a channel axis of length 0 (spec \u00a7 5.6). A warning only, the archive stays valid.",
+  "expect": [
+    {
+      "code": "W_DOS_CHANNELS_EMPTY",
+      "severity": "warning"
+    }
+  ]
+}

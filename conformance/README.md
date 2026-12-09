@@ -360,8 +360,13 @@ the stable finding code (spec Appendix B) its `expected.json` names:
   schema (`scripts/gen_kinds.py`), unless it is disabled.
 - An archive **passes** when every expected finding is present and the
   verdict matches: invalid (`ok` false) when any expected finding is an error;
-  valid (`ok` true) when all of them are warnings — `orphan_member.qvf` is the
-  one warning-only archive, because orphans do not invalidate an archive.
+  valid (`ok` true) when all of them are warnings. `orphan_member.qvf` is
+  warning-only, because orphans do not invalidate an archive, and so are the
+  three `dos.projected` archives without a channel (`W_DOS_CHANNELS_EMPTY`,
+  spec § 5.6): `dos_projected_channels_empty.qvf` has an empty `channels`
+  array beside two rows of `projections`,
+  `dos_projected_no_channel_rows.qvf` a `projections` of shape `[0, 3]`, and
+  `dos_projected_spin_no_channel_rows.qvf` one of shape `[2, 0, 3]`.
   `member_size_mismatch.qvf` declares a member `size` that disagrees with its
   ZIP entry (`E_BINARY_SIZE`); `byte_order_big.qvf` declares `byte_order`
   `"big"`, which only the JSON Schema rejects (`E_SCHEMA`), so a validator

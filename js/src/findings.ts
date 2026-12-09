@@ -59,6 +59,8 @@ export const FINDING_CODES = {
   E_UNIT_CONTRADICTED: "error",
   // A declared sum rule of an energy_decomposition payload (spec § 5.16).
   E_SUM_RULE: "error",
+  // A dos.projected section without a channel (spec § 5.6).
+  W_DOS_CHANNELS_EMPTY: "warning",
 } as const;
 
 export type Severity = "error" | "warning";
