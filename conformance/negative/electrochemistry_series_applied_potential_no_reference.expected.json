@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_applied_potential_no_reference.qvf",
+  "description": "An electrochemistry.series against the time with an applied potential of 0.5 V and no reference electrode. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

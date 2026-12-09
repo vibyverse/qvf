@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_source_empty.qvf",
+  "description": "A measured electrochemistry.series whose source gives a figure but no DOI, data set, citation or description. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

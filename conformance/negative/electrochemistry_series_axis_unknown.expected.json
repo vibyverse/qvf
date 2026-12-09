@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_axis_unknown.qvf",
+  "description": "An electrochemistry.series axis quantity 'frequency'; the axis is one of potential, time, ph, scan_rate, concentration and temperature. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

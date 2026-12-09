@@ -245,6 +245,91 @@ int main(int argc, char** argv) {
             refused("distribution arrays have one length",[&](Writer& bw){
                 auto bad=psd; bad.distribution.values.pop_back(); bw.add(bad);});
         }
+        // Electrochemistry (QVF spec § 5.19) through the typed kinds; synthetic values.
+        {
+            Writer ew({"facade-test","1","electrochemistry"}); ew.set_auto_metadata(false); ew.add(structure());
+            kinds::ElectrochemistrySource source; source.description="synthetic test data";
+            kinds::ElectrochemistryProcessing raw; raw.state="raw";
+            kinds::ElectrochemistrySeries cv; cv.structure_ref="structure";
+            cv.series.origin="measured"; cv.series.technique="cyclic_voltammetry";
+            cv.series.axis.quantity="potential"; cv.series.value.quantity="current_density";
+            cv.series.value.sign_convention="anodic_positive";
+            kinds::ElectrochemistryNormalization area; area.basis="geometric_area"; area.area_cm2=0.0707;
+            cv.series.value.normalization=area;
+            cv.series.x={0.2,0.6,1.0,0.6,0.2}; cv.series.y={1.0e-6,5.7e-6,1.0e-6,-5.7e-6,-1.0e-6};
+            kinds::ElectrochemistryReference rhe; rhe.electrode="rhe"; cv.series.reference=rhe;
+            kinds::ElectrochemistryConditions cond; cond.ph.emplace(7.0);
+            cond.temperature_k.emplace();                           // null: unknown
+            cv.series.conditions=cond;
+            kinds::ElectrochemistrySeriesPayloadSettings set; set.scan_rate_v_per_s.emplace(0.05);
+            cv.series.settings=set; cv.series.processing=raw; cv.series.source=source; ew.add(cv);
+            kinds::ElectrochemistryImpedance eis;
+            eis.impedance.origin="measured"; eis.impedance.impedance.quantity="impedance";
+            eis.impedance.impedance.imaginary_convention="minus_im_z";
+            eis.impedance.frequencies_hz={1000.0,100.0,10.0}; eis.impedance.z_real={10.5,40.0,105.0};
+            eis.impedance.z_imaginary={8.0,45.0,20.0};
+            kinds::ElectrochemistryImpedancePayloadPerturbation pert; pert.mode="potentiostatic";
+            pert.amplitude_v.emplace();                             // null: unknown
+            eis.impedance.perturbation=pert; eis.impedance.processing=raw; eis.impedance.source=source;
+            kinds::ElectrochemistryFit fit; fit.model="equivalent_circuit"; fit.origin="reported";
+            fit.circuit="R(CR)"; fit.expression="Z = R_s + R_ct / (1 + j w R_ct C_dl)";
+            kinds::ElectrochemistryFitParametersItem rct; rct.name="R_ct"; rct.value=100.0; rct.unit="ohm";
+            rct.fixed=false; fit.parameters.push_back(rct); fit.range.min=10.0;   // max stays null
+            eis.impedance.fits=std::vector<kinds::ElectrochemistryFit>{fit}; ew.add(eis);
+            auto er=Reader::from_bytes(ew.to_bytes());
+            check(er.validate().ok,"typed electrochemistry archive validates");
+            auto sback=er.get<kinds::ElectrochemistrySeries>("electrochemistry_series");
+            check(sback.series.origin=="measured" && sback.series.value.sign_convention==std::string("anodic_positive") &&
+                      sback.series.reference && sback.series.reference->electrode=="rhe" &&
+                      sback.series.conditions && sback.series.conditions->ph &&
+                      *sback.series.conditions->ph==7.0 && sback.series.y.at(3)==-5.7e-6,
+                  "typed electrochemical series round-trips");
+            check(sback.series.conditions->temperature_k && !*sback.series.conditions->temperature_k &&
+                      !sback.series.conditions->electrolyte,
+                  "an unknown condition stays null and an unstated one stays absent");
+            auto iback=er.get<kinds::ElectrochemistryImpedance>("electrochemistry_impedance");
+            check(iback.impedance.impedance.imaginary_convention=="minus_im_z" &&
+                      iback.impedance.z_imaginary.at(1)==45.0 && iback.impedance.perturbation &&
+                      iback.impedance.perturbation->amplitude_v && !*iback.impedance.perturbation->amplitude_v &&
+                      iback.impedance.fits && iback.impedance.fits->at(0).circuit==std::string("R(CR)") &&
+                      iback.impedance.fits->at(0).range.min==10.0 && !iback.impedance.fits->at(0).range.max,
+                  "typed impedance spectrum round-trips with its fit and its unknown amplitude");
+            // What the payload definitions and the length rule refuse.
+            auto refused=[&](const char* what, const std::function<void(Writer&)>& add){
+                Writer bw({"facade-test","1","electrochemistry-bad"}); bw.set_auto_metadata(false); bw.add(structure());
+                bool thrown=throws([&]{add(bw);});
+                check(thrown || !Reader::from_bytes(bw.to_bytes()).validate().ok,what);
+            };
+            refused("a potential needs its reference electrode",[&](Writer& bw){
+                auto bad=cv; bad.series.reference.reset(); bw.add(bad);});
+            refused("an RHE potential needs the pH",[&](Writer& bw){
+                auto bad=cv; bad.series.conditions->ph.reset(); bw.add(bad);});
+            refused("a null pH does not place an RHE potential",[&](Writer& bw){
+                auto bad=cv; bad.series.conditions->ph.emplace(); bw.add(bad);});
+            refused("a current declares its sign convention",[&](Writer& bw){
+                auto bad=cv; bad.series.value.sign_convention.reset(); bw.add(bad);});
+            refused("a current density names its area",[&](Writer& bw){
+                auto bad=cv; bad.series.value.normalization.reset(); bw.add(bad);});
+            refused("a measured series needs its source",[&](Writer& bw){
+                auto bad=cv; bad.series.source.reset(); bw.add(bad);});
+            refused("a voltammogram states its scan rate",[&](Writer& bw){
+                auto bad=cv; bad.series.settings.reset(); bw.add(bad);});
+            refused("series arrays have one length",[&](Writer& bw){
+                auto bad=cv; bad.series.y.pop_back(); bw.add(bad);});
+            refused("a potential states its kind",[&](Writer& bw){
+                auto bad=cv; bad.series.axis.quantity="ph"; bad.series.value=kinds::ElectrochemistrySeriesPayloadValue{};
+                bad.series.value.quantity="potential"; bw.add(bad);});
+            refused("an impedance declares the sign of its imaginary part",[&](Writer& bw){
+                auto bad=eis; bad.impedance.impedance.imaginary_convention=""; bw.add(bad);});
+            refused("a frequency is positive",[&](Writer& bw){
+                auto bad=eis; bad.impedance.frequencies_hz[2]=0.0; bw.add(bad);});
+            refused("impedance arrays have one length",[&](Writer& bw){
+                auto bad=eis; bad.impedance.z_imaginary.pop_back(); bw.add(bad);});
+            refused("a bias potential needs its reference electrode",[&](Writer& bw){
+                auto bad=eis; bad.impedance.perturbation->dc_potential_v.emplace(0.25); bw.add(bad);});
+            refused("an equivalent-circuit fit names its circuit",[&](Writer& bw){
+                auto bad=eis; (*bad.impedance.fits)[0].circuit.reset(); bw.add(bad);});
+        }
         // Conversion is chunked, byte-order independent, exact for integer copies.
         auto expected=tensor_f64({1.25,-2.5,3.75},{3}); auto big=expected.bytes;
         for(size_t i=0;i<big.size();i+=8) std::reverse(big.begin()+i,big.begin()+i+8);

@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_sign_convention_unknown.qvf",
+  "description": "An electrochemistry.series sign convention 'iupac'; the convention is anodic_positive or cathodic_positive. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -92,6 +92,328 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: Electrochemical series and impedance spectra
+
+**Status.** Proposed, for the maintainer's decision under "Change process"
+(vibyverse/qvf#33): two new canonical kinds, added directly because a
+reference consumer needs them (vibe-viewer compares calculated and measured
+electrochemistry and reads results only through released QVF) and no carrier
+exists. Nothing here is accepted yet. The kinds are on `main` as provisional
+so that the decision has a concrete text, schema, corpus and implementation
+to judge; no release carries them, and producers write them only once the
+maintainer has accepted this record and a toolkit release includes it. The
+decisions below are the proposer's and each is open to change before
+acceptance. The acceptance of the powder diffraction and pore analysis
+kinds recorded below does not extend to these.
+
+**Proposal.** Two kinds, each with one strict JSON member (spec § 5.19),
+appended to `registry.json` `canonical_kinds` so that no existing kind
+changes its position, with `"status": "provisional"` in `promotions`. The
+section `structure_ref` is optional, by the existing mechanism.
+
+1. **`electrochemistry.series`**, member `series`
+   (`$defs/ElectrochemistrySeriesPayload`). Required: `origin` (`measured`
+   or `calculated`), `axis`, `value`, `x`, `y`.
+   - `axis`: `quantity` required (`potential` V, `time` s, `ph`,
+     `scan_rate` V/s, `concentration` mol/L, `temperature` K); `species`,
+     required for `concentration` and refused otherwise.
+   - `value`: `quantity` required (`current` A, `current_density` A/cm²,
+     `current_per_mass` A/g, `potential` V, `capacitance` F,
+     `capacitance_per_area` F/cm², `capacitance_per_mass` F/g);
+     `sign_convention` (`anodic_positive` or `cathodic_positive`), required
+     for the three currents and refused otherwise; `potential_kind` (`peak`,
+     `half_wave`, `formal`, `equilibrium`, `onset`, `other`), required for
+     `potential` and refused otherwise; `definition`, required for `onset`
+     and `other`; `normalization` (`$defs/ElectrochemistryNormalization`:
+     `basis` required, `geometric_area`, `electrochemically_active_area` or
+     `mass`; `area_cm2`, `mass_g`, `description`), required for the
+     quantities per area (with an area basis) and per mass (with `mass`) and
+     refused otherwise.
+   - Optional: `uncertainties` (≥ 0), `technique` (`cyclic_voltammetry`,
+     `linear_sweep_voltammetry`, `square_wave_voltammetry`,
+     `differential_pulse_voltammetry`, `chronoamperometry`,
+     `steady_state_polarization`, `other` with the then required
+     `technique_label`), `reference`, `conditions`, `settings`,
+     `processing`, `source`, `calculation`, `fits`.
+   - `settings`: `scan_rate_v_per_s`, `frequency_hz`, `amplitude_v`,
+     `step_potential_v` (each > 0 or `null`), `applied_potential_v` (number
+     or `null`), `cycle` (≥ 1), `ir_compensation` (`state` required: `none`,
+     `applied`, `unknown`; `fraction` 0 to 1; `resistance_ohm` ≥ 0).
+2. **`electrochemistry.impedance`**, member `impedance`
+   (`$defs/ElectrochemistryImpedancePayload`). Required: `origin`,
+   `impedance` (`quantity` required, `impedance` in Ω or
+   `area_specific_impedance` in Ω·cm² with the then required
+   `normalization`; `imaginary_convention` required, `im_z` or
+   `minus_im_z`), `frequencies_hz` (each > 0), `z_real`, `z_imaginary`.
+   Optional: `perturbation` (`mode` required, `potentiostatic` or
+   `galvanostatic`; `amplitude_v`, `amplitude_a`, each > 0 or `null`;
+   `amplitude_convention` `peak`, `rms` or `peak_to_peak`; `dc_potential_v`,
+   `dc_current_a`, number or `null`; `at_open_circuit`), `reference`,
+   `conditions`, `processing`, `source`, `calculation`, `fits`.
+3. Shared definitions, all strict:
+   - `$defs/ElectrochemistryReference`: `electrode` required (`she`, `rhe`,
+     `sce`, `ag_agcl`, `hg_hgo`, `hg_hg2so4`, `ferrocene`, `lithium`,
+     `pseudo`, `two_electrode`, `other`); `filling_solution`; `label`,
+     required for `pseudo` and `other`; `potential_vs_she_v`;
+     `converted_from` (`electrode` required; `filling_solution`, `label`,
+     `offset_v`, `ph`, `description`).
+   - `$defs/ElectrochemistryConditions`, every field optional and nullable:
+     `ph`, `temperature_k` (> 0), `electrolyte`,
+     `electrolyte_concentration_mol_per_l` (≥ 0), `solvent`, `analyte`,
+     `analyte_concentration_mol_per_l` (≥ 0), `working_electrode`,
+     `counter_electrode`, `atmosphere`, `rotation_rate_rpm` (≥ 0).
+   - `$defs/ElectrochemistryProcessing`: `state` required (`raw`,
+     `processed`, `unknown`); `steps` (`type` required, eleven names;
+     `description`), required for `processed` and refused otherwise.
+   - `$defs/ElectrochemistrySource`: at least one of `doi`, `dataset`,
+     `citation`, `description`; `locator`, `digitized`, `instrument`,
+     `sample`, `measured_on`.
+   - `$defs/ElectrochemistryCalculation`: `basis` required
+     (`first_principles`, `model`, `fit`); `method`, `solvation`,
+     `description`; `potential_reference` (`model` required:
+     `absolute_potential` with the then required `absolute_potential_v`,
+     `computational_hydrogen_electrode`, `reference_couple` with the then
+     required `couple`, `other`; `description`).
+   - `$defs/ElectrochemistryFit`: `model` (`linear`, `equivalent_circuit`,
+     `other`), `origin` (`reported` or `producer`), `expression`,
+     `parameters` (rows `name`, `value`, `unit`, all required;
+     `uncertainty`, `fixed`, `description`) and `range` (`min`, `max`, each
+     a number or `null`), all required; `circuit`, required for
+     `equivalent_circuit` and refused otherwise; `r_squared`, `chi_squared`,
+     `source`, `label`, `description`.
+4. Conditional rules, all in the payload definitions: a measured payload
+   requires `source` and `processing` (a series also `technique`, a
+   spectrum `perturbation`) and refuses `calculation`; a calculated one
+   requires `calculation`. `reference` is required when the axis or the
+   value of a series is a potential or its `settings.applied_potential_v`
+   is a number, and when a spectrum's `perturbation.dc_potential_v` is a
+   number. A payload against `rhe` requires `conditions.ph` as a number, or
+   `reference.converted_from`, or (a series) a pH axis. A sweep
+   (`cyclic_voltammetry`, `linear_sweep_voltammetry`) requires
+   `settings.scan_rate_v_per_s` unless the scan rate is the axis; a
+   square-wave voltammogram `frequency_hz`, `amplitude_v` and
+   `step_potential_v`; a chronoamperometry trace `applied_potential_v`; a
+   potentiostatic spectrum `amplitude_v` and a galvanostatic one
+   `amplitude_a`; each as a number or as `null`. A series whose value is a
+   potential and whose calculation is from first principles requires
+   `calculation.potential_reference`.
+5. One rule that JSON Schema cannot express is checked by the four
+   reference validators and reported as `E_PAYLOAD_SCHEMA`, as the length
+   rules of spectra, powder patterns and pore size distributions are: `x`,
+   `y` and `uncertainties` of a series have one length, and so have
+   `frequencies_hz`, `z_real` and `z_imaginary` of a spectrum. No finding
+   code is added. **No `qvf_version` bump.**
+
+**The items of #33, one by one.**
+
+1. *Measured or calculated identity, source, technique, treatment.*
+   Included: `origin`, `source`, `technique`, `processing`, as above. "Digitized
+   from a figure" is `source.digitized`; "fitted" is a `fits` entry, or
+   `calculation.basis: fit` for a curve sampled from a fit. Transport series
+   are not covered (item 8).
+2. *Potential scale.* Included: `reference` with `filling_solution`, and
+   `calculation.potential_reference` with the absolute potential used. The
+   absolute potential is required only for the `absolute_potential` model,
+   because the computational hydrogen electrode and a reference couple use
+   none.
+3. *Kind of potential.* Included as the required `value.potential_kind`. The
+   issue names four kinds; `onset` and `other` are added, each with a
+   required `definition`, so that a producer with another potential does not
+   mislabel it as one of the four.
+4. *Conditions and technique settings, unknown distinct from omitted.*
+   Included. Unknown is JSON `null`; an absent field is not stated. The
+   settings a technique needs are required keys whose value may be `null`.
+   The frequency range of a spectrum is its `frequencies_hz`.
+5. *Series axes with declared units; a fit apart from its points.*
+   Included, with one difference: the units are fixed by the quantity and
+   the field names and are not declared, as in the diffraction and pore
+   kinds. x: potential, pH, scan rate, concentration, time and temperature;
+   a frequency axis exists only in the impedance kind. y: current, current
+   density, current per mass, potential (peak and the other kinds),
+   capacitance and its two normalized forms; impedance in its own kind.
+   Fits are `$defs/ElectrochemistryFit`.
+6. *Named atom regions on `structure`.* **Deferred**, with the sketch below.
+   `structure` is a released kind whose payload is open
+   (`additionalProperties` is not false), so archives may already carry a
+   root key of any name; the released format has per-atom biomolecule and
+   crystallographic identity (spec § 5.1), fragments inside
+   `energy_decomposition` (§ 5.16) and the vendor build recipe
+   `x_vibeviewer.build_recipe`, but no named atom set. Adding one touches
+   the released payload, needs an index rule and its finding code in four
+   validators, and should be decided on its own.
+   *Sketch:* an optional root key `regions` of `$defs/StructurePayload`,
+   rows `name` (required, unique in the structure), `role` (required:
+   `interface`, `site`, `adsorbate`, `lead`, `other`), `atoms` (required,
+   unique 0-based indices into `atoms`), `label`; validators check that the
+   indices address atoms and the names are unique. Regions may overlap. A
+   consumer matches regions across archives by `name` and refuses a
+   comparison when a name is missing on one side. Open: whether the key
+   belongs in the `structure` payload or in an optional member beside
+   `bonds`, how regions follow a trajectory or an edited structure, and
+   whether `energy_decomposition` fragments should be able to name a region.
+7. *Release of the #16 step `energies`.* Nothing to add: they are released
+   (`$defs/ReactionStepEnergies`, in the toolkit releases since 0.7.0). The
+   acceptance fixture stores its adsorption energy that way.
+8. *Canonical transport kinds.* **Deferred**, with the sketch below. The
+   promotion process asks for two independent producers with a stable
+   member contract, or a maintainer decision. There is one producer, and
+   what #33 asks for (a bias axis for T(E; V), the convention of the
+   electrode chemical potentials under bias, a description of the
+   electrodes) is not in what that producer writes, so the contract is not
+   stable; it should be settled with the producer in a promotion of its
+   own. The producer's payloads were read for this record (the transport
+   output module of vibe-qc's Python package, at its `main` of
+   2026-12-09): `x_vibeqc.transport.transmission`, member `transmission`,
+   keys `schema_version`, `method` (`landauer`), `units` (`energy`
+   `hartree`, `transmission` `dimensionless`), `energies`, `spin_channels`,
+   `spin_degeneracy`, `transmission` (per channel), `eigenchannels`,
+   `eta_hartree`, `fermi_level_hartree`; `x_vibeqc.transport.iv`, member
+   `iv`, keys `schema_version`, `method`, `units` (`volt`, `ampere`,
+   `siemens`, `kelvin`, `hartree`), `bias`, `current`,
+   `differential_conductance`, `fermi_level_hartree`, `temperature_kelvin`,
+   `spin_degeneracy`, `bias_model`.
+   *Sketch:* `transport.transmission` with energies in eV relative to a
+   stated reference, `transmission` as [bias][spin][energy] with an optional
+   `biases_v` axis, `chemical_potentials` (left and right, and the
+   convention: symmetric ±V/2 or one-sided), `broadening_ev`, the method
+   and a required `origin`; `transport.iv` with `bias_v`, `current_a`,
+   optional `differential_conductance_s`, `temperature_k`, `bias_model`
+   (rigid shift or self-consistent per bias) and a reference to the
+   transmission section it was integrated from; both with `structure_ref`
+   and, once item 6 exists, the names of the lead regions. Units would
+   again be fixed by field names, since the vocabulary has no volt, ampere
+   or siemens, and vibe-qc's `units` object would go.
+
+**Other decisions made in the proposal, and why.**
+
+* *Two kinds, not three.* A voltammogram, a transient and a peak potential
+  against the pH are all y against x with the same reference, conditions and
+  source, so one `electrochemistry.series` with a typed axis and value
+  carries them; a separate response kind would duplicate every shared rule.
+  The complex impedance has another shape and its own conventions.
+* *Units fixed by the quantity and by field names.* The vocabulary of spec
+  § 4.3 names `hz` and `kelvin` but no volt, ampere, ohm, farad or siemens,
+  and gains none; no payload has a `units` object. SI units without
+  prefixes, except that areas are cm², masses g and concentrations mol/L,
+  the units electrochemistry reports its normalized quantities in.
+* *The sign of a current is required, both conventions are allowed.* The
+  format does not convert data, and published data exist in both
+  conventions. Producers should write the IUPAC one.
+* *The sign of the imaginary part is required, both conventions are
+  allowed.* Fixing the stored value to Z″ would make every digitized
+  Nyquist plot a silent sign error waiting to happen.
+* *The reference electrode is a closed list with `other`.* Eleven names;
+  `pseudo`, `two_electrode` and `other` keep unusual cells expressible. NHE
+  is written `she` with a label.
+* *RHE needs the pH as a number.* `null` does not satisfy the rule: an RHE
+  potential with an unknown pH cannot be placed.
+* *`origin` has two values.* A curve sampled from a fit to measured data is
+  `calculated` with `calculation.basis: fit`, so it cannot pass as an
+  independent prediction.
+* *No kinetics.* No Tafel slope, exchange current density, rate constant,
+  transfer coefficient or electron count is a field. A producer that
+  reports one writes a fit: its expression, its parameters with units and
+  uncertainties, the range it was fitted over, and `fixed: true` for what
+  was assumed. Fit parameter units are free text, the one place a unit is
+  not fixed by a name.
+* *The writer evaluates the payload definitions itself.* `jsonschema` is
+  optional in Python, so `python/qvf/_electrochemistry.py` interprets the two
+  definitions for the keywords they use and refuses any other keyword; a
+  test compares its verdict with `jsonschema` on every corpus payload.
+* *A separate source definition.* `$defs/ElectrochemistrySource` has the
+  fields of `$defs/DiffractionSource`, which it does not reuse because that
+  definition's text is about diffraction and is not this proposal's to
+  change.
+
+**Sources.** Sign convention of the current: E. R. Cohen *et al.*,
+*Quantities, Units and Symbols in Physical Chemistry*, 3rd ed. (IUPAC and
+RSC Publishing, 2007); J. M. Pingarrón *et al.*, *Pure Appl. Chem.* **92**,
+641 (2020), doi:10.1515/pac-2018-0109. Impedance conventions: M. E. Orazem,
+B. Tribollet, *Electrochemical Impedance Spectroscopy*, 2nd ed. (Wiley,
+2017); A. Lasia, *Electrochemical Impedance Spectroscopy and its
+Applications* (Springer, 2014). Absolute potential of the standard hydrogen
+electrode: S. Trasatti, *Pure Appl. Chem.* **58**, 955 (1986),
+doi:10.1351/pac198658070955. Computational hydrogen electrode:
+J. K. Nørskov *et al.*, *J. Phys. Chem. B* **108**, 17886 (2004),
+doi:10.1021/jp047349j. Circuit description code: B. A. Boukamp, *Solid State
+Ionics* **20**, 31 (1986). The corpus models (the ideal wave of a
+surface-confined couple, the Cottrell and Butler-Volmer equations, the
+Randles circuit) are textbook forms (A. J. Bard, L. R. Faulkner,
+*Electrochemical Methods*, 2nd ed., Wiley, 2001). **None of these was open
+while this was written**: every citation and convention above is from the
+proposer's knowledge and was not checked against a copy, including page
+and DOI details. What was read: #33, vibe-viewer's audit (its
+document on electrochemistry results) and its issue 209, and the vibe-qc
+transport writer named above. The example study of #33 (Kumar, Weerawarna,
+Alvarez, doi:10.1002/elan.202400191) was not read; the fixture takes only
+the settings and the fitted line that #33 quotes, as the shape of synthetic
+data, and names no DOI as its source.
+
+**Open questions for the maintainer.**
+
+(a) *One series kind or two.* `electrochemistry.series` as proposed, or a
+response kind (current against potential or time) apart from a derived
+kind (a quantity against a condition)?
+(b) *Names.* The prefix `electrochemistry.`, the kinds and member roles,
+`value`/`axis`, `potential_kind`, `sign_convention`, `imaginary_convention`
+with `im_z` and `minus_im_z`, and the electrode names.
+(c) *Units.* A/cm² and cm² as proposed, or SI A/m²; mol/L or mol/m³;
+whether the vocabulary should gain volt, ampere, ohm, farad and siemens
+(needed anyway if transport is promoted).
+(d) *Both sign conventions,* for currents and for Z″, or one stored
+convention that producers must convert to.
+(e) *Unknown as `null`.* The first use of `null` for "unknown" across a
+whole object; and whether technique settings should be required-nullable
+as proposed or merely recommended.
+(f) *An unknown reference electrode* is not expressible (`other` needs a
+label); should `unknown` exist, given that such a series cannot be placed?
+(g) *NHE as `she` with a label,* or its own name.
+(h) *Potential kinds.* The four of #33 plus `onset` and `other`; whether a
+measured `equilibrium` potential should be refused; whether a current
+needs a kind too (peak, limiting, at a potential), which today is free
+text in `value.definition`.
+(i) *Fits.* Free-text `unit`, `expression` and `circuit`; a required
+`range` with nullable bounds; no typed circuit elements; no link from a
+fit to the indices of the points used.
+(j) *Technique list,* closed with `other`; no settings rule for
+differential pulse voltammetry.
+(k) *A link from a calculated potential to its reaction step*
+(`reaction.scheme` energies) is not proposed; it would need a reference
+rule.
+(l) *Provisional.* The kinds are entered as provisional (one consumer, no
+producer beyond the reference writers). Confirm, or hold them out of
+`canonical_kinds` until accepted.
+(m) *Items 6 and 8,* deferred with the sketches above: accept the
+deferral, and decide whether regions come before transport.
+(n) *Not covered:* capacitance or admittance against frequency, per-point
+uncertainties of an impedance, two varying conditions in one series,
+binary members for long transients.
+(o) *Not checked by a validator:* that a declared sign convention agrees
+with the values; that potentials suit their reference; that a conversion
+offset matches the electrodes and the pH; that a fit reproduces its points
+or its range lies on the axis; the order of frequencies; Kramers-Kronig
+consistency; that `area_cm2` or `mass_g` suits the basis.
+
+**Compatibility.** Additive: every archive that was valid stays valid with
+the same meaning, and every frozen positive, negative and legacy archive
+keeps its verdict. Readers that do not know the kinds treat them by the
+unsupported-kind rules. Producers: Python `add_electrochemical_series(x, y,
+origin=, axis=, value=, …)` and `add_impedance_spectrum(frequencies_hz,
+z_real, z_imaginary, origin=, impedance=, …)`; the generated typed kinds
+`ElectrochemistrySeries` and `ElectrochemistryImpedance` in C++ and Rust;
+the generated C entry points `qvf_writer_add_electrochemistry_series` and
+`_impedance` with their Fortran bindings; the JavaScript writer through
+`addSection` and `addJson`, which check the payload definitions.
+Validators: Python, C++, JavaScript and Rust check the payload definitions
+and the length rule. The corpus gains
+`electrochemistry_voltammogram_measured.qvf`,
+`electrochemistry_polarization_calculated.qvf`,
+`electrochemistry_peak_potential_ph.qvf` (the acceptance fixture of #33)
+and `electrochemistry_impedance.qvf`, whose values are synthetic
+closed-form results, and the negative corpus 85 archives named
+`electrochemistry_series_*` and `electrochemistry_impedance_*`, one per
+rule.
+
 ### 2026-12-09: Pore analysis results
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-09 under

@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_setting_unknown_as_text.qvf",
+  "description": "An electrochemistry.series scan rate given as the text 'unknown'; an unknown value is null. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

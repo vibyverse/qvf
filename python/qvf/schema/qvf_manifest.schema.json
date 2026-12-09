@@ -410,6 +410,8 @@
         { "$ref": "#/$defs/SectionPoresSummary" },
         { "$ref": "#/$defs/SectionPoresNetwork" },
         { "$ref": "#/$defs/SectionPoresSizeDistribution" },
+        { "$ref": "#/$defs/SectionElectrochemistrySeries" },
+        { "$ref": "#/$defs/SectionElectrochemistryImpedance" },
         { "$ref": "#/$defs/SectionPropertiesElectric" },
         { "$ref": "#/$defs/SectionPropertiesElastic" },
         { "$ref": "#/$defs/SectionPropertiesDielectric" },
@@ -6677,6 +6679,1009 @@
           "then": { "required": ["bin_width_angstrom"] },
           "else": { "not": { "required": ["bin_width_angstrom"] } },
           "description": "A histogram gives its bin width, and no other convention carries one."
+        }
+      ]
+    },
+    "SectionElectrochemistrySeries": {
+      "description": "One electrochemical series, measured or calculated: a current, a potential of a stated kind or a capacitance against the potential, the time, the pH, the scan rate, a concentration or the temperature, with its reference electrode, conditions, technique settings, processing and source in the JSON member `series`, whose payload is `#/$defs/ElectrochemistrySeriesPayload`. The section's `structure_ref` MAY name the structure a calculated series was calculated for, or the model a measured one is compared with. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "kind": { "const": "electrochemistry.series" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["series"],
+          "properties": { "series": { "$ref": "#/$defs/JsonMember" } }
+        }
+      }
+    },
+    "ElectrochemistrySeriesPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["origin", "axis", "value", "x", "y"],
+      "description": "The JSON payload named by an `electrochemistry.series` section's `series` member: one electrochemical series, measured or calculated, as y values against x values. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `x`, `y` and, when present, `uncertainties` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.19 (Electrochemistry) and § 6 (Validation semantics).",
+      "properties": {
+        "origin": {
+          "enum": ["measured", "calculated"],
+          "description": "Whether the series was measured on a cell or calculated. A measured series carries `source`, `technique` and `processing`; a calculated one carries `calculation`."
+        },
+        "technique": {
+          "enum": ["cyclic_voltammetry", "linear_sweep_voltammetry", "square_wave_voltammetry", "differential_pulse_voltammetry", "chronoamperometry", "steady_state_polarization", "other"],
+          "description": "The technique of the measurement, or the one a calculation models. REQUIRED when `origin` is `measured`. `other` is named by `technique_label`."
+        },
+        "technique_label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The technique as the source names it. REQUIRED when `technique` is `other`."
+        },
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity"],
+          "description": "What `x` holds. The quantity fixes the unit.",
+          "properties": {
+            "quantity": {
+              "enum": ["potential", "time", "ph", "scan_rate", "concentration", "temperature"],
+              "description": "`potential`: the electrode potential in V against `reference`; `time`: s; `ph`: the pH of the electrolyte, dimensionless; `scan_rate`: V/s; `concentration`: mol/L of `species`; `temperature`: K."
+            },
+            "species": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The species whose concentration a `concentration` axis holds, where it is REQUIRED; absent otherwise."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["quantity"], "properties": { "quantity": { "const": "concentration" } } },
+              "then": { "required": ["species"] },
+              "else": { "not": { "required": ["species"] } },
+              "description": "A concentration axis names its species, and no other axis carries one."
+            }
+          ]
+        },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity"],
+          "description": "What `y` holds. The quantity fixes the unit.",
+          "properties": {
+            "quantity": {
+              "enum": ["current", "current_density", "current_per_mass", "potential", "capacitance", "capacitance_per_area", "capacitance_per_mass"],
+              "description": "`current`: A; `current_density`: A/cm², a current divided by an area; `current_per_mass`: A/g; `potential`: V against `reference`, of the kind `potential_kind` names; `capacitance`: F; `capacitance_per_area`: F/cm²; `capacitance_per_mass`: F/g."
+            },
+            "sign_convention": {
+              "enum": ["anodic_positive", "cathodic_positive"],
+              "description": "The sign of a current, REQUIRED for the three current quantities and absent otherwise. `anodic_positive`: an anodic (oxidation) current is positive, the IUPAC convention; `cathodic_positive`: a cathodic (reduction) current is positive, the older polarographic convention."
+            },
+            "potential_kind": {
+              "enum": ["peak", "half_wave", "formal", "equilibrium", "onset", "other"],
+              "description": "What potential a `potential` value is, REQUIRED there and absent otherwise. `peak`: the potential of a current peak, which shifts with the scan rate for an irreversible process; `half_wave`: the half-wave potential E½; `formal`: the formal potential E°′ of a couple; `equilibrium`: an equilibrium (Nernst) potential; `onset`: an onset potential by the criterion `definition` gives; `other`: as `definition` says. A consumer MUST NOT read one kind as another."
+            },
+            "definition": {
+              "type": "string",
+              "minLength": 1,
+              "description": "What the value is, in words, e.g. 'anodic peak potential of the first cycle' or 'potential at 0.1 mA/cm²'. REQUIRED for the potential kinds `onset` and `other`."
+            },
+            "normalization": {
+              "$ref": "#/$defs/ElectrochemistryNormalization",
+              "description": "What an area- or mass-normalized quantity was divided by. REQUIRED for `current_density`, `current_per_mass`, `capacitance_per_area` and `capacitance_per_mass`, and absent otherwise."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["quantity"], "properties": { "quantity": { "const": "potential" } } },
+              "then": { "required": ["potential_kind"] },
+              "else": { "not": { "required": ["potential_kind"] } },
+              "description": "A potential states which potential it is, and no other quantity carries a kind."
+            },
+            {
+              "if": {
+                "required": ["potential_kind"],
+                "properties": { "potential_kind": { "enum": ["onset", "other"] } }
+              },
+              "then": { "required": ["definition"] },
+              "description": "An onset potential and a potential of another kind give their definition."
+            },
+            {
+              "if": {
+                "required": ["quantity"],
+                "properties": { "quantity": { "enum": ["current", "current_density", "current_per_mass"] } }
+              },
+              "then": { "required": ["sign_convention"] },
+              "else": { "not": { "required": ["sign_convention"] } },
+              "description": "A current declares its sign convention, and no other quantity carries one."
+            },
+            {
+              "if": {
+                "required": ["quantity"],
+                "properties": { "quantity": { "enum": ["current_density", "capacitance_per_area"] } }
+              },
+              "then": {
+                "properties": {
+                  "normalization": {
+                    "properties": { "basis": { "enum": ["geometric_area", "electrochemically_active_area"] } }
+                  }
+                },
+                "required": ["normalization"]
+              },
+              "else": {
+                "if": {
+                  "required": ["quantity"],
+                  "properties": { "quantity": { "enum": ["current_per_mass", "capacitance_per_mass"] } }
+                },
+                "then": {
+                  "properties": { "normalization": { "properties": { "basis": { "const": "mass" } } } },
+                  "required": ["normalization"]
+                },
+                "else": { "not": { "required": ["normalization"] } }
+              },
+              "description": "A quantity per area names the area it was divided by, a quantity per mass the mass, and no other quantity carries a normalization."
+            }
+          ]
+        },
+        "x": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "The x values in the unit `axis.quantity` fixes, one per point. The points of a sweep stand in the order they were recorded, so a cyclic voltammogram runs out and back."
+        },
+        "y": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "The y value at each `x` value, in the unit `value.quantity` fixes."
+        },
+        "uncertainties": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "minimum": 0 },
+          "description": "Standard uncertainty of each `y` value, in the unit of `y`."
+        },
+        "reference": {
+          "$ref": "#/$defs/ElectrochemistryReference",
+          "description": "The reference electrode of every potential of the payload. REQUIRED when the axis or the value is a potential, or `settings.applied_potential_v` is a number."
+        },
+        "conditions": {
+          "$ref": "#/$defs/ElectrochemistryConditions",
+          "description": "The conditions of the experiment, or those the calculation refers to."
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "description": "The settings of the technique. A setting may be `null`: unknown, as in `ElectrochemistryConditions`.",
+          "properties": {
+            "scan_rate_v_per_s": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Scan rate of a potential sweep, in V/s. REQUIRED (a number or `null`) for `cyclic_voltammetry` and `linear_sweep_voltammetry`, unless the scan rate is the axis. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "frequency_hz": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Frequency of a square wave, in Hz. REQUIRED (a number or `null`) for `square_wave_voltammetry`. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "amplitude_v": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Amplitude of the square wave or of the pulse, in volts. REQUIRED (a number or `null`) for `square_wave_voltammetry`. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "step_potential_v": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Magnitude of the potential step of a staircase, in volts. REQUIRED (a number or `null`) for `square_wave_voltammetry`. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "applied_potential_v": {
+              "type": ["number", "null"],
+              "description": "The potential applied or stepped to, in volts against `reference`. REQUIRED (a number or `null`) for `chronoamperometry`. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "cycle": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Which cycle of a cyclic measurement the series is, counted from 1."
+            },
+            "ir_compensation": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": { "^x_": {} },
+              "required": ["state"],
+              "description": "Whether the ohmic drop was compensated during the measurement.",
+              "properties": {
+                "state": {
+                  "enum": ["none", "applied", "unknown"],
+                  "description": "`none`: not compensated; `applied`: compensated by the instrument during the measurement; `unknown`: the source does not say. A correction after the measurement is a `processing` step, `ir_correction`."
+                },
+                "fraction": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Fraction of the resistance that was compensated, 0 to 1."
+                },
+                "resistance_ohm": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "The uncompensated resistance the compensation was based on, in Ω."
+                }
+              }
+            }
+          }
+        },
+        "processing": {
+          "$ref": "#/$defs/ElectrochemistryProcessing",
+          "description": "How the values were treated. REQUIRED when `origin` is `measured`."
+        },
+        "source": {
+          "$ref": "#/$defs/ElectrochemistrySource",
+          "description": "Where a measured series comes from. REQUIRED when `origin` is `measured`."
+        },
+        "calculation": {
+          "$ref": "#/$defs/ElectrochemistryCalculation",
+          "description": "What a calculated series was calculated from. REQUIRED when `origin` is `calculated` and not allowed when it is `measured`."
+        },
+        "fits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ElectrochemistryFit" },
+          "description": "Fits to the points of the series, each kept apart from the points. Absent means none is recorded."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["origin"], "properties": { "origin": { "const": "measured" } } },
+          "then": { "required": ["source", "technique", "processing"], "not": { "required": ["calculation"] } },
+          "else": { "required": ["calculation"] },
+          "description": "A measured series names its source, its technique and how the values were treated, and carries no calculation; a calculated one says what it was calculated from."
+        },
+        {
+          "if": { "required": ["technique"], "properties": { "technique": { "const": "other" } } },
+          "then": { "required": ["technique_label"] },
+          "description": "A technique the list does not name is named by `technique_label`."
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": ["axis"],
+                "properties": {
+                  "axis": { "required": ["quantity"], "properties": { "quantity": { "const": "potential" } } }
+                }
+              },
+              {
+                "required": ["value"],
+                "properties": {
+                  "value": { "required": ["quantity"], "properties": { "quantity": { "const": "potential" } } }
+                }
+              },
+              {
+                "required": ["settings"],
+                "properties": {
+                  "settings": {
+                    "required": ["applied_potential_v"],
+                    "properties": { "applied_potential_v": { "type": "number" } }
+                  }
+                }
+              }
+            ]
+          },
+          "then": { "required": ["reference"] },
+          "description": "A potential means nothing without its reference electrode."
+        },
+        {
+          "if": {
+            "required": ["reference"],
+            "properties": {
+              "reference": { "required": ["electrode"], "properties": { "electrode": { "const": "rhe" } } }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": ["conditions"],
+                "properties": {
+                  "conditions": { "required": ["ph"], "properties": { "ph": { "type": "number" } } }
+                }
+              },
+              { "required": ["reference"], "properties": { "reference": { "required": ["converted_from"] } } },
+              {
+                "required": ["axis"],
+                "properties": {
+                  "axis": { "required": ["quantity"], "properties": { "quantity": { "const": "ph" } } }
+                }
+              }
+            ]
+          },
+          "description": "A potential against the reversible hydrogen electrode depends on the pH: the payload gives `conditions.ph` as a number, or says with `reference.converted_from` what the potentials were converted from, or has the pH as its axis."
+        },
+        {
+          "if": {
+            "required": ["technique"],
+            "properties": {
+              "technique": { "enum": ["cyclic_voltammetry", "linear_sweep_voltammetry"] },
+              "axis": { "properties": { "quantity": { "not": { "const": "scan_rate" } } } }
+            }
+          },
+          "then": { "required": ["settings"], "properties": { "settings": { "required": ["scan_rate_v_per_s"] } } },
+          "description": "A potential sweep states its scan rate, as a number or as `null` for unknown, unless the scan rate is the axis."
+        },
+        {
+          "if": { "required": ["technique"], "properties": { "technique": { "const": "square_wave_voltammetry" } } },
+          "then": {
+            "required": ["settings"],
+            "properties": { "settings": { "required": ["frequency_hz", "amplitude_v", "step_potential_v"] } }
+          },
+          "description": "A square-wave voltammogram states its frequency, amplitude and step, each as a number or as `null` for unknown."
+        },
+        {
+          "if": { "required": ["technique"], "properties": { "technique": { "const": "chronoamperometry" } } },
+          "then": { "required": ["settings"], "properties": { "settings": { "required": ["applied_potential_v"] } } },
+          "description": "A chronoamperometry trace states the applied potential, as a number or as `null` for unknown."
+        },
+        {
+          "if": {
+            "allOf": [
+              {
+                "required": ["value"],
+                "properties": {
+                  "value": { "required": ["quantity"], "properties": { "quantity": { "const": "potential" } } }
+                }
+              },
+              {
+                "required": ["calculation"],
+                "properties": {
+                  "calculation": { "required": ["basis"], "properties": { "basis": { "const": "first_principles" } } }
+                }
+              }
+            ]
+          },
+          "then": { "properties": { "calculation": { "required": ["potential_reference"] } } },
+          "description": "A potential calculated from first principles records how it was placed on the scale of `reference`."
+        }
+      ]
+    },
+    "SectionElectrochemistryImpedance": {
+      "description": "One electrochemical impedance spectrum, measured or calculated: the real and imaginary parts of the impedance against the frequency, with the sign convention of the imaginary part, the perturbation, conditions, processing and source in the JSON member `impedance`, whose payload is `#/$defs/ElectrochemistryImpedancePayload`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "kind": { "const": "electrochemistry.impedance" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["impedance"],
+          "properties": { "impedance": { "$ref": "#/$defs/JsonMember" } }
+        }
+      }
+    },
+    "ElectrochemistryImpedancePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["origin", "impedance", "frequencies_hz", "z_real", "z_imaginary"],
+      "description": "The JSON payload named by an `electrochemistry.impedance` section's `impedance` member: one impedance spectrum, measured or calculated, as the real and imaginary parts of the complex impedance at each frequency. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `frequencies_hz`, `z_real` and `z_imaginary` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.19 (Electrochemistry) and § 6 (Validation semantics).",
+      "properties": {
+        "origin": {
+          "enum": ["measured", "calculated"],
+          "description": "Whether the spectrum was measured on a cell or calculated. A measured spectrum carries `source`, `perturbation` and `processing`; a calculated one carries `calculation`."
+        },
+        "impedance": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity", "imaginary_convention"],
+          "description": "What `z_real` and `z_imaginary` hold.",
+          "properties": {
+            "quantity": {
+              "enum": ["impedance", "area_specific_impedance"],
+              "description": "`impedance`: Z in Ω; `area_specific_impedance`: Z multiplied by an electrode area, in Ω·cm², which names that area in `normalization`."
+            },
+            "imaginary_convention": {
+              "enum": ["im_z", "minus_im_z"],
+              "description": "The sign of `z_imaginary`. `im_z`: the values are Z″ = Im Z, negative for a capacitive response; `minus_im_z`: the values are −Z″, as the ordinate of a Nyquist plot shows them, positive for a capacitive response. Z = V / I with the time dependence exp(+jωt), so a capacitor has Z = 1 / (jωC)."
+            },
+            "normalization": {
+              "$ref": "#/$defs/ElectrochemistryNormalization",
+              "description": "The area an `area_specific_impedance` was multiplied by, where it is REQUIRED; absent otherwise."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": ["quantity"],
+                "properties": { "quantity": { "const": "area_specific_impedance" } }
+              },
+              "then": {
+                "properties": {
+                  "normalization": {
+                    "properties": { "basis": { "enum": ["geometric_area", "electrochemically_active_area"] } }
+                  }
+                },
+                "required": ["normalization"]
+              },
+              "else": { "not": { "required": ["normalization"] } },
+              "description": "An area-specific impedance names its area, and a plain impedance carries no normalization."
+            }
+          ]
+        },
+        "frequencies_hz": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "description": "The frequency f = ω / 2π of each point, in Hz, in the order the points were recorded."
+        },
+        "z_real": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "Z′ = Re Z at each frequency, in the unit `impedance.quantity` fixes."
+        },
+        "z_imaginary": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "The imaginary part at each frequency, with the sign `impedance.imaginary_convention` declares, in the unit `impedance.quantity` fixes."
+        },
+        "perturbation": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["mode"],
+          "description": "The excitation of the measurement. REQUIRED when `origin` is `measured`. An amplitude or a bias may be `null`: unknown, as in `ElectrochemistryConditions`.",
+          "properties": {
+            "mode": {
+              "enum": ["potentiostatic", "galvanostatic"],
+              "description": "`potentiostatic`: a potential perturbation, whose `amplitude_v` is then REQUIRED (a number or `null`); `galvanostatic`: a current perturbation, whose `amplitude_a` is then REQUIRED (a number or `null`)."
+            },
+            "amplitude_v": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Amplitude of the potential perturbation, in volts, as `amplitude_convention` says. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "amplitude_a": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Amplitude of the current perturbation, in ampere, as `amplitude_convention` says. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "amplitude_convention": {
+              "enum": ["peak", "rms", "peak_to_peak"],
+              "description": "What the amplitude is: the peak value of the sine, its root mean square, or peak to peak. Absent means not stated."
+            },
+            "dc_potential_v": {
+              "type": ["number", "null"],
+              "description": "The constant potential the perturbation was superimposed on, in volts against `reference`, which a number here REQUIRES. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "dc_current_a": {
+              "type": ["number", "null"],
+              "description": "The constant current the perturbation was superimposed on, in ampere. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+            },
+            "at_open_circuit": {
+              "type": "boolean",
+              "description": "True when the spectrum was recorded at the open-circuit potential."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["mode"], "properties": { "mode": { "const": "potentiostatic" } } },
+              "then": { "required": ["amplitude_v"] },
+              "description": "A potentiostatic spectrum states its amplitude in volts, as a number or as `null` for unknown."
+            },
+            {
+              "if": { "required": ["mode"], "properties": { "mode": { "const": "galvanostatic" } } },
+              "then": { "required": ["amplitude_a"] },
+              "description": "A galvanostatic spectrum states its amplitude in ampere, as a number or as `null` for unknown."
+            }
+          ]
+        },
+        "reference": {
+          "$ref": "#/$defs/ElectrochemistryReference",
+          "description": "The reference electrode of `perturbation.dc_potential_v`. REQUIRED when that is a number."
+        },
+        "conditions": {
+          "$ref": "#/$defs/ElectrochemistryConditions",
+          "description": "The conditions of the experiment, or those the calculation refers to."
+        },
+        "processing": {
+          "$ref": "#/$defs/ElectrochemistryProcessing",
+          "description": "How the values were treated. REQUIRED when `origin` is `measured`."
+        },
+        "source": {
+          "$ref": "#/$defs/ElectrochemistrySource",
+          "description": "Where a measured spectrum comes from. REQUIRED when `origin` is `measured`."
+        },
+        "calculation": {
+          "$ref": "#/$defs/ElectrochemistryCalculation",
+          "description": "What a calculated spectrum was calculated from. REQUIRED when `origin` is `calculated` and not allowed when it is `measured`."
+        },
+        "fits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ElectrochemistryFit" },
+          "description": "Fits to the spectrum, such as an equivalent circuit, each kept apart from the points. Absent means that no fit is recorded; it does not say that none was made."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["origin"], "properties": { "origin": { "const": "measured" } } },
+          "then": { "required": ["source", "perturbation", "processing"], "not": { "required": ["calculation"] } },
+          "else": { "required": ["calculation"] },
+          "description": "A measured spectrum names its source, its perturbation and how the values were treated, and carries no calculation; a calculated one says what it was calculated from."
+        },
+        {
+          "if": {
+            "required": ["perturbation"],
+            "properties": {
+              "perturbation": { "required": ["dc_potential_v"], "properties": { "dc_potential_v": { "type": "number" } } }
+            }
+          },
+          "then": { "required": ["reference"] },
+          "description": "A potential means nothing without its reference electrode."
+        },
+        {
+          "if": {
+            "required": ["reference"],
+            "properties": {
+              "reference": { "required": ["electrode"], "properties": { "electrode": { "const": "rhe" } } }
+            }
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": ["conditions"],
+                "properties": {
+                  "conditions": { "required": ["ph"], "properties": { "ph": { "type": "number" } } }
+                }
+              },
+              { "required": ["reference"], "properties": { "reference": { "required": ["converted_from"] } } }
+            ]
+          },
+          "description": "A potential against the reversible hydrogen electrode depends on the pH: the payload gives `conditions.ph` as a number, or says with `reference.converted_from` what the potential was converted from."
+        }
+      ]
+    },
+    "ElectrochemistryReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["electrode"],
+      "description": "The potential scale of an electrochemical series or impedance spectrum: the reference electrode every potential of the payload is given against. A potential means nothing without it. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "electrode": {
+          "enum": ["she", "rhe", "sce", "ag_agcl", "hg_hgo", "hg_hg2so4", "ferrocene", "lithium", "pseudo", "two_electrode", "other"],
+          "description": "`she`: the standard hydrogen electrode (a potential reported against the normal hydrogen electrode is written `she` with `label` 'NHE'); `rhe`: the reversible hydrogen electrode, a hydrogen electrode in the electrolyte of the experiment, E(RHE) = E(SHE) + (RT ln 10 / F) pH; `sce`: the saturated calomel electrode; `ag_agcl`: silver/silver chloride, whose potential depends on its filling solution; `hg_hgo`: mercury/mercury oxide; `hg_hg2so4`: mercury/mercurous sulfate; `ferrocene`: the ferrocenium/ferrocene couple in the electrolyte of the experiment; `lithium`: Li⁺/Li; `pseudo`: a quasi-reference electrode (a wire) of no defined potential; `two_electrode`: no reference electrode, the potential is the voltage between the working and the counter electrode; `other`: the electrode `label` names."
+        },
+        "filling_solution": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Filling solution of the reference electrode, when known, e.g. '3 M KCl' or 'saturated KCl'. Absent means not stated."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The reference electrode as the source names it, e.g. 'Ag/AgCl (3 M KCl)'. REQUIRED for `pseudo` and `other`."
+        },
+        "potential_vs_she_v": {
+          "type": "number",
+          "description": "Potential of this reference electrode against the standard hydrogen electrode, in volts, as the producer or the source assumes it. It is recorded for a consumer that converts scales; the stored potentials are not shifted by it."
+        },
+        "converted_from": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["electrode"],
+          "description": "The reference electrode the potentials were recorded against before the producer converted them to the scale `electrode` of the enclosing object names.",
+          "properties": {
+            "electrode": {
+              "enum": ["she", "rhe", "sce", "ag_agcl", "hg_hgo", "hg_hg2so4", "ferrocene", "lithium", "pseudo", "two_electrode", "other"],
+              "description": "The original reference electrode, with the names of `ElectrochemistryReference.electrode`."
+            },
+            "filling_solution": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Filling solution of the original reference electrode, e.g. '3 M KCl'."
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The original reference electrode as the source names it."
+            },
+            "offset_v": {
+              "type": "number",
+              "description": "The constant the producer added, in volts: E(stored) = E(recorded) + `offset_v`. For a conversion to `rhe` it includes the pH term."
+            },
+            "ph": {
+              "type": "number",
+              "description": "The pH used in a conversion to or from the reversible hydrogen electrode."
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "How the conversion was done, e.g. the reference potential assumed and its source."
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["electrode"], "properties": { "electrode": { "enum": ["pseudo", "other"] } } },
+          "then": { "required": ["label"] },
+          "description": "An electrode the list does not name is named by `label`."
+        }
+      ]
+    },
+    "ElectrochemistryConditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "description": "The conditions of an electrochemical experiment, or the conditions a calculation refers to. Every field is optional. A field may be `null`: that says the value is unknown (the producer looked for it and the source does not give it), which differs from an absent field (not stated). A condition that varies along the series is its axis and is not repeated here. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "ph": {
+          "type": ["number", "null"],
+          "description": "pH of the electrolyte. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "temperature_k": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Temperature of the cell, or the temperature a calculation refers to, in kelvin. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "electrolyte": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The supporting electrolyte or buffer in words, e.g. 'phosphate buffer' or 'KOH'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "electrolyte_concentration_mol_per_l": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Concentration of the supporting electrolyte, in mol/L. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "solvent": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The solvent, e.g. 'water' or 'acetonitrile'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "analyte": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The electroactive species studied. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "analyte_concentration_mol_per_l": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Concentration of the analyte, in mol/L. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "working_electrode": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The working electrode: material, form and preparation. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "counter_electrode": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The counter electrode. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "atmosphere": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "The gas the electrolyte was saturated or purged with, e.g. 'N2' or 'O2'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        },
+        "rotation_rate_rpm": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Rotation rate of a rotating electrode, in revolutions per minute; 0 for a stationary one. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated."
+        }
+      }
+    },
+    "ElectrochemistryProcessing": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["state"],
+      "description": "How the values of an electrochemical series or impedance spectrum were treated. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "state": {
+          "enum": ["raw", "processed", "unknown"],
+          "description": "`raw`: the values as the instrument recorded them or as the calculation produced them; `processed`: changed by the steps `steps` lists; `unknown`: the source does not say."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The processing steps in the order they were applied. REQUIRED for `processed` and absent otherwise.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x_": {} },
+            "required": ["type"],
+            "description": "One processing step.",
+            "properties": {
+              "type": {
+                "enum": ["baseline_correction", "background_subtraction", "smoothing", "averaging", "scaling", "normalization", "ir_correction", "reference_conversion", "axis_conversion", "feature_extraction", "other"],
+                "description": "The kind of step. `baseline_correction`: a baseline (for example the capacitive current) was subtracted; `normalization`: division by an area or a mass; `ir_correction`: the ohmic drop was subtracted after the measurement; `reference_conversion`: the potentials were converted to another reference electrode; `feature_extraction`: the values are features read from curves, such as peak potentials or peak currents."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "How the step was done, e.g. the method, program and parameters."
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["state"], "properties": { "state": { "const": "processed" } } },
+          "then": { "required": ["steps"] },
+          "else": { "not": { "required": ["steps"] } },
+          "description": "Processed values name their steps, and no other state has any."
+        }
+      ]
+    },
+    "ElectrochemistrySource": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "description": "Where a measured electrochemical series or impedance spectrum, or a fit reported with it, comes from: a publication (DOI or citation, with the figure or table), a deposited data set, or a description of the producer's own measurement, with at least one of `doi`, `dataset`, `citation` and `description`. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "doi": {
+          "type": "string",
+          "pattern": "^10\\.[0-9]{4,9}/[^\\s]+$",
+          "description": "DOI of the publication or data set, without a resolver prefix, e.g. '10.5555/example.2026.1'."
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where in the publication the values stand, e.g. 'Figure 3b', 'Table 2' or 'section 3.2.2'."
+        },
+        "dataset": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of a deposited data set in its repository."
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bibliographic reference in free text."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Free-text account of the source, e.g. of a measurement not yet published."
+        },
+        "digitized": {
+          "type": "boolean",
+          "description": "True when the values were read off a published figure rather than taken from numerical data."
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Potentiostat or impedance analyser, and the cell."
+        },
+        "sample": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The electrode or sample measured."
+        },
+        "measured_on": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "Date of the measurement, `YYYY-MM-DD`."
+        }
+      },
+      "anyOf": [
+        { "required": ["doi"] },
+        { "required": ["dataset"] },
+        { "required": ["citation"] },
+        { "required": ["description"] }
+      ]
+    },
+    "ElectrochemistryCalculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["basis"],
+      "description": "What a calculated electrochemical series or impedance spectrum was calculated from. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "basis": {
+          "enum": ["first_principles", "model", "fit"],
+          "description": "`first_principles`: from an electronic-structure or atomistic calculation, such as potentials from calculated free energies; `model`: from an analytic, kinetic or circuit model with chosen parameters; `fit`: a model evaluated with parameters fitted to measured data, so the values are not independent of that measurement."
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The method in words: level of theory, or the model and its parameters."
+        },
+        "solvation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The solvation treatment of a first-principles calculation."
+        },
+        "potential_reference": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["model"],
+          "description": "How a calculation placed its potentials on the scale `reference` names.",
+          "properties": {
+            "model": {
+              "enum": ["absolute_potential", "computational_hydrogen_electrode", "reference_couple", "other"],
+              "description": "`absolute_potential`: free energies were converted with an absolute potential of the reference electrode, `absolute_potential_v`; `computational_hydrogen_electrode`: the free energy of a proton-electron pair was taken as half that of H2 at 0 V against the reversible hydrogen electrode, so no absolute potential enters; `reference_couple`: the potential was calculated relative to a redox couple calculated at the same level, `couple`; `other`: as `description` says."
+            },
+            "absolute_potential_v": {
+              "type": "number",
+              "description": "The absolute potential of the reference electrode used, in volts, e.g. 4.44 or 4.28 for the standard hydrogen electrode. REQUIRED for `absolute_potential` and absent otherwise. Published values differ, so a potential converted with one is not comparable with one converted with another until both are known."
+            },
+            "couple": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The redox couple of a `reference_couple` calculation, where it is REQUIRED, e.g. 'ferrocenium/ferrocene'."
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Free-text account of the conversion and its source."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["model"], "properties": { "model": { "const": "absolute_potential" } } },
+              "then": { "required": ["absolute_potential_v"] },
+              "else": { "not": { "required": ["absolute_potential_v"] } },
+              "description": "An absolute-potential conversion gives the value used, and no other model carries one."
+            },
+            {
+              "if": { "required": ["model"], "properties": { "model": { "const": "reference_couple" } } },
+              "then": { "required": ["couple"] },
+              "description": "A calculation relative to a couple names it."
+            }
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Free-text account of the calculation."
+        }
+      }
+    },
+    "ElectrochemistryNormalization": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["basis"],
+      "description": "What an area- or mass-normalized quantity was divided by. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "basis": {
+          "enum": ["geometric_area", "electrochemically_active_area", "mass"],
+          "description": "`geometric_area`: the projected area of the electrode; `electrochemically_active_area`: an electrochemically active surface area, determined as `description` says; `mass`: a mass, such as the catalyst or active-material loading."
+        },
+        "area_cm2": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The area used, in cm²."
+        },
+        "mass_g": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The mass used, in g."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What area or mass it is and how it was determined."
+        }
+      }
+    },
+    "ElectrochemistryFit": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["model", "origin", "expression", "parameters", "range"],
+      "description": "A fit to the points of an electrochemical series or impedance spectrum, kept apart from those points: its model, its parameters with their uncertainties, and the range it was fitted over. A fit records what its author determined. It asserts no mechanism, and a consumer MUST NOT derive kinetic quantities from it that the fit does not list. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).",
+      "properties": {
+        "model": {
+          "enum": ["linear", "equivalent_circuit", "other"],
+          "description": "`linear`: a straight line in the quantities `expression` names, which includes a Tafel line in log |j|; `equivalent_circuit`: an electrical circuit fitted to an impedance spectrum, `circuit`; `other`: as `expression` says."
+        },
+        "origin": {
+          "enum": ["reported", "producer"],
+          "description": "`reported`: the fit as its source published it, not recomputed; `producer`: fitted by the producer of the archive to the points of this payload."
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The definition of the fit in its own symbols, e.g. 'E_p = slope * pH + intercept' or 'eta = a + b * log10(|j| / (A/cm2))'. Every parameter it names is a row of `parameters`."
+        },
+        "circuit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The equivalent circuit in a text notation, e.g. the circuit description code 'R(C(RW))'. REQUIRED for `equivalent_circuit` and absent otherwise."
+        },
+        "parameters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "patternProperties": { "^x_": {} },
+            "required": ["name", "value", "unit"],
+            "description": "One parameter of a fit.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Name of the parameter as `expression` or `circuit` uses it, e.g. 'slope', 'R_ct'."
+              },
+              "value": {
+                "type": "number",
+                "description": "The value, in `unit`."
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The unit of `value` as free text, e.g. 'mV/pH', 'ohm', 'F'; '1' for a dimensionless parameter. It is not a unit name of QVF spec § 4.3 (Units and numeric conventions) and declares nothing about the series."
+              },
+              "uncertainty": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Standard uncertainty of `value`, in `unit`."
+              },
+              "fixed": {
+                "type": "boolean",
+                "description": "True when the value was assumed or held fixed and not determined by the fit, such as a transfer coefficient taken as 0.5. Absent means not stated."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the parameter is."
+              }
+            }
+          },
+          "description": "The parameters of the fit, at least one."
+        },
+        "range": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["min", "max"],
+          "description": "The range of the axis the fit was made over, in the unit of the axis of the series; for an impedance spectrum, in Hz. `null` says a bound is unknown.",
+          "properties": {
+            "min": {
+              "type": ["number", "null"],
+              "description": "Lower bound, or `null` when unknown."
+            },
+            "max": {
+              "type": ["number", "null"],
+              "description": "Upper bound, or `null` when unknown."
+            }
+          }
+        },
+        "r_squared": {
+          "type": "number",
+          "maximum": 1,
+          "description": "Coefficient of determination R² of the fit, as reported."
+        },
+        "chi_squared": {
+          "type": "number",
+          "minimum": 0,
+          "description": "χ² of the fit, as its author defines it."
+        },
+        "source": {
+          "$ref": "#/$defs/ElectrochemistrySource",
+          "description": "Where a `reported` fit comes from, when that is not the `source` of the payload."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the fit for display."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Free-text account of the fit: what was assumed, what was held fixed, and what the fit does not determine."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["model"], "properties": { "model": { "const": "equivalent_circuit" } } },
+          "then": { "required": ["circuit"] },
+          "else": { "not": { "required": ["circuit"] } },
+          "description": "An equivalent-circuit fit names its circuit, and no other model carries one."
         }
       ]
     },

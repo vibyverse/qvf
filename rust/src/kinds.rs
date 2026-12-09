@@ -3999,6 +3999,396 @@ pub struct PoresSizeDistributionPayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesPayloadAxis {
+    pub quantity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryNormalization {
+    pub basis: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area_cm2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mass_g: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesPayloadValue {
+    pub quantity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_convention: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potential_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalization: Option<ElectrochemistryNormalization>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryReferenceConvertedFrom {
+    pub electrode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filling_solution: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset_v: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ph: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryReference {
+    pub electrode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filling_solution: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potential_vs_she_v: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub converted_from: Option<ElectrochemistryReferenceConvertedFrom>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryConditions {
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub ph: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub temperature_k: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub electrolyte: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub electrolyte_concentration_mol_per_l: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub solvent: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub analyte: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub analyte_concentration_mol_per_l: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub working_electrode: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub counter_electrode: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub atmosphere: Option<Option<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub rotation_rate_rpm: Option<Option<f64>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesPayloadSettingsIrCompensation {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fraction: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resistance_ohm: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesPayloadSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub scan_rate_v_per_s: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub frequency_hz: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub amplitude_v: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub step_potential_v: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub applied_potential_v: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cycle: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ir_compensation: Option<ElectrochemistrySeriesPayloadSettingsIrCompensation>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryProcessingStepsItem {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryProcessing {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<Vec<ElectrochemistryProcessingStepsItem>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySource {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doi: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locator: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dataset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub citation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digitized: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instrument: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_on: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryCalculationPotentialReference {
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub absolute_potential_v: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub couple: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryCalculation {
+    pub basis: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solvation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potential_reference: Option<ElectrochemistryCalculationPotentialReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryFitParametersItem {
+    pub name: String,
+    pub value: f64,
+    pub unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainty: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryFitRange {
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryFit {
+    pub model: String,
+    pub origin: String,
+    pub expression: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub circuit: Option<String>,
+    pub parameters: Vec<ElectrochemistryFitParametersItem>,
+    pub range: ElectrochemistryFitRange,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r_squared: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chi_squared: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ElectrochemistrySource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistrySeriesPayload {
+    pub origin: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technique: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technique_label: Option<String>,
+    pub axis: ElectrochemistrySeriesPayloadAxis,
+    pub value: ElectrochemistrySeriesPayloadValue,
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainties: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<ElectrochemistryReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditions: Option<ElectrochemistryConditions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<ElectrochemistrySeriesPayloadSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing: Option<ElectrochemistryProcessing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ElectrochemistrySource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculation: Option<ElectrochemistryCalculation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fits: Option<Vec<ElectrochemistryFit>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryImpedanceFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryImpedancePayloadImpedance {
+    pub quantity: String,
+    pub imaginary_convention: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalization: Option<ElectrochemistryNormalization>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryImpedancePayloadPerturbation {
+    pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub amplitude_v: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub amplitude_a: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amplitude_convention: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub dc_potential_v: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub dc_current_a: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_open_circuit: Option<bool>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElectrochemistryImpedancePayload {
+    pub origin: String,
+    pub impedance: ElectrochemistryImpedancePayloadImpedance,
+    pub frequencies_hz: Vec<f64>,
+    pub z_real: Vec<f64>,
+    pub z_imaginary: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub perturbation: Option<ElectrochemistryImpedancePayloadPerturbation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<ElectrochemistryReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conditions: Option<ElectrochemistryConditions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing: Option<ElectrochemistryProcessing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ElectrochemistrySource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculation: Option<ElectrochemistryCalculation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fits: Option<Vec<ElectrochemistryFit>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -6246,6 +6636,62 @@ impl TypedKind for PoresSizeDistribution {
     }
 }
 
+/// A `electrochemistry.series` section with typed members (`SectionElectrochemistrySeries`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElectrochemistrySeries {
+    /// The section fields other than `kind` and `members`.
+    pub fields: ElectrochemistrySeriesFields,
+    pub series: ElectrochemistrySeriesPayload,
+}
+
+impl TypedKind for ElectrochemistrySeries {
+    const KIND: &'static str = "electrochemistry.series";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let series = json_member(reader, section, "series")?;
+        Ok(Self { fields: section_fields(section)?, series, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "series", &self.series)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
+/// A `electrochemistry.impedance` section with typed members (`SectionElectrochemistryImpedance`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ElectrochemistryImpedance {
+    /// The section fields other than `kind` and `members`.
+    pub fields: ElectrochemistryImpedanceFields,
+    pub impedance: ElectrochemistryImpedancePayload,
+}
+
+impl TypedKind for ElectrochemistryImpedance {
+    const KIND: &'static str = "electrochemistry.impedance";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let impedance = json_member(reader, section, "impedance")?;
+        Ok(Self { fields: section_fields(section)?, impedance, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "impedance", &self.impedance)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -6315,6 +6761,8 @@ pub enum AnyKind {
     PoresSummary(PoresSummary),
     PoresNetwork(PoresNetwork),
     PoresSizeDistribution(PoresSizeDistribution),
+    ElectrochemistrySeries(ElectrochemistrySeries),
+    ElectrochemistryImpedance(ElectrochemistryImpedance),
 }
 
 impl AnyKind {
@@ -6386,6 +6834,8 @@ impl AnyKind {
             PoresSummary::KIND => AnyKind::PoresSummary(PoresSummary::from_section(reader, section)?),
             PoresNetwork::KIND => AnyKind::PoresNetwork(PoresNetwork::from_section(reader, section)?),
             PoresSizeDistribution::KIND => AnyKind::PoresSizeDistribution(PoresSizeDistribution::from_section(reader, section)?),
+            ElectrochemistrySeries::KIND => AnyKind::ElectrochemistrySeries(ElectrochemistrySeries::from_section(reader, section)?),
+            ElectrochemistryImpedance::KIND => AnyKind::ElectrochemistryImpedance(ElectrochemistryImpedance::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -6458,6 +6908,8 @@ impl AnyKind {
             AnyKind::PoresSummary(_) => PoresSummary::KIND,
             AnyKind::PoresNetwork(_) => PoresNetwork::KIND,
             AnyKind::PoresSizeDistribution(_) => PoresSizeDistribution::KIND,
+            AnyKind::ElectrochemistrySeries(_) => ElectrochemistrySeries::KIND,
+            AnyKind::ElectrochemistryImpedance(_) => ElectrochemistryImpedance::KIND,
         }
     }
 
@@ -6529,6 +6981,8 @@ impl AnyKind {
             AnyKind::PoresSummary(v) => v.id(),
             AnyKind::PoresNetwork(v) => v.id(),
             AnyKind::PoresSizeDistribution(v) => v.id(),
+            AnyKind::ElectrochemistrySeries(v) => v.id(),
+            AnyKind::ElectrochemistryImpedance(v) => v.id(),
         }
     }
 
@@ -6600,6 +7054,8 @@ impl AnyKind {
             AnyKind::PoresSummary(v) => v.to_writer(writer),
             AnyKind::PoresNetwork(v) => v.to_writer(writer),
             AnyKind::PoresSizeDistribution(v) => v.to_writer(writer),
+            AnyKind::ElectrochemistrySeries(v) => v.to_writer(writer),
+            AnyKind::ElectrochemistryImpedance(v) => v.to_writer(writer),
         }
     }
 }

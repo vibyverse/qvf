@@ -1,0 +1,186 @@
+{
+  "archive": "electrochemistry_impedance.qvf",
+  "description": "Three impedance spectra. The first is measured, in \u03a9, with the imaginary part stored as \u2212Z\u2033 (positive for the capacitive response), a potentiostatic perturbation at a bias against the saturated calomel electrode, and a reported equivalent-circuit fit kept apart from the points, one element of which was held fixed. The second is calculated from the same circuit, as an area-specific impedance in \u03a9\u00b7cm\u00b2 with the imaginary part stored as Z\u2033 (negative), and carries no fit and no perturbation. The third stands for points read off a Nyquist plot: its amplitude is null (unknown), its processing state unknown, and it has no fit, which says that none is recorded. The values are synthetic: a Randles circuit and a parallel RC element in closed form (spec \u00a7 5.19, electrochemistry.impedance).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "electrochemistry.impedance"
+  ],
+  "checks": [
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "impedance",
+        "imaginary_convention"
+      ],
+      "equals": "minus_im_z"
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "frequencies_hz",
+        0
+      ],
+      "equals": 100000.0,
+      "tol": 1e-09
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "frequencies_hz",
+        30
+      ],
+      "equals": 0.1,
+      "tol": 1e-12
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "z_real",
+        15
+      ],
+      "equals": 48.224008,
+      "tol": 1e-09
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "z_imaginary",
+        15
+      ],
+      "equals": 49.067449,
+      "tol": 1e-09
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "perturbation",
+        "dc_potential_v"
+      ],
+      "equals": 0.25,
+      "tol": 1e-12
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "reference",
+        "electrode"
+      ],
+      "equals": "sce"
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "fits",
+        0,
+        "circuit"
+      ],
+      "equals": "R(C(RW))"
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "fits",
+        0,
+        "parameters",
+        1,
+        "value"
+      ],
+      "equals": 100.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "impedance_fitted",
+      "member": "impedance",
+      "json_pointer": [
+        "fits",
+        0,
+        "parameters",
+        3,
+        "fixed"
+      ],
+      "equals": true
+    },
+    {
+      "section": "impedance_model",
+      "member": "impedance",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "calculated"
+    },
+    {
+      "section": "impedance_model",
+      "member": "impedance",
+      "json_pointer": [
+        "impedance",
+        "quantity"
+      ],
+      "equals": "area_specific_impedance"
+    },
+    {
+      "section": "impedance_model",
+      "member": "impedance",
+      "json_pointer": [
+        "impedance",
+        "imaginary_convention"
+      ],
+      "equals": "im_z"
+    },
+    {
+      "section": "impedance_model",
+      "member": "impedance",
+      "json_pointer": [
+        "z_imaginary",
+        15
+      ],
+      "equals": -24.533725,
+      "tol": 1e-09
+    },
+    {
+      "section": "impedance_digitized",
+      "member": "impedance",
+      "json_pointer": [
+        "perturbation",
+        "amplitude_v"
+      ],
+      "equals": null
+    },
+    {
+      "section": "impedance_digitized",
+      "member": "impedance",
+      "json_pointer": [
+        "processing",
+        "state"
+      ],
+      "equals": "unknown"
+    },
+    {
+      "section": "impedance_digitized",
+      "member": "impedance",
+      "json_pointer": [
+        "source",
+        "digitized"
+      ],
+      "equals": true
+    },
+    {
+      "section": "impedance_digitized",
+      "member": "impedance",
+      "json_pointer": [
+        "z_real",
+        8
+      ],
+      "equals": 109.98,
+      "tol": 1e-09
+    }
+  ]
+}

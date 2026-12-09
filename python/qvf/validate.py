@@ -50,6 +50,7 @@ from typing import Any, Optional
 
 from . import _diffraction
 from . import _eda
+from . import _electrochemistry
 from . import _kinds as qvf_kinds
 from . import _pores
 
@@ -3115,6 +3116,14 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for msg in _pores.payload_errors(kind, sid, docs.get(pore_role)):
                 out.error("E_PAYLOAD_SCHEMA",
                           _pointer("sections", i, "members", pore_role), msg)
+
+        # Electrochemistry: one array length per payload (spec § 5.19).
+        echem_role = _electrochemistry.ROLES.get(kind)
+        if echem_role is not None:
+            for msg in _electrochemistry.payload_errors(
+                    kind, sid, docs.get(echem_role)):
+                out.error("E_PAYLOAD_SCHEMA",
+                          _pointer("sections", i, "members", echem_role), msg)
 
         # Cross-references.
         if kind == "volume.difference":

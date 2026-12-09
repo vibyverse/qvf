@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_quantity_unknown.qvf",
+  "description": "An electrochemistry.impedance quantity 'admittance'; the quantity is impedance or area_specific_impedance. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

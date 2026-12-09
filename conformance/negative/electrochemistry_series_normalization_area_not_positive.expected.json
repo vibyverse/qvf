@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_normalization_area_not_positive.qvf",
+  "description": "An electrochemistry.series normalization with an area of zero. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

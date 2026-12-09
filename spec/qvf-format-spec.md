@@ -914,6 +914,9 @@ units as the contract (they may convert for display).
 | `diffraction.powder.x` | degrees (`axis.quantity: two_theta`), Å⁻¹ (`q`) or Å (`d`), fixed by the axis quantity (§ 5.17) |
 | `diffraction.*` wavelengths, d spacings / angles and profile widths | Å / degrees, fixed by the field names; \|F\|² in electrons² (X-rays) or fm² (neutrons) (§ 5.17) |
 | `pores.*` diameters / areas / volumes | Å / Å² / Å³ per cell, fixed by the field names; gravimetric and volumetric values in cm³/g, m²/g and m²/cm³ with the density in g/cm³; `pores.size_distribution.values` as its `convention` and `normalization` say (§ 5.18) |
+| `electrochemistry.series.x` / `.y` | fixed by `axis.quantity` and `value.quantity`: V, s, V/s, mol/L, K, or dimensionless for the pH / A, A/cm², A/g, V, F, F/cm² or F/g (§ 5.19) |
+| `electrochemistry.impedance` frequencies / real and imaginary parts | Hz / Ω, or Ω·cm² for an area-specific impedance, fixed by `impedance.quantity`; the sign of the imaginary part as `impedance.imaginary_convention` declares (§ 5.19) |
+| `electrochemistry.*` potentials, amplitudes / scan rates / areas, masses / concentrations / temperatures | V and A / V/s / cm², g / mol/L / K, fixed by the field names (§ 5.19) |
 | `vibrations.metadata.frequencies` | cm⁻¹ |
 | `wavefunction.gto.basis.shells[].exponents` | bohr⁻² |
 | `wavefunction.gto.mo_metadata.energies` | Hartree |
@@ -1221,6 +1224,8 @@ subsections give the payload shapes that matter for interoperability.
 | `pores.summary` (provisional) | `summary` (JSON, `$defs/PoresSummaryPayload`); the section field `structure_ref` is required (§ 5.18) |
 | `pores.network` (provisional) | `network` (JSON, `$defs/PoresNetworkPayload`); the section field `structure_ref` is required (§ 5.18) |
 | `pores.size_distribution` (provisional) | `distribution` (JSON, `$defs/PoresSizeDistributionPayload`); the section field `structure_ref` is required (§ 5.18) |
+| `electrochemistry.series` (provisional) | `series` (JSON, `$defs/ElectrochemistrySeriesPayload`) (§ 5.19) |
+| `electrochemistry.impedance` (provisional) | `impedance` (JSON, `$defs/ElectrochemistryImpedancePayload`) (§ 5.19) |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -4912,6 +4917,369 @@ the elements of the structure or lists each once, that a window passes the
 probe exactly when its two nodes share a system, that `windings` has the
 rank `dimensionality`, or that a cumulative distribution does not increase.
 
+### 5.19 Electrochemistry
+
+Two kinds carry electrochemical results: `electrochemistry.series`, one
+series such as a voltammogram, a polarisation curve, a current transient or
+a potential against the pH, and `electrochemistry.impedance`, one impedance
+spectrum. Both are **provisional** (§ 7.5) and, beyond that, still
+**proposed**: the maintainer has not yet decided on them (GOVERNANCE.md,
+record of 2026-12-09 on electrochemical series and impedance spectra), no
+release carries them, and producers write them only once both have happened.
+Each has one JSON member with a **strict** payload (§ 5.4): only the listed
+keys and keys that begin with `x_`, at the root and in every listed object.
+
+The kinds record what was measured or calculated and under which conditions.
+They carry no kinetics: no rate constant, exchange current density, transfer
+coefficient, Tafel slope, electron count, selectivity or sensitivity is a
+field of either payload. A producer that holds such a quantity writes it as
+a *fit* (below), with its definition and the range it was determined over,
+or keeps it in its vendor namespace. A consumer **MUST NOT** derive one from
+a series, a circuit or a structure and present it as recorded.
+
+**Measured or calculated.** `origin` is **REQUIRED** in both payloads. A
+`measured` payload names its `source`, how its values were treated
+(`processing`) and its technique or perturbation, and carries no
+`calculation`. A `calculated` one carries `calculation`, whose `basis` says
+whether it comes from first principles, from a model with chosen parameters,
+or from a fit to measured data. A consumer that shows both **MUST** keep
+them distinguishable.
+
+**Units.** Potentials are in V, currents in A, times in s, frequencies in
+Hz, impedances in Ω, capacitances in F, temperatures in K, areas in cm²,
+masses in g and concentrations in mol/L. The unit of a series follows from
+`axis.quantity` and `value.quantity`, that of a spectrum from
+`impedance.quantity`, and every other unit from the field name (`_v`, `_a`,
+`_hz`, `_ohm`, `_k`, `_cm2`, `_g`, `_v_per_s`, `_mol_per_l`, `_rpm`), so
+neither payload has a `units` object. Of these units the vocabulary of § 4.3
+names only `hz` and `kelvin`; it gains no name here. Nothing is given with a
+prefix: 1 mA/cm² is written 0.001. The one exception is the `unit` of a fit
+parameter, which is free text because a fit's parameters have no fixed
+quantity.
+
+**Unknown is not absent.** In `conditions`, in `settings`, in an impedance
+`perturbation` and in the `range` of a fit, a value may be `null`. `null`
+says the value is *unknown*: the producer looked for it and the source does
+not give it. An absent field says nothing. A setting that its technique
+requires (below) is therefore written in either case, as a number or as
+`null`, and a consumer shows the two states differently.
+
+**The reference electrode.** A potential means nothing without the electrode
+it is given against. `reference` (`$defs/ElectrochemistryReference`) is
+**REQUIRED** whenever a payload holds a potential: a series whose axis or
+value is a potential or whose `settings.applied_potential_v` is a number,
+and a spectrum whose `perturbation.dc_potential_v` is a number. One payload
+has one reference; series on different references are different sections,
+and a consumer **MUST NOT** draw them on one potential axis unless it
+converts them and says so.
+
+The potential of the reversible hydrogen electrode depends on the pH,
+E(RHE) = E(SHE) + (RT ln 10 / F) pH, which is 0.05916 V per pH unit at
+298.15 K. A payload against `rhe` therefore gives `conditions.ph` as a
+number, or records with `reference.converted_from` what the potentials were
+converted from, or, for a series, has the pH as its axis. `null` for the pH
+does not satisfy the rule.
+
+`$defs/ElectrochemistryReference`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `electrode` | string | **yes** | `she` (standard hydrogen electrode), `rhe` (reversible hydrogen electrode), `sce` (saturated calomel), `ag_agcl` (silver/silver chloride), `hg_hgo`, `hg_hg2so4`, `ferrocene` (ferrocenium/ferrocene), `lithium` (Li⁺/Li), `pseudo` (a quasi-reference of no defined potential), `two_electrode` (no reference electrode: the voltage between working and counter electrode) or `other`. | — |
+| `filling_solution` | string | no | Filling solution of the electrode, e.g. `3 M KCl`. The potential of `ag_agcl` depends on it. | — |
+| `label` | string | for `pseudo`, `other` | The electrode as the source names it, e.g. `Ag/AgCl (3 M KCl)`. | — |
+| `potential_vs_she_v` | number | no | Potential of this electrode against the standard hydrogen electrode, as the producer or source assumes it. The stored potentials are **not** shifted by it. | V |
+| `converted_from` | object | no | The electrode the potentials were recorded against before the producer converted them: `electrode` (**required**, the names above), `filling_solution`, `label`, `offset_v` (E(stored) = E(recorded) + `offset_v`), `ph` (the pH used in a conversion to or from `rhe`) and `description`. | `offset_v` in V |
+
+A potential reported against the normal hydrogen electrode is written `she`
+with `label` `NHE`.
+
+`$defs/ElectrochemistryConditions`, **strict**. Every field is optional and
+may be `null`. A condition that varies along a series is its axis and is not
+repeated here:
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `ph` | number \| null | pH of the electrolyte. | — |
+| `temperature_k` | number > 0 \| null | Temperature of the cell, or the temperature a calculation refers to. | K |
+| `electrolyte` | string \| null | Supporting electrolyte or buffer, in words. | — |
+| `electrolyte_concentration_mol_per_l` | number ≥ 0 \| null | Its concentration. | mol/L |
+| `solvent` | string \| null | The solvent. | — |
+| `analyte` | string \| null | The electroactive species studied. | — |
+| `analyte_concentration_mol_per_l` | number ≥ 0 \| null | Its concentration. | mol/L |
+| `working_electrode` | string \| null | Material, form and preparation of the working electrode. | — |
+| `counter_electrode` | string \| null | The counter electrode. | — |
+| `atmosphere` | string \| null | The gas the electrolyte was saturated or purged with. | — |
+| `rotation_rate_rpm` | number ≥ 0 \| null | Rotation rate of a rotating electrode; 0 for a stationary one. | min⁻¹ |
+
+`$defs/ElectrochemistryProcessing`, **strict**: `state` (**required**:
+`raw`, the values as recorded or as calculated; `processed`, changed by the
+listed steps; or `unknown`, the source does not say) and `steps`,
+**required** for `processed` and absent otherwise: the steps in the order
+applied, each `type` (**required**: `baseline_correction`,
+`background_subtraction`, `smoothing`, `averaging`, `scaling`,
+`normalization`, `ir_correction`, `reference_conversion`, `axis_conversion`,
+`feature_extraction` or `other`) and `description`. `feature_extraction`
+says the values are features read from curves, such as peak potentials.
+Values read off a published figure are marked by `source.digitized`.
+
+`$defs/ElectrochemistrySource`, **strict**. A source gives at least one of
+`doi`, `dataset`, `citation` and `description`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `doi` | string | DOI of the publication or data set, without a resolver prefix. |
+| `locator` | string | Where in the publication the values stand, e.g. `Figure 3b`. |
+| `dataset` | string | Identifier of a deposited data set in its repository. |
+| `citation` | string | Bibliographic reference in free text. |
+| `description` | string | Free-text account of the source, e.g. of an unpublished measurement. |
+| `digitized` | boolean | True when the values were read off a published figure. |
+| `instrument` | string | Potentiostat or impedance analyser, and the cell. |
+| `sample` | string | The electrode or sample measured. |
+| `measured_on` | string | Date of the measurement, `YYYY-MM-DD`. |
+
+`$defs/ElectrochemistryCalculation`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `basis` | string | **yes** | `first_principles` (an electronic-structure or atomistic calculation), `model` (an analytic, kinetic or circuit model with chosen parameters) or `fit` (a model evaluated with parameters fitted to measured data, so the values are not independent of that measurement). | — |
+| `method` | string | no | The method in words: level of theory, or the model and its parameters. | — |
+| `solvation` | string | no | The solvation treatment of a first-principles calculation. | — |
+| `potential_reference` | object | for a potential from first principles | How the calculation placed its potentials on the scale of `reference`: `model` (**required**: `absolute_potential`, `computational_hydrogen_electrode`, `reference_couple` or `other`), `absolute_potential_v` (**required** for `absolute_potential` and absent otherwise), `couple` (**required** for `reference_couple`) and `description`. | `absolute_potential_v` in V |
+| `description` | string | no | Free-text account of the calculation. | — |
+
+Published absolute potentials of the standard hydrogen electrode differ:
+4.44 V is the value IUPAC recommends (S. Trasatti, *Pure Appl. Chem.*
+**58**, 955 (1986), doi:10.1351/pac198658070955), and values near 4.28 V
+are also in use. Two potentials converted with different values are not
+comparable until both values are known, so a series whose value is a
+potential calculated from first principles **MUST** give
+`calculation.potential_reference`. In the computational hydrogen electrode
+(J. K. Nørskov *et al.*, *J. Phys. Chem. B* **108**, 17886 (2004),
+doi:10.1021/jp047349j) the free energy of a proton-electron pair is half
+that of H₂ at 0 V against the reversible hydrogen electrode, so no absolute
+potential enters.
+
+**Fits.** `fits` lists fits to the points of a payload,
+`$defs/ElectrochemistryFit`, **strict**. A fit is stored as a fit: its
+parameters stand apart from the points it was fitted to, and a curve
+sampled from a fit is another section with `calculation.basis` `fit`. An
+absent `fits` says that no fit is recorded, not that none was made.
+
+| Field | Type | Required | Meaning |
+|---|---|:--:|---|
+| `model` | string | **yes** | `linear` (a straight line in the quantities `expression` names, which includes a Tafel line in log \|j\|), `equivalent_circuit` (a circuit fitted to an impedance spectrum) or `other`. |
+| `origin` | string | **yes** | `reported`: the fit as its source published it, not recomputed; `producer`: fitted by the producer of the archive to the points of this payload. |
+| `expression` | string | **yes** | The definition of the fit in its own symbols, e.g. `E_p = slope * pH + intercept`. |
+| `circuit` | string | for `equivalent_circuit` | The circuit in a text notation, e.g. the circuit description code `R(C(RW))` (B. A. Boukamp, *Solid State Ionics* **20**, 31 (1986)). Absent for the other models. |
+| `parameters` | object[] | **yes** | At least one row: `name`, `value` (number) and `unit` (free text, `1` for a dimensionless parameter), all **required**; `uncertainty` (≥ 0, a standard uncertainty in `unit`); `fixed` (true when the value was assumed or held fixed and not determined by the fit); `description`. |
+| `range` | object | **yes** | `min` and `max`, both **required**, each a number or `null` for unknown: the range of the axis the fit was made over, in the unit of the axis; for a spectrum, in Hz. |
+| `r_squared` | number ≤ 1 | no | Coefficient of determination, as reported. |
+| `chi_squared` | number ≥ 0 | no | χ², as the author of the fit defines it. |
+| `source` | object | no | `$defs/ElectrochemistrySource` of a `reported` fit, when that is not the source of the payload. |
+| `label`, `description` | string | no | A name for display; what was assumed, what was held fixed and what the fit does not determine. |
+
+A fit records what its author determined and asserts no mechanism. The
+element values of an equivalent circuit are the values of that circuit: a
+charge-transfer resistance in `parameters` is not an exchange current
+density, and a consumer **MUST NOT** convert one into the other unless the
+fit lists it. A parameter with `fixed: true`, such as a transfer coefficient
+taken as 0.5, was assumed, not found.
+
+#### `electrochemistry.series`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `series` | JSON | **yes** | `$defs/ElectrochemistrySeriesPayload`, **strict**. |
+
+The section's `structure_ref` (§ 4.1) **MAY** name the structure a
+calculated series was calculated for, or the model a measured series is
+compared with. Several series, such as a measured and a calculated one, are
+several sections.
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `origin` | string | **yes** | `measured` or `calculated`. | — |
+| `technique` | string | for `measured` | `cyclic_voltammetry`, `linear_sweep_voltammetry`, `square_wave_voltammetry`, `differential_pulse_voltammetry`, `chronoamperometry`, `steady_state_polarization` or `other`: the technique of the measurement, or the one a calculation models. | — |
+| `technique_label` | string | for `other` | The technique as the source names it. | — |
+| `axis` | object | **yes** | What `x` holds: `quantity` (**required**: `potential`, `time`, `ph`, `scan_rate`, `concentration` or `temperature`) and `species` (**required** for `concentration` and absent otherwise). | — |
+| `value` | object | **yes** | What `y` holds (below). | — |
+| `x` | number[] | **yes** | The x values, at least one. The points of a sweep stand in the order they were recorded, so a cyclic voltammogram runs out and back. | `potential`: V; `time`: s; `ph`: —; `scan_rate`: V/s; `concentration`: mol/L; `temperature`: K |
+| `y` | number[] | **yes** | The y value at each x value. | as `value.quantity` |
+| `uncertainties` | number[] ≥ 0 | no | Standard uncertainty of each y value. | as `y` |
+| `reference` | object | with any potential | `$defs/ElectrochemistryReference`. | — |
+| `conditions` | object | no | `$defs/ElectrochemistryConditions`. | — |
+| `settings` | object | as the technique requires | The settings of the technique (below). | — |
+| `processing` | object | for `measured` | `$defs/ElectrochemistryProcessing`. | — |
+| `source` | object | for `measured` | `$defs/ElectrochemistrySource`. | — |
+| `calculation` | object | for `calculated` | `$defs/ElectrochemistryCalculation`. Not allowed in a measured series. | — |
+| `fits` | object[] | no | `$defs/ElectrochemistryFit`, at least one when present. | — |
+
+`x`, `y` and, when present, `uncertainties` **MUST** have the same length.
+JSON Schema cannot express this rule, so a validator checks it separately
+(§ 6).
+
+`value`, **strict**:
+
+| Field | Type | Required | Meaning |
+|---|---|:--:|---|
+| `quantity` | string | **yes** | `current` (A), `current_density` (A/cm²), `current_per_mass` (A/g), `potential` (V against `reference`), `capacitance` (F), `capacitance_per_area` (F/cm²) or `capacitance_per_mass` (F/g). |
+| `sign_convention` | string | for the three currents | `anodic_positive` or `cathodic_positive`. Absent for the other quantities. |
+| `potential_kind` | string | for `potential` | `peak`, `half_wave`, `formal`, `equilibrium`, `onset` or `other`. Absent for the other quantities. |
+| `definition` | string | for `onset`, `other` | What the value is, in words, e.g. `potential at 0.1 mA/cm²`. |
+| `normalization` | object | for a quantity per area or per mass | `$defs/ElectrochemistryNormalization`: `basis` (**required**: `geometric_area`, `electrochemically_active_area` or `mass`), `area_cm2` (> 0), `mass_g` (> 0) and `description`. A quantity per area takes an area basis, a quantity per mass `mass`. Absent for the other quantities. |
+
+**The sign of a current.** `sign_convention` is declared, never assumed.
+`anodic_positive` is the IUPAC convention: an anodic (oxidation) current is
+positive and a cathodic (reduction) current negative (E. R. Cohen *et al.*,
+*Quantities, Units and Symbols in Physical Chemistry*, 3rd ed., IUPAC and
+RSC Publishing, 2007; J. M. Pingarrón *et al.*, "Terminology
+of electrochemical methods of analysis (IUPAC Recommendations 2019)", *Pure
+Appl. Chem.* **92**, 641 (2020), doi:10.1515/pac-2018-0109).
+`cathodic_positive` is the older polarographic convention, in which much
+published data is plotted. Producers **SHOULD** write `anodic_positive` and
+change the sign when they convert. A consumer **MUST** honour the declared
+convention and **MUST NOT** overlay series of different conventions without
+converting one.
+
+**Current and current density.** The quantity says which it is: a `current`
+is the current of the cell, and a `current_density` or `current_per_mass`
+has been divided by the area or mass that `normalization` names. A
+geometric area and an electrochemically active area differ by the roughness
+of the electrode, so `basis` is required and the two are not
+interchangeable.
+
+**Which potential.** A peak potential, a half-wave potential, a formal
+potential and an equilibrium potential are different quantities.
+`potential_kind` is therefore required for a `potential` value:
+
+| `potential_kind` | Meaning |
+|---|---|
+| `peak` | The potential of a current peak. For an irreversible process it shifts with the scan rate and is not a thermodynamic quantity. |
+| `half_wave` | The half-wave potential E½ of a steady-state or polarographic wave. |
+| `formal` | The formal potential E°′ of a couple under the stated conditions. |
+| `equilibrium` | An equilibrium (Nernst) potential: calculated from free energies, or measured at equilibrium. |
+| `onset` | An onset potential by the criterion `definition` gives, which is **required**: the term has no single definition. |
+| `other` | As `definition`, which is **required**, says. |
+
+A consumer **MUST NOT** read one kind as another: an irreversible peak
+potential is not an equilibrium potential, and the two are not drawn as one
+series.
+
+`settings`, **strict**. A value may be `null` (unknown):
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `scan_rate_v_per_s` | number > 0 \| null | for `cyclic_voltammetry` and `linear_sweep_voltammetry`, unless the scan rate is the axis | Scan rate of the sweep. | V/s |
+| `frequency_hz` | number > 0 \| null | for `square_wave_voltammetry` | Frequency of the square wave. | Hz |
+| `amplitude_v` | number > 0 \| null | for `square_wave_voltammetry` | Amplitude of the square wave or pulse. | V |
+| `step_potential_v` | number > 0 \| null | for `square_wave_voltammetry` | Magnitude of the staircase step. | V |
+| `applied_potential_v` | number \| null | for `chronoamperometry` | The potential applied or stepped to, against `reference`. | V |
+| `cycle` | integer ≥ 1 | no | Which cycle of a cyclic measurement the series is. | — |
+| `ir_compensation` | object | no | `state` (**required**: `none`, `applied` during the measurement, or `unknown`), `fraction` (0 to 1) and `resistance_ohm` (≥ 0). A correction after the measurement is the processing step `ir_correction`. | `resistance_ohm` in Ω |
+
+A measured peak potential against the pH, with the fit its producer made:
+
+```json
+{
+  "origin": "measured",
+  "technique": "square_wave_voltammetry",
+  "axis": {"quantity": "ph"},
+  "value": {"quantity": "potential", "potential_kind": "peak"},
+  "x": [2.7, 4.5, 6.5, 9.0],
+  "y": [0.879, 0.808, 0.725, 0.626],
+  "reference": {"electrode": "ag_agcl", "filling_solution": "3 M KCl"},
+  "conditions": {"electrolyte": "phosphate buffer", "temperature_k": null},
+  "settings": {"frequency_hz": 10, "amplitude_v": 0.025, "step_potential_v": 0.004},
+  "processing": {"state": "processed",
+                 "steps": [{"type": "feature_extraction"}]},
+  "source": {"doi": "10.5555/example.2026.1", "locator": "Figure 5b", "digitized": true},
+  "fits": [{"model": "linear", "origin": "producer",
+            "expression": "E_p = slope * pH + intercept",
+            "parameters": [{"name": "slope", "value": -0.0402, "unit": "V/pH"},
+                           {"name": "intercept", "value": 0.988, "unit": "V"}],
+            "range": {"min": 2.7, "max": 9.0}}]
+}
+```
+
+#### `electrochemistry.impedance`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `impedance` | JSON | **yes** | `$defs/ElectrochemistryImpedancePayload`, **strict**. |
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `origin` | string | **yes** | `measured` or `calculated`. | — |
+| `impedance` | object | **yes** | What the values are: `quantity` (**required**: `impedance` or `area_specific_impedance`), `imaginary_convention` (**required**: `im_z` or `minus_im_z`) and `normalization` (`$defs/ElectrochemistryNormalization` with an area basis, **required** for `area_specific_impedance` and absent otherwise). | — |
+| `frequencies_hz` | number[] > 0 | **yes** | The frequency f = ω / 2π of each point, at least one, in the order recorded. | Hz |
+| `z_real` | number[] | **yes** | Z′ = Re Z at each frequency. | `impedance`: Ω; `area_specific_impedance`: Ω·cm² |
+| `z_imaginary` | number[] | **yes** | The imaginary part at each frequency, with the sign `impedance.imaginary_convention` declares. | as `z_real` |
+| `perturbation` | object | for `measured` | The excitation (below). | — |
+| `reference` | object | with a `dc_potential_v` | `$defs/ElectrochemistryReference`. | — |
+| `conditions` | object | no | `$defs/ElectrochemistryConditions`. | — |
+| `processing` | object | for `measured` | `$defs/ElectrochemistryProcessing`. | — |
+| `source` | object | for `measured` | `$defs/ElectrochemistrySource`. | — |
+| `calculation` | object | for `calculated` | `$defs/ElectrochemistryCalculation`. Not allowed in a measured spectrum. | — |
+| `fits` | object[] | no | `$defs/ElectrochemistryFit`: an equivalent circuit, or another fit, as reported. | — |
+
+`frequencies_hz`, `z_real` and `z_imaginary` **MUST** have the same length.
+JSON Schema cannot express this rule, so a validator checks it separately
+(§ 6).
+
+**The complex impedance and the sign of its imaginary part.** The impedance
+is Z(ω) = V(ω) / I(ω) = Z′ + j Z″ with the time dependence exp(+jωt), so a
+resistor has Z = R, a capacitor Z = 1 / (jωC) and an inductor Z = jωL: a
+capacitive response has Z″ < 0. A Nyquist plot shows −Z″ against Z′, and
+published tables and digitized figures often hold −Z″. The payload
+therefore declares what `z_imaginary` holds, and nothing is assumed:
+`im_z` says the values are Z″, `minus_im_z` that they are −Z″. A consumer
+**MUST** honour the declaration when it plots, converts or fits. These
+conventions are those of the standard texts (M. E. Orazem, B. Tribollet,
+*Electrochemical Impedance Spectroscopy*, 2nd ed., Wiley, 2017; A. Lasia,
+*Electrochemical Impedance Spectroscopy and its Applications*, Springer,
+2014).
+
+An `area_specific_impedance` is Z multiplied by the electrode area that
+`normalization` names; an area-specific resistance in Ω·cm² and a
+resistance in Ω are not on one axis.
+
+`perturbation`, **strict**. An amplitude or a bias may be `null` (unknown):
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `mode` | string | **yes** | `potentiostatic` (a potential perturbation) or `galvanostatic` (a current perturbation). | — |
+| `amplitude_v` | number > 0 \| null | for `potentiostatic` | Amplitude of the potential perturbation. | V |
+| `amplitude_a` | number > 0 \| null | for `galvanostatic` | Amplitude of the current perturbation. | A |
+| `amplitude_convention` | string | no | `peak`, `rms` or `peak_to_peak`. Absent means not stated. | — |
+| `dc_potential_v` | number \| null | no | The constant potential the perturbation was superimposed on, against `reference`, which a number here requires. | V |
+| `dc_current_a` | number \| null | no | The constant current the perturbation was superimposed on. | A |
+| `at_open_circuit` | boolean | no | True when the spectrum was recorded at the open-circuit potential. | — |
+
+A spectrum with a reported equivalent circuit lists it in `fits`, with
+`model` `equivalent_circuit`, the `circuit`, and one parameter row per
+element:
+
+```json
+"fits": [{
+  "model": "equivalent_circuit", "origin": "reported",
+  "circuit": "R(C(RW))",
+  "expression": "Z = R_s + 1 / (j w C_dl + 1 / (R_ct + sigma w^(-1/2) (1 - j)))",
+  "parameters": [
+    {"name": "R_s", "value": 10.0, "unit": "ohm", "uncertainty": 0.1},
+    {"name": "R_ct", "value": 100.0, "unit": "ohm", "uncertainty": 1.5},
+    {"name": "C_dl", "value": 2.0e-5, "unit": "F"},
+    {"name": "sigma", "value": 30.0, "unit": "ohm s^-1/2", "fixed": true}],
+  "range": {"min": 0.1, "max": 100000.0}
+}]
+```
+
+A validator checks the two payload definitions and the two length rules. It
+does not check that a declared sign convention agrees with the values, that
+potentials are plausible for their reference, that a conversion offset
+matches the electrodes and the pH, that a fit reproduces its points or that
+its `range` lies inside the axis, that the frequencies are ordered, or that
+a spectrum satisfies the Kramers-Kronig relations.
+
 ---
 
 ## 6. Validation semantics
@@ -5157,6 +5525,11 @@ Members and kind-specific rules:
   `pores.size_distribution` payload's `diameters_angstrom` and `values` have
   the same length: four rules their payload definitions cannot express
   (§ 5.18). A violation is `E_PAYLOAD_SCHEMA`.
+* An `electrochemistry.series` payload's `x`, `y` and, when present,
+  `uncertainties` have the same length, and an `electrochemistry.impedance`
+  payload's `frequencies_hz`, `z_real` and `z_imaginary` have the same
+  length: two rules their payload definitions cannot express (§ 5.19). A
+  violation is `E_PAYLOAD_SCHEMA`.
 * `energy_decomposition` (§ 5.16): there are at least two interacting fragments (no
   `parent`), their atom sets are disjoint, every atom index addresses an atom
   of the section's structure when that resolves (the section-level
@@ -5468,6 +5841,17 @@ These are acknowledged limitations of v1, not defects:
    per-system volumes, binary members for very large networks, and results
    for non-spherical probes or flexible frameworks are left to later,
    additive revisions.
+13. **Electrochemistry.** `electrochemistry.series` and
+   `electrochemistry.impedance` (§ 5.19) are provisional and proposed for
+   the maintainer's decision. They carry series as JSON. Canonical transport
+   kinds (transmission and current-voltage curves, today the vendor kinds
+   of one producer), named atom regions on a `structure`, a reference from
+   a calculated potential to the reaction step it comes from, a typed
+   vocabulary for equivalent circuits and fit parameters, capacitance or
+   admittance against the frequency, per-point uncertainties of an
+   impedance, series with two varying conditions, binary members for long
+   transients, and a shared source definition for measured data of every
+   kind are left to later, additive revisions.
 
 ---
 
@@ -5770,7 +6154,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, or a pore size distribution's arrays differ in length (§ 5.18). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge` is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
 | `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, or an orbital pair's `density_ref` a `volume.difference` section; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |

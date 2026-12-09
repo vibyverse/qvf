@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_rhe_no_ph.qvf",
+  "description": "An electrochemistry.series against the reversible hydrogen electrode with no pH, no record of a conversion and no pH axis: an RHE potential depends on the pH. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

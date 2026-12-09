@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_calculated_no_calculation.qvf",
+  "description": "A calculated electrochemistry.series that does not say what it was calculated from. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

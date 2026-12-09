@@ -1077,6 +1077,35 @@ inline std::vector<std::pair<std::string, std::string>> pores_payload_errors(
     return errs;
 }
 
+// The rule of the electrochemistry payloads that their definitions cannot
+// express (spec § 5.19), as (role, message): `x`, `y` and, when present,
+// `uncertainties` of an electrochemistry.series have one shared length, and
+// so have `frequencies_hz`, `z_real` and `z_imaginary` of an
+// electrochemistry.impedance. Mirrors python/qvf/_electrochemistry.py.
+inline std::vector<std::pair<std::string, std::string>> electrochemistry_payload_errors(
+    const std::string& sid, const std::string& kind, const std::map<std::string, Json>& docs) {
+    std::vector<std::pair<std::string, std::string>> errs;
+    const bool series = kind == "electrochemistry.series";
+    if (!series && kind != "electrochemistry.impedance") return errs;
+    const std::string role = series ? "series" : "impedance";
+    const char* first = series ? "x" : "frequencies_hz";
+    auto it = docs.find(role);
+    if (it == docs.end() || !it->second.is_object()) return errs;
+    const Json* lead = schema::find_last(it->second, first);
+    if (!lead || !lead->is_array()) return errs;
+    const char* const others[2] = {series ? "y" : "z_real",
+                                   series ? "uncertainties" : "z_imaginary"};
+    for (const char* key : others) {
+        const Json* other = schema::find_last(it->second, key);
+        if (other && other->is_array() && other->size() != lead->size())
+            errs.emplace_back(role, "section " + quote_str(sid) + ": " + role + " " + key + " has " +
+                                        std::to_string(other->size()) + " entries but " + first +
+                                        " has " + std::to_string(lead->size()) +
+                                        "; they must have the same length (spec § 5.19)");
+    }
+    return errs;
+}
+
 // Orbital rows of a wavefunction.gto section by channel, from the manifest
 // shapes: "" for mo_coefficients, "alpha" / "beta" for the unrestricted pair.
 using MoRows = std::map<std::string, int64_t>;
@@ -3813,6 +3842,10 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
 
         // Pore analysis: node, system and length rules (spec § 5.18).
         for (const auto& err : pores_payload_errors(sid, kind, docs))
+            f.error("E_PAYLOAD_SCHEMA", member_pointer(i, err.first), err.second);
+
+        // Electrochemistry: one array length per payload (spec § 5.19).
+        for (const auto& err : electrochemistry_payload_errors(sid, kind, docs))
             f.error("E_PAYLOAD_SCHEMA", member_pointer(i, err.first), err.second);
 
         // Cross-references.

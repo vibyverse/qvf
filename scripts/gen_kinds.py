@@ -167,6 +167,9 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     ("pores.summary", "summary"): "PoresSummaryPayload",
     ("pores.network", "network"): "PoresNetworkPayload",
     ("pores.size_distribution", "distribution"): "PoresSizeDistributionPayload",
+    # Electrochemistry (spec § 5.19)
+    ("electrochemistry.series", "series"): "ElectrochemistrySeriesPayload",
+    ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 

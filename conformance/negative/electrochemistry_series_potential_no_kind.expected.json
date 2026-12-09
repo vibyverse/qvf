@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_potential_no_kind.qvf",
+  "description": "An electrochemistry.series of potentials that does not say which potential they are: a peak potential is not an equilibrium potential, so the kind is required. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

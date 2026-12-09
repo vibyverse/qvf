@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_uncertainties_length_mismatch.qvf",
+  "description": "An electrochemistry.series with three points but four uncertainties; the arrays have one length. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

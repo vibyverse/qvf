@@ -391,6 +391,12 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
     "pores.size_distribution": KindInfo("pores.size_distribution", (
         RoleInfo("distribution", True, "json", (), None, None, "PoresSizeDistributionPayload", False),
     ), False),
+    "electrochemistry.series": KindInfo("electrochemistry.series", (
+        RoleInfo("series", True, "json", (), None, None, "ElectrochemistrySeriesPayload", False),
+    ), False),
+    "electrochemistry.impedance": KindInfo("electrochemistry.impedance", (
+        RoleInfo("impedance", True, "json", (), None, None, "ElectrochemistryImpedancePayload", False),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -471,6 +477,8 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("pores.summary", "summary"): "PoresSummaryPayload",
     ("pores.network", "network"): "PoresNetworkPayload",
     ("pores.size_distribution", "distribution"): "PoresSizeDistributionPayload",
+    ("electrochemistry.series", "series"): "ElectrochemistrySeriesPayload",
+    ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -568,10 +576,15 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "PoreRadius", "PoreMethod", "PoreVolume", "PoreSurfaceArea",
     "SectionPoresNetwork", "PoresNetworkPayload", "PoreNode", "PoreEdge",
     "PoreSystem", "SectionPoresSizeDistribution",
-    "PoresSizeDistributionPayload", "SectionVendor", "Metadata",
-    "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry", "DipoleMoment",
-    "Constraints", "Energies", "EnergyComponents", "EnergyByMethod",
-    "Extensions",
+    "PoresSizeDistributionPayload", "SectionElectrochemistrySeries",
+    "ElectrochemistrySeriesPayload", "SectionElectrochemistryImpedance",
+    "ElectrochemistryImpedancePayload", "ElectrochemistryReference",
+    "ElectrochemistryConditions", "ElectrochemistryProcessing",
+    "ElectrochemistrySource", "ElectrochemistryCalculation",
+    "ElectrochemistryNormalization", "ElectrochemistryFit", "SectionVendor",
+    "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
+    "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
+    "EnergyByMethod", "Extensions",
 )
 #: The unit each key of a definition's ``units`` object is fixed to (the
 #: ``const`` entries of its ``units`` property, following ``allOf``

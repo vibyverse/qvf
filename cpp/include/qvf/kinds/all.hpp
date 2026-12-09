@@ -5934,6 +5934,770 @@ struct PoresSizeDistributionPayload {
     }
 };
 
+struct ElectrochemistrySeriesPayloadAxis {
+    std::string quantity{};
+    std::optional<std::string> species{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("species")) throw std::invalid_argument("use the typed field, not extra: species");
+        if (species) codec::put(out, "species", *species);
+        return out;
+    }
+    static ElectrochemistrySeriesPayloadAxis from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySeriesPayloadAxis out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        if (j.has("species")) out.species.emplace(codec::get<std::string>(j, "species"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "species") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryNormalization {
+    std::string basis{};
+    std::optional<double> area_cm2{};
+    std::optional<double> mass_g{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("basis")) throw std::invalid_argument("use the typed field, not extra: basis");
+        codec::put(out, "basis", basis);
+        if (out.has("area_cm2")) throw std::invalid_argument("use the typed field, not extra: area_cm2");
+        if (area_cm2) codec::put(out, "area_cm2", *area_cm2);
+        if (out.has("mass_g")) throw std::invalid_argument("use the typed field, not extra: mass_g");
+        if (mass_g) codec::put(out, "mass_g", *mass_g);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryNormalization from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryNormalization out;
+        out.basis = codec::get<std::string>(j, "basis");
+        if (j.has("area_cm2")) out.area_cm2.emplace(codec::get<double>(j, "area_cm2"));
+        if (j.has("mass_g")) out.mass_g.emplace(codec::get<double>(j, "mass_g"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "basis" && kv.first != "area_cm2" && kv.first != "mass_g" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistrySeriesPayloadValue {
+    std::string quantity{};
+    std::optional<std::string> sign_convention{};
+    std::optional<std::string> potential_kind{};
+    std::optional<std::string> definition{};
+    std::optional<ElectrochemistryNormalization> normalization{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("sign_convention")) throw std::invalid_argument("use the typed field, not extra: sign_convention");
+        if (sign_convention) codec::put(out, "sign_convention", *sign_convention);
+        if (out.has("potential_kind")) throw std::invalid_argument("use the typed field, not extra: potential_kind");
+        if (potential_kind) codec::put(out, "potential_kind", *potential_kind);
+        if (out.has("definition")) throw std::invalid_argument("use the typed field, not extra: definition");
+        if (definition) codec::put(out, "definition", *definition);
+        if (out.has("normalization")) throw std::invalid_argument("use the typed field, not extra: normalization");
+        if (normalization) codec::put(out, "normalization", *normalization);
+        return out;
+    }
+    static ElectrochemistrySeriesPayloadValue from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySeriesPayloadValue out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        if (j.has("sign_convention")) out.sign_convention.emplace(codec::get<std::string>(j, "sign_convention"));
+        if (j.has("potential_kind")) out.potential_kind.emplace(codec::get<std::string>(j, "potential_kind"));
+        if (j.has("definition")) out.definition.emplace(codec::get<std::string>(j, "definition"));
+        if (j.has("normalization")) out.normalization.emplace(codec::get<ElectrochemistryNormalization>(j, "normalization"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "sign_convention" && kv.first != "potential_kind" && kv.first != "definition" && kv.first != "normalization") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryReferenceConvertedFrom {
+    std::string electrode{};
+    std::optional<std::string> filling_solution{};
+    std::optional<std::string> label{};
+    std::optional<double> offset_v{};
+    std::optional<double> ph{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("electrode")) throw std::invalid_argument("use the typed field, not extra: electrode");
+        codec::put(out, "electrode", electrode);
+        if (out.has("filling_solution")) throw std::invalid_argument("use the typed field, not extra: filling_solution");
+        if (filling_solution) codec::put(out, "filling_solution", *filling_solution);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        if (out.has("offset_v")) throw std::invalid_argument("use the typed field, not extra: offset_v");
+        if (offset_v) codec::put(out, "offset_v", *offset_v);
+        if (out.has("ph")) throw std::invalid_argument("use the typed field, not extra: ph");
+        if (ph) codec::put(out, "ph", *ph);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryReferenceConvertedFrom from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryReferenceConvertedFrom out;
+        out.electrode = codec::get<std::string>(j, "electrode");
+        if (j.has("filling_solution")) out.filling_solution.emplace(codec::get<std::string>(j, "filling_solution"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        if (j.has("offset_v")) out.offset_v.emplace(codec::get<double>(j, "offset_v"));
+        if (j.has("ph")) out.ph.emplace(codec::get<double>(j, "ph"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "electrode" && kv.first != "filling_solution" && kv.first != "label" && kv.first != "offset_v" && kv.first != "ph" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryReference {
+    std::string electrode{};
+    std::optional<std::string> filling_solution{};
+    std::optional<std::string> label{};
+    std::optional<double> potential_vs_she_v{};
+    std::optional<ElectrochemistryReferenceConvertedFrom> converted_from{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("electrode")) throw std::invalid_argument("use the typed field, not extra: electrode");
+        codec::put(out, "electrode", electrode);
+        if (out.has("filling_solution")) throw std::invalid_argument("use the typed field, not extra: filling_solution");
+        if (filling_solution) codec::put(out, "filling_solution", *filling_solution);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        if (out.has("potential_vs_she_v")) throw std::invalid_argument("use the typed field, not extra: potential_vs_she_v");
+        if (potential_vs_she_v) codec::put(out, "potential_vs_she_v", *potential_vs_she_v);
+        if (out.has("converted_from")) throw std::invalid_argument("use the typed field, not extra: converted_from");
+        if (converted_from) codec::put(out, "converted_from", *converted_from);
+        return out;
+    }
+    static ElectrochemistryReference from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryReference out;
+        out.electrode = codec::get<std::string>(j, "electrode");
+        if (j.has("filling_solution")) out.filling_solution.emplace(codec::get<std::string>(j, "filling_solution"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        if (j.has("potential_vs_she_v")) out.potential_vs_she_v.emplace(codec::get<double>(j, "potential_vs_she_v"));
+        if (j.has("converted_from")) out.converted_from.emplace(codec::get<ElectrochemistryReferenceConvertedFrom>(j, "converted_from"));
+        for (const auto& kv : j.items()) if (kv.first != "electrode" && kv.first != "filling_solution" && kv.first != "label" && kv.first != "potential_vs_she_v" && kv.first != "converted_from") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryConditions {
+    std::optional<std::optional<double>> ph{};
+    std::optional<std::optional<double>> temperature_k{};
+    std::optional<std::optional<std::string>> electrolyte{};
+    std::optional<std::optional<double>> electrolyte_concentration_mol_per_l{};
+    std::optional<std::optional<std::string>> solvent{};
+    std::optional<std::optional<std::string>> analyte{};
+    std::optional<std::optional<double>> analyte_concentration_mol_per_l{};
+    std::optional<std::optional<std::string>> working_electrode{};
+    std::optional<std::optional<std::string>> counter_electrode{};
+    std::optional<std::optional<std::string>> atmosphere{};
+    std::optional<std::optional<double>> rotation_rate_rpm{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("ph")) throw std::invalid_argument("use the typed field, not extra: ph");
+        if (ph) codec::put(out, "ph", *ph);
+        if (out.has("temperature_k")) throw std::invalid_argument("use the typed field, not extra: temperature_k");
+        if (temperature_k) codec::put(out, "temperature_k", *temperature_k);
+        if (out.has("electrolyte")) throw std::invalid_argument("use the typed field, not extra: electrolyte");
+        if (electrolyte) codec::put(out, "electrolyte", *electrolyte);
+        if (out.has("electrolyte_concentration_mol_per_l")) throw std::invalid_argument("use the typed field, not extra: electrolyte_concentration_mol_per_l");
+        if (electrolyte_concentration_mol_per_l) codec::put(out, "electrolyte_concentration_mol_per_l", *electrolyte_concentration_mol_per_l);
+        if (out.has("solvent")) throw std::invalid_argument("use the typed field, not extra: solvent");
+        if (solvent) codec::put(out, "solvent", *solvent);
+        if (out.has("analyte")) throw std::invalid_argument("use the typed field, not extra: analyte");
+        if (analyte) codec::put(out, "analyte", *analyte);
+        if (out.has("analyte_concentration_mol_per_l")) throw std::invalid_argument("use the typed field, not extra: analyte_concentration_mol_per_l");
+        if (analyte_concentration_mol_per_l) codec::put(out, "analyte_concentration_mol_per_l", *analyte_concentration_mol_per_l);
+        if (out.has("working_electrode")) throw std::invalid_argument("use the typed field, not extra: working_electrode");
+        if (working_electrode) codec::put(out, "working_electrode", *working_electrode);
+        if (out.has("counter_electrode")) throw std::invalid_argument("use the typed field, not extra: counter_electrode");
+        if (counter_electrode) codec::put(out, "counter_electrode", *counter_electrode);
+        if (out.has("atmosphere")) throw std::invalid_argument("use the typed field, not extra: atmosphere");
+        if (atmosphere) codec::put(out, "atmosphere", *atmosphere);
+        if (out.has("rotation_rate_rpm")) throw std::invalid_argument("use the typed field, not extra: rotation_rate_rpm");
+        if (rotation_rate_rpm) codec::put(out, "rotation_rate_rpm", *rotation_rate_rpm);
+        return out;
+    }
+    static ElectrochemistryConditions from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryConditions out;
+        if (j.has("ph")) out.ph.emplace(codec::get<std::optional<double>>(j, "ph"));
+        if (j.has("temperature_k")) out.temperature_k.emplace(codec::get<std::optional<double>>(j, "temperature_k"));
+        if (j.has("electrolyte")) out.electrolyte.emplace(codec::get<std::optional<std::string>>(j, "electrolyte"));
+        if (j.has("electrolyte_concentration_mol_per_l")) out.electrolyte_concentration_mol_per_l.emplace(codec::get<std::optional<double>>(j, "electrolyte_concentration_mol_per_l"));
+        if (j.has("solvent")) out.solvent.emplace(codec::get<std::optional<std::string>>(j, "solvent"));
+        if (j.has("analyte")) out.analyte.emplace(codec::get<std::optional<std::string>>(j, "analyte"));
+        if (j.has("analyte_concentration_mol_per_l")) out.analyte_concentration_mol_per_l.emplace(codec::get<std::optional<double>>(j, "analyte_concentration_mol_per_l"));
+        if (j.has("working_electrode")) out.working_electrode.emplace(codec::get<std::optional<std::string>>(j, "working_electrode"));
+        if (j.has("counter_electrode")) out.counter_electrode.emplace(codec::get<std::optional<std::string>>(j, "counter_electrode"));
+        if (j.has("atmosphere")) out.atmosphere.emplace(codec::get<std::optional<std::string>>(j, "atmosphere"));
+        if (j.has("rotation_rate_rpm")) out.rotation_rate_rpm.emplace(codec::get<std::optional<double>>(j, "rotation_rate_rpm"));
+        for (const auto& kv : j.items()) if (kv.first != "ph" && kv.first != "temperature_k" && kv.first != "electrolyte" && kv.first != "electrolyte_concentration_mol_per_l" && kv.first != "solvent" && kv.first != "analyte" && kv.first != "analyte_concentration_mol_per_l" && kv.first != "working_electrode" && kv.first != "counter_electrode" && kv.first != "atmosphere" && kv.first != "rotation_rate_rpm") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistrySeriesPayloadSettingsIrCompensation {
+    std::string state{};
+    std::optional<double> fraction{};
+    std::optional<double> resistance_ohm{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("state")) throw std::invalid_argument("use the typed field, not extra: state");
+        codec::put(out, "state", state);
+        if (out.has("fraction")) throw std::invalid_argument("use the typed field, not extra: fraction");
+        if (fraction) codec::put(out, "fraction", *fraction);
+        if (out.has("resistance_ohm")) throw std::invalid_argument("use the typed field, not extra: resistance_ohm");
+        if (resistance_ohm) codec::put(out, "resistance_ohm", *resistance_ohm);
+        return out;
+    }
+    static ElectrochemistrySeriesPayloadSettingsIrCompensation from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySeriesPayloadSettingsIrCompensation out;
+        out.state = codec::get<std::string>(j, "state");
+        if (j.has("fraction")) out.fraction.emplace(codec::get<double>(j, "fraction"));
+        if (j.has("resistance_ohm")) out.resistance_ohm.emplace(codec::get<double>(j, "resistance_ohm"));
+        for (const auto& kv : j.items()) if (kv.first != "state" && kv.first != "fraction" && kv.first != "resistance_ohm") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistrySeriesPayloadSettings {
+    std::optional<std::optional<double>> scan_rate_v_per_s{};
+    std::optional<std::optional<double>> frequency_hz{};
+    std::optional<std::optional<double>> amplitude_v{};
+    std::optional<std::optional<double>> step_potential_v{};
+    std::optional<std::optional<double>> applied_potential_v{};
+    std::optional<int64_t> cycle{};
+    std::optional<ElectrochemistrySeriesPayloadSettingsIrCompensation> ir_compensation{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("scan_rate_v_per_s")) throw std::invalid_argument("use the typed field, not extra: scan_rate_v_per_s");
+        if (scan_rate_v_per_s) codec::put(out, "scan_rate_v_per_s", *scan_rate_v_per_s);
+        if (out.has("frequency_hz")) throw std::invalid_argument("use the typed field, not extra: frequency_hz");
+        if (frequency_hz) codec::put(out, "frequency_hz", *frequency_hz);
+        if (out.has("amplitude_v")) throw std::invalid_argument("use the typed field, not extra: amplitude_v");
+        if (amplitude_v) codec::put(out, "amplitude_v", *amplitude_v);
+        if (out.has("step_potential_v")) throw std::invalid_argument("use the typed field, not extra: step_potential_v");
+        if (step_potential_v) codec::put(out, "step_potential_v", *step_potential_v);
+        if (out.has("applied_potential_v")) throw std::invalid_argument("use the typed field, not extra: applied_potential_v");
+        if (applied_potential_v) codec::put(out, "applied_potential_v", *applied_potential_v);
+        if (out.has("cycle")) throw std::invalid_argument("use the typed field, not extra: cycle");
+        if (cycle) codec::put(out, "cycle", *cycle);
+        if (out.has("ir_compensation")) throw std::invalid_argument("use the typed field, not extra: ir_compensation");
+        if (ir_compensation) codec::put(out, "ir_compensation", *ir_compensation);
+        return out;
+    }
+    static ElectrochemistrySeriesPayloadSettings from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySeriesPayloadSettings out;
+        if (j.has("scan_rate_v_per_s")) out.scan_rate_v_per_s.emplace(codec::get<std::optional<double>>(j, "scan_rate_v_per_s"));
+        if (j.has("frequency_hz")) out.frequency_hz.emplace(codec::get<std::optional<double>>(j, "frequency_hz"));
+        if (j.has("amplitude_v")) out.amplitude_v.emplace(codec::get<std::optional<double>>(j, "amplitude_v"));
+        if (j.has("step_potential_v")) out.step_potential_v.emplace(codec::get<std::optional<double>>(j, "step_potential_v"));
+        if (j.has("applied_potential_v")) out.applied_potential_v.emplace(codec::get<std::optional<double>>(j, "applied_potential_v"));
+        if (j.has("cycle")) out.cycle.emplace(codec::get<int64_t>(j, "cycle"));
+        if (j.has("ir_compensation")) out.ir_compensation.emplace(codec::get<ElectrochemistrySeriesPayloadSettingsIrCompensation>(j, "ir_compensation"));
+        for (const auto& kv : j.items()) if (kv.first != "scan_rate_v_per_s" && kv.first != "frequency_hz" && kv.first != "amplitude_v" && kv.first != "step_potential_v" && kv.first != "applied_potential_v" && kv.first != "cycle" && kv.first != "ir_compensation") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryProcessingStepsItem {
+    std::string type{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryProcessingStepsItem from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryProcessingStepsItem out;
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryProcessing {
+    std::string state{};
+    std::optional<std::vector<ElectrochemistryProcessingStepsItem>> steps{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("state")) throw std::invalid_argument("use the typed field, not extra: state");
+        codec::put(out, "state", state);
+        if (out.has("steps")) throw std::invalid_argument("use the typed field, not extra: steps");
+        if (steps) codec::put(out, "steps", *steps);
+        return out;
+    }
+    static ElectrochemistryProcessing from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryProcessing out;
+        out.state = codec::get<std::string>(j, "state");
+        if (j.has("steps")) out.steps.emplace(codec::get<std::vector<ElectrochemistryProcessingStepsItem>>(j, "steps"));
+        for (const auto& kv : j.items()) if (kv.first != "state" && kv.first != "steps") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistrySource {
+    std::optional<std::string> doi{};
+    std::optional<std::string> locator{};
+    std::optional<std::string> dataset{};
+    std::optional<std::string> citation{};
+    std::optional<std::string> description{};
+    std::optional<bool> digitized{};
+    std::optional<std::string> instrument{};
+    std::optional<std::string> sample{};
+    std::optional<std::string> measured_on{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("doi")) throw std::invalid_argument("use the typed field, not extra: doi");
+        if (doi) codec::put(out, "doi", *doi);
+        if (out.has("locator")) throw std::invalid_argument("use the typed field, not extra: locator");
+        if (locator) codec::put(out, "locator", *locator);
+        if (out.has("dataset")) throw std::invalid_argument("use the typed field, not extra: dataset");
+        if (dataset) codec::put(out, "dataset", *dataset);
+        if (out.has("citation")) throw std::invalid_argument("use the typed field, not extra: citation");
+        if (citation) codec::put(out, "citation", *citation);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        if (out.has("digitized")) throw std::invalid_argument("use the typed field, not extra: digitized");
+        if (digitized) codec::put(out, "digitized", *digitized);
+        if (out.has("instrument")) throw std::invalid_argument("use the typed field, not extra: instrument");
+        if (instrument) codec::put(out, "instrument", *instrument);
+        if (out.has("sample")) throw std::invalid_argument("use the typed field, not extra: sample");
+        if (sample) codec::put(out, "sample", *sample);
+        if (out.has("measured_on")) throw std::invalid_argument("use the typed field, not extra: measured_on");
+        if (measured_on) codec::put(out, "measured_on", *measured_on);
+        return out;
+    }
+    static ElectrochemistrySource from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySource out;
+        if (j.has("doi")) out.doi.emplace(codec::get<std::string>(j, "doi"));
+        if (j.has("locator")) out.locator.emplace(codec::get<std::string>(j, "locator"));
+        if (j.has("dataset")) out.dataset.emplace(codec::get<std::string>(j, "dataset"));
+        if (j.has("citation")) out.citation.emplace(codec::get<std::string>(j, "citation"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        if (j.has("digitized")) out.digitized.emplace(codec::get<bool>(j, "digitized"));
+        if (j.has("instrument")) out.instrument.emplace(codec::get<std::string>(j, "instrument"));
+        if (j.has("sample")) out.sample.emplace(codec::get<std::string>(j, "sample"));
+        if (j.has("measured_on")) out.measured_on.emplace(codec::get<std::string>(j, "measured_on"));
+        for (const auto& kv : j.items()) if (kv.first != "doi" && kv.first != "locator" && kv.first != "dataset" && kv.first != "citation" && kv.first != "description" && kv.first != "digitized" && kv.first != "instrument" && kv.first != "sample" && kv.first != "measured_on") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryCalculationPotentialReference {
+    std::string model{};
+    std::optional<double> absolute_potential_v{};
+    std::optional<std::string> couple{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("model")) throw std::invalid_argument("use the typed field, not extra: model");
+        codec::put(out, "model", model);
+        if (out.has("absolute_potential_v")) throw std::invalid_argument("use the typed field, not extra: absolute_potential_v");
+        if (absolute_potential_v) codec::put(out, "absolute_potential_v", *absolute_potential_v);
+        if (out.has("couple")) throw std::invalid_argument("use the typed field, not extra: couple");
+        if (couple) codec::put(out, "couple", *couple);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryCalculationPotentialReference from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryCalculationPotentialReference out;
+        out.model = codec::get<std::string>(j, "model");
+        if (j.has("absolute_potential_v")) out.absolute_potential_v.emplace(codec::get<double>(j, "absolute_potential_v"));
+        if (j.has("couple")) out.couple.emplace(codec::get<std::string>(j, "couple"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "model" && kv.first != "absolute_potential_v" && kv.first != "couple" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryCalculation {
+    std::string basis{};
+    std::optional<std::string> method{};
+    std::optional<std::string> solvation{};
+    std::optional<ElectrochemistryCalculationPotentialReference> potential_reference{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("basis")) throw std::invalid_argument("use the typed field, not extra: basis");
+        codec::put(out, "basis", basis);
+        if (out.has("method")) throw std::invalid_argument("use the typed field, not extra: method");
+        if (method) codec::put(out, "method", *method);
+        if (out.has("solvation")) throw std::invalid_argument("use the typed field, not extra: solvation");
+        if (solvation) codec::put(out, "solvation", *solvation);
+        if (out.has("potential_reference")) throw std::invalid_argument("use the typed field, not extra: potential_reference");
+        if (potential_reference) codec::put(out, "potential_reference", *potential_reference);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryCalculation from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryCalculation out;
+        out.basis = codec::get<std::string>(j, "basis");
+        if (j.has("method")) out.method.emplace(codec::get<std::string>(j, "method"));
+        if (j.has("solvation")) out.solvation.emplace(codec::get<std::string>(j, "solvation"));
+        if (j.has("potential_reference")) out.potential_reference.emplace(codec::get<ElectrochemistryCalculationPotentialReference>(j, "potential_reference"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "basis" && kv.first != "method" && kv.first != "solvation" && kv.first != "potential_reference" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryFitParametersItem {
+    std::string name{};
+    double value{};
+    std::string unit{};
+    std::optional<double> uncertainty{};
+    std::optional<bool> fixed{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("name")) throw std::invalid_argument("use the typed field, not extra: name");
+        codec::put(out, "name", name);
+        if (out.has("value")) throw std::invalid_argument("use the typed field, not extra: value");
+        codec::put(out, "value", value);
+        if (out.has("unit")) throw std::invalid_argument("use the typed field, not extra: unit");
+        codec::put(out, "unit", unit);
+        if (out.has("uncertainty")) throw std::invalid_argument("use the typed field, not extra: uncertainty");
+        if (uncertainty) codec::put(out, "uncertainty", *uncertainty);
+        if (out.has("fixed")) throw std::invalid_argument("use the typed field, not extra: fixed");
+        if (fixed) codec::put(out, "fixed", *fixed);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryFitParametersItem from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryFitParametersItem out;
+        out.name = codec::get<std::string>(j, "name");
+        out.value = codec::get<double>(j, "value");
+        out.unit = codec::get<std::string>(j, "unit");
+        if (j.has("uncertainty")) out.uncertainty.emplace(codec::get<double>(j, "uncertainty"));
+        if (j.has("fixed")) out.fixed.emplace(codec::get<bool>(j, "fixed"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "name" && kv.first != "value" && kv.first != "unit" && kv.first != "uncertainty" && kv.first != "fixed" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryFitRange {
+    std::optional<double> min{};
+    std::optional<double> max{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("min")) throw std::invalid_argument("use the typed field, not extra: min");
+        codec::put(out, "min", min);
+        if (out.has("max")) throw std::invalid_argument("use the typed field, not extra: max");
+        codec::put(out, "max", max);
+        return out;
+    }
+    static ElectrochemistryFitRange from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryFitRange out;
+        out.min = codec::get<std::optional<double>>(j, "min");
+        out.max = codec::get<std::optional<double>>(j, "max");
+        for (const auto& kv : j.items()) if (kv.first != "min" && kv.first != "max") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryFit {
+    std::string model{};
+    std::string origin{};
+    std::string expression{};
+    std::optional<std::string> circuit{};
+    std::vector<ElectrochemistryFitParametersItem> parameters{};
+    ElectrochemistryFitRange range{};
+    std::optional<double> r_squared{};
+    std::optional<double> chi_squared{};
+    std::optional<ElectrochemistrySource> source{};
+    std::optional<std::string> label{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("model")) throw std::invalid_argument("use the typed field, not extra: model");
+        codec::put(out, "model", model);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        codec::put(out, "origin", origin);
+        if (out.has("expression")) throw std::invalid_argument("use the typed field, not extra: expression");
+        codec::put(out, "expression", expression);
+        if (out.has("circuit")) throw std::invalid_argument("use the typed field, not extra: circuit");
+        if (circuit) codec::put(out, "circuit", *circuit);
+        if (out.has("parameters")) throw std::invalid_argument("use the typed field, not extra: parameters");
+        codec::put(out, "parameters", parameters);
+        if (out.has("range")) throw std::invalid_argument("use the typed field, not extra: range");
+        codec::put(out, "range", range);
+        if (out.has("r_squared")) throw std::invalid_argument("use the typed field, not extra: r_squared");
+        if (r_squared) codec::put(out, "r_squared", *r_squared);
+        if (out.has("chi_squared")) throw std::invalid_argument("use the typed field, not extra: chi_squared");
+        if (chi_squared) codec::put(out, "chi_squared", *chi_squared);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        if (source) codec::put(out, "source", *source);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static ElectrochemistryFit from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryFit out;
+        out.model = codec::get<std::string>(j, "model");
+        out.origin = codec::get<std::string>(j, "origin");
+        out.expression = codec::get<std::string>(j, "expression");
+        if (j.has("circuit")) out.circuit.emplace(codec::get<std::string>(j, "circuit"));
+        out.parameters = codec::get<std::vector<ElectrochemistryFitParametersItem>>(j, "parameters");
+        out.range = codec::get<ElectrochemistryFitRange>(j, "range");
+        if (j.has("r_squared")) out.r_squared.emplace(codec::get<double>(j, "r_squared"));
+        if (j.has("chi_squared")) out.chi_squared.emplace(codec::get<double>(j, "chi_squared"));
+        if (j.has("source")) out.source.emplace(codec::get<ElectrochemistrySource>(j, "source"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "model" && kv.first != "origin" && kv.first != "expression" && kv.first != "circuit" && kv.first != "parameters" && kv.first != "range" && kv.first != "r_squared" && kv.first != "chi_squared" && kv.first != "source" && kv.first != "label" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistrySeriesPayload {
+    std::string origin{};
+    std::optional<std::string> technique{};
+    std::optional<std::string> technique_label{};
+    ElectrochemistrySeriesPayloadAxis axis{};
+    ElectrochemistrySeriesPayloadValue value{};
+    std::vector<double> x{};
+    std::vector<double> y{};
+    std::optional<std::vector<double>> uncertainties{};
+    std::optional<ElectrochemistryReference> reference{};
+    std::optional<ElectrochemistryConditions> conditions{};
+    std::optional<ElectrochemistrySeriesPayloadSettings> settings{};
+    std::optional<ElectrochemistryProcessing> processing{};
+    std::optional<ElectrochemistrySource> source{};
+    std::optional<ElectrochemistryCalculation> calculation{};
+    std::optional<std::vector<ElectrochemistryFit>> fits{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        codec::put(out, "origin", origin);
+        if (out.has("technique")) throw std::invalid_argument("use the typed field, not extra: technique");
+        if (technique) codec::put(out, "technique", *technique);
+        if (out.has("technique_label")) throw std::invalid_argument("use the typed field, not extra: technique_label");
+        if (technique_label) codec::put(out, "technique_label", *technique_label);
+        if (out.has("axis")) throw std::invalid_argument("use the typed field, not extra: axis");
+        codec::put(out, "axis", axis);
+        if (out.has("value")) throw std::invalid_argument("use the typed field, not extra: value");
+        codec::put(out, "value", value);
+        if (out.has("x")) throw std::invalid_argument("use the typed field, not extra: x");
+        codec::put(out, "x", x);
+        if (out.has("y")) throw std::invalid_argument("use the typed field, not extra: y");
+        codec::put(out, "y", y);
+        if (out.has("uncertainties")) throw std::invalid_argument("use the typed field, not extra: uncertainties");
+        if (uncertainties) codec::put(out, "uncertainties", *uncertainties);
+        if (out.has("reference")) throw std::invalid_argument("use the typed field, not extra: reference");
+        if (reference) codec::put(out, "reference", *reference);
+        if (out.has("conditions")) throw std::invalid_argument("use the typed field, not extra: conditions");
+        if (conditions) codec::put(out, "conditions", *conditions);
+        if (out.has("settings")) throw std::invalid_argument("use the typed field, not extra: settings");
+        if (settings) codec::put(out, "settings", *settings);
+        if (out.has("processing")) throw std::invalid_argument("use the typed field, not extra: processing");
+        if (processing) codec::put(out, "processing", *processing);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        if (source) codec::put(out, "source", *source);
+        if (out.has("calculation")) throw std::invalid_argument("use the typed field, not extra: calculation");
+        if (calculation) codec::put(out, "calculation", *calculation);
+        if (out.has("fits")) throw std::invalid_argument("use the typed field, not extra: fits");
+        if (fits) codec::put(out, "fits", *fits);
+        return out;
+    }
+    static ElectrochemistrySeriesPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistrySeriesPayload out;
+        out.origin = codec::get<std::string>(j, "origin");
+        if (j.has("technique")) out.technique.emplace(codec::get<std::string>(j, "technique"));
+        if (j.has("technique_label")) out.technique_label.emplace(codec::get<std::string>(j, "technique_label"));
+        out.axis = codec::get<ElectrochemistrySeriesPayloadAxis>(j, "axis");
+        out.value = codec::get<ElectrochemistrySeriesPayloadValue>(j, "value");
+        out.x = codec::get<std::vector<double>>(j, "x");
+        out.y = codec::get<std::vector<double>>(j, "y");
+        if (j.has("uncertainties")) out.uncertainties.emplace(codec::get<std::vector<double>>(j, "uncertainties"));
+        if (j.has("reference")) out.reference.emplace(codec::get<ElectrochemistryReference>(j, "reference"));
+        if (j.has("conditions")) out.conditions.emplace(codec::get<ElectrochemistryConditions>(j, "conditions"));
+        if (j.has("settings")) out.settings.emplace(codec::get<ElectrochemistrySeriesPayloadSettings>(j, "settings"));
+        if (j.has("processing")) out.processing.emplace(codec::get<ElectrochemistryProcessing>(j, "processing"));
+        if (j.has("source")) out.source.emplace(codec::get<ElectrochemistrySource>(j, "source"));
+        if (j.has("calculation")) out.calculation.emplace(codec::get<ElectrochemistryCalculation>(j, "calculation"));
+        if (j.has("fits")) out.fits.emplace(codec::get<std::vector<ElectrochemistryFit>>(j, "fits"));
+        for (const auto& kv : j.items()) if (kv.first != "origin" && kv.first != "technique" && kv.first != "technique_label" && kv.first != "axis" && kv.first != "value" && kv.first != "x" && kv.first != "y" && kv.first != "uncertainties" && kv.first != "reference" && kv.first != "conditions" && kv.first != "settings" && kv.first != "processing" && kv.first != "source" && kv.first != "calculation" && kv.first != "fits") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryImpedancePayloadImpedance {
+    std::string quantity{};
+    std::string imaginary_convention{};
+    std::optional<ElectrochemistryNormalization> normalization{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("imaginary_convention")) throw std::invalid_argument("use the typed field, not extra: imaginary_convention");
+        codec::put(out, "imaginary_convention", imaginary_convention);
+        if (out.has("normalization")) throw std::invalid_argument("use the typed field, not extra: normalization");
+        if (normalization) codec::put(out, "normalization", *normalization);
+        return out;
+    }
+    static ElectrochemistryImpedancePayloadImpedance from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryImpedancePayloadImpedance out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        out.imaginary_convention = codec::get<std::string>(j, "imaginary_convention");
+        if (j.has("normalization")) out.normalization.emplace(codec::get<ElectrochemistryNormalization>(j, "normalization"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "imaginary_convention" && kv.first != "normalization") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryImpedancePayloadPerturbation {
+    std::string mode{};
+    std::optional<std::optional<double>> amplitude_v{};
+    std::optional<std::optional<double>> amplitude_a{};
+    std::optional<std::string> amplitude_convention{};
+    std::optional<std::optional<double>> dc_potential_v{};
+    std::optional<std::optional<double>> dc_current_a{};
+    std::optional<bool> at_open_circuit{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("mode")) throw std::invalid_argument("use the typed field, not extra: mode");
+        codec::put(out, "mode", mode);
+        if (out.has("amplitude_v")) throw std::invalid_argument("use the typed field, not extra: amplitude_v");
+        if (amplitude_v) codec::put(out, "amplitude_v", *amplitude_v);
+        if (out.has("amplitude_a")) throw std::invalid_argument("use the typed field, not extra: amplitude_a");
+        if (amplitude_a) codec::put(out, "amplitude_a", *amplitude_a);
+        if (out.has("amplitude_convention")) throw std::invalid_argument("use the typed field, not extra: amplitude_convention");
+        if (amplitude_convention) codec::put(out, "amplitude_convention", *amplitude_convention);
+        if (out.has("dc_potential_v")) throw std::invalid_argument("use the typed field, not extra: dc_potential_v");
+        if (dc_potential_v) codec::put(out, "dc_potential_v", *dc_potential_v);
+        if (out.has("dc_current_a")) throw std::invalid_argument("use the typed field, not extra: dc_current_a");
+        if (dc_current_a) codec::put(out, "dc_current_a", *dc_current_a);
+        if (out.has("at_open_circuit")) throw std::invalid_argument("use the typed field, not extra: at_open_circuit");
+        if (at_open_circuit) codec::put(out, "at_open_circuit", *at_open_circuit);
+        return out;
+    }
+    static ElectrochemistryImpedancePayloadPerturbation from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryImpedancePayloadPerturbation out;
+        out.mode = codec::get<std::string>(j, "mode");
+        if (j.has("amplitude_v")) out.amplitude_v.emplace(codec::get<std::optional<double>>(j, "amplitude_v"));
+        if (j.has("amplitude_a")) out.amplitude_a.emplace(codec::get<std::optional<double>>(j, "amplitude_a"));
+        if (j.has("amplitude_convention")) out.amplitude_convention.emplace(codec::get<std::string>(j, "amplitude_convention"));
+        if (j.has("dc_potential_v")) out.dc_potential_v.emplace(codec::get<std::optional<double>>(j, "dc_potential_v"));
+        if (j.has("dc_current_a")) out.dc_current_a.emplace(codec::get<std::optional<double>>(j, "dc_current_a"));
+        if (j.has("at_open_circuit")) out.at_open_circuit.emplace(codec::get<bool>(j, "at_open_circuit"));
+        for (const auto& kv : j.items()) if (kv.first != "mode" && kv.first != "amplitude_v" && kv.first != "amplitude_a" && kv.first != "amplitude_convention" && kv.first != "dc_potential_v" && kv.first != "dc_current_a" && kv.first != "at_open_circuit") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct ElectrochemistryImpedancePayload {
+    std::string origin{};
+    ElectrochemistryImpedancePayloadImpedance impedance{};
+    std::vector<double> frequencies_hz{};
+    std::vector<double> z_real{};
+    std::vector<double> z_imaginary{};
+    std::optional<ElectrochemistryImpedancePayloadPerturbation> perturbation{};
+    std::optional<ElectrochemistryReference> reference{};
+    std::optional<ElectrochemistryConditions> conditions{};
+    std::optional<ElectrochemistryProcessing> processing{};
+    std::optional<ElectrochemistrySource> source{};
+    std::optional<ElectrochemistryCalculation> calculation{};
+    std::optional<std::vector<ElectrochemistryFit>> fits{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        codec::put(out, "origin", origin);
+        if (out.has("impedance")) throw std::invalid_argument("use the typed field, not extra: impedance");
+        codec::put(out, "impedance", impedance);
+        if (out.has("frequencies_hz")) throw std::invalid_argument("use the typed field, not extra: frequencies_hz");
+        codec::put(out, "frequencies_hz", frequencies_hz);
+        if (out.has("z_real")) throw std::invalid_argument("use the typed field, not extra: z_real");
+        codec::put(out, "z_real", z_real);
+        if (out.has("z_imaginary")) throw std::invalid_argument("use the typed field, not extra: z_imaginary");
+        codec::put(out, "z_imaginary", z_imaginary);
+        if (out.has("perturbation")) throw std::invalid_argument("use the typed field, not extra: perturbation");
+        if (perturbation) codec::put(out, "perturbation", *perturbation);
+        if (out.has("reference")) throw std::invalid_argument("use the typed field, not extra: reference");
+        if (reference) codec::put(out, "reference", *reference);
+        if (out.has("conditions")) throw std::invalid_argument("use the typed field, not extra: conditions");
+        if (conditions) codec::put(out, "conditions", *conditions);
+        if (out.has("processing")) throw std::invalid_argument("use the typed field, not extra: processing");
+        if (processing) codec::put(out, "processing", *processing);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        if (source) codec::put(out, "source", *source);
+        if (out.has("calculation")) throw std::invalid_argument("use the typed field, not extra: calculation");
+        if (calculation) codec::put(out, "calculation", *calculation);
+        if (out.has("fits")) throw std::invalid_argument("use the typed field, not extra: fits");
+        if (fits) codec::put(out, "fits", *fits);
+        return out;
+    }
+    static ElectrochemistryImpedancePayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        ElectrochemistryImpedancePayload out;
+        out.origin = codec::get<std::string>(j, "origin");
+        out.impedance = codec::get<ElectrochemistryImpedancePayloadImpedance>(j, "impedance");
+        out.frequencies_hz = codec::get<std::vector<double>>(j, "frequencies_hz");
+        out.z_real = codec::get<std::vector<double>>(j, "z_real");
+        out.z_imaginary = codec::get<std::vector<double>>(j, "z_imaginary");
+        if (j.has("perturbation")) out.perturbation.emplace(codec::get<ElectrochemistryImpedancePayloadPerturbation>(j, "perturbation"));
+        if (j.has("reference")) out.reference.emplace(codec::get<ElectrochemistryReference>(j, "reference"));
+        if (j.has("conditions")) out.conditions.emplace(codec::get<ElectrochemistryConditions>(j, "conditions"));
+        if (j.has("processing")) out.processing.emplace(codec::get<ElectrochemistryProcessing>(j, "processing"));
+        if (j.has("source")) out.source.emplace(codec::get<ElectrochemistrySource>(j, "source"));
+        if (j.has("calculation")) out.calculation.emplace(codec::get<ElectrochemistryCalculation>(j, "calculation"));
+        if (j.has("fits")) out.fits.emplace(codec::get<std::vector<ElectrochemistryFit>>(j, "fits"));
+        for (const auto& kv : j.items()) if (kv.first != "origin" && kv.first != "impedance" && kv.first != "frequencies_hz" && kv.first != "z_real" && kv.first != "z_imaginary" && kv.first != "perturbation" && kv.first != "reference" && kv.first != "conditions" && kv.first != "processing" && kv.first != "source" && kv.first != "calculation" && kv.first != "fits") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -7505,6 +8269,42 @@ struct PoresSizeDistribution : SectionFields {
     }
 };
 
+struct ElectrochemistrySeries : SectionFields {
+    static constexpr std::string_view kind = "electrochemistry.series";
+    ElectrochemistrySeries() { id = "electrochemistry_series"; }
+    ElectrochemistrySeriesPayload series{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"series", codec::Value<ElectrochemistrySeriesPayload>::encode(series)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static ElectrochemistrySeries from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        ElectrochemistrySeries out; out.load(section);
+        out.series = codec::Value<ElectrochemistrySeriesPayload>::decode(reader.json(section, "series"));
+        return out;
+    }
+};
+
+struct ElectrochemistryImpedance : SectionFields {
+    static constexpr std::string_view kind = "electrochemistry.impedance";
+    ElectrochemistryImpedance() { id = "electrochemistry_impedance"; }
+    ElectrochemistryImpedancePayload impedance{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"impedance", codec::Value<ElectrochemistryImpedancePayload>::encode(impedance)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static ElectrochemistryImpedance from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        ElectrochemistryImpedance out; out.load(section);
+        out.impedance = codec::Value<ElectrochemistryImpedancePayload>::decode(reader.json(section, "impedance"));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -7572,6 +8372,8 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "pores.summary") return writer.add(PoresSummary::from_section(reader, section));
     if (*section.kind == "pores.network") return writer.add(PoresNetwork::from_section(reader, section));
     if (*section.kind == "pores.size_distribution") return writer.add(PoresSizeDistribution::from_section(reader, section));
+    if (*section.kind == "electrochemistry.series") return writer.add(ElectrochemistrySeries::from_section(reader, section));
+    if (*section.kind == "electrochemistry.impedance") return writer.add(ElectrochemistryImpedance::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

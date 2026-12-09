@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_no_y.qvf",
+  "description": "An electrochemistry.series payload without y: a series states its y values (spec \u00a7 5.19).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

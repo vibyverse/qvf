@@ -7,8 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use qvf::kinds::{
-    AnyKind, DiffractionPowder, DiffractionReflections, ExcitedStates, PoresNetwork, PoresSizeDistribution, PoresSummary,
-    SpectraIR, SpectraNMR, Structure, Trajectory, VolumeDensity, WavefunctionGTO,
+    AnyKind, DiffractionPowder, DiffractionReflections, ElectrochemistryImpedance, ElectrochemistrySeries, ExcitedStates,
+    PoresNetwork, PoresSizeDistribution, PoresSummary, SpectraIR, SpectraNMR, Structure, Trajectory, VolumeDensity,
+    WavefunctionGTO,
 };
 use qvf::{validate_bytes, Code, Reader, Section, Severity, Source, TypedKind, ValidateOptions, Writer, WriterOptions};
 use serde_json::{Map, Value};
@@ -299,4 +300,67 @@ fn pore_summaries_networks_and_distributions() {
     let d = partial.summary.diameters.unwrap();
     assert!(d.largest_included_angstrom.is_some() && d.largest_free_angstrom.is_none());
     assert!(partial.summary.volumes.is_none() && partial.summary.surface_areas.is_none());
+}
+
+/// Electrochemistry (spec § 5.19): the typed series and impedance spectrum.
+#[test]
+fn electrochemical_series_and_impedance_spectra() {
+    let r = archive("electrochemistry_voltammogram_measured.qvf");
+    let cv: ElectrochemistrySeries = r.get("cv_rhe").unwrap();
+    assert_eq!(ElectrochemistrySeries::KIND, "electrochemistry.series");
+    assert_eq!((cv.series.origin.as_str(), cv.series.technique.as_deref()), ("measured", Some("cyclic_voltammetry")));
+    assert_eq!(cv.series.axis.quantity, "potential");
+    assert_eq!(cv.series.value.quantity, "current_density");
+    assert_eq!(cv.series.value.sign_convention.as_deref(), Some("anodic_positive"));
+    assert_eq!(cv.series.value.normalization.as_ref().unwrap().basis, "geometric_area");
+    assert_eq!((cv.series.x.len(), cv.series.y.len()), (81, 81));
+    assert!(cv.series.y[20] > 0.0 && cv.series.y[60] < 0.0);
+    let reference = cv.series.reference.as_ref().unwrap();
+    assert_eq!(reference.electrode, "rhe");
+    assert_eq!(reference.converted_from.as_ref().unwrap().electrode, "ag_agcl");
+    let conditions = cv.series.conditions.as_ref().unwrap();
+    // A number, an explicit unknown (null) and a condition that is not stated.
+    assert_eq!(conditions.ph, Some(Some(7.0)));
+    assert_eq!(conditions.analyte_concentration_mol_per_l, Some(None));
+    assert_eq!(conditions.rotation_rate_rpm, Some(Some(0.0)));
+    assert_eq!(cv.series.settings.as_ref().unwrap().scan_rate_v_per_s, Some(Some(0.05)));
+    assert!(cv.series.source.is_some() && cv.series.calculation.is_none());
+    let transient: ElectrochemistrySeries = r.get("transient").unwrap();
+    assert_eq!((transient.series.axis.quantity.as_str(), transient.series.value.quantity.as_str()), ("time", "current"));
+    assert_eq!(transient.series.conditions.as_ref().unwrap().ph, Some(None));
+    assert_eq!(transient.series.conditions.as_ref().unwrap().solvent, None);
+
+    let r = archive("electrochemistry_peak_potential_ph.qvf");
+    let peak: ElectrochemistrySeries = r.get("peak_potential").unwrap();
+    let equilibrium: ElectrochemistrySeries = r.get("equilibrium_potential").unwrap();
+    assert_eq!(peak.series.value.potential_kind.as_deref(), Some("peak"));
+    assert_eq!(equilibrium.series.value.potential_kind.as_deref(), Some("equilibrium"));
+    assert_eq!((peak.series.origin.as_str(), equilibrium.series.origin.as_str()), ("measured", "calculated"));
+    assert_eq!(peak.series.reference.as_ref().unwrap().filling_solution.as_deref(), Some("3 M KCl"));
+    assert_eq!(equilibrium.fields.structure_ref.as_deref(), Some("structure_adsorbate"));
+    let fit = &peak.series.fits.as_ref().unwrap()[0];
+    assert_eq!((fit.model.as_str(), fit.origin.as_str(), fit.parameters.len()), ("linear", "producer", 2));
+    assert_eq!((fit.range.min, fit.range.max), (Some(2.7), Some(9.0)));
+    assert!(fit.parameters[0].value < 0.0 && fit.parameters[0].unit == "V/pH");
+    let placed = equilibrium.series.calculation.unwrap().potential_reference.unwrap();
+    assert_eq!((placed.model.as_str(), placed.absolute_potential_v), ("absolute_potential", Some(4.44)));
+
+    let r = archive("electrochemistry_impedance.qvf");
+    let fitted: ElectrochemistryImpedance = r.get("impedance_fitted").unwrap();
+    assert_eq!(ElectrochemistryImpedance::KIND, "electrochemistry.impedance");
+    assert_eq!(fitted.impedance.impedance.imaginary_convention, "minus_im_z");
+    assert_eq!(fitted.impedance.frequencies_hz.len(), fitted.impedance.z_imaginary.len());
+    assert!(fitted.impedance.z_imaginary.iter().all(|v| *v > 0.0));
+    let circuit = &fitted.impedance.fits.as_ref().unwrap()[0];
+    assert_eq!(circuit.circuit.as_deref(), Some("R(C(RW))"));
+    assert_eq!(circuit.parameters[3].fixed, Some(true));
+    let model: ElectrochemistryImpedance = r.get("impedance_model").unwrap();
+    assert_eq!(model.impedance.impedance.imaginary_convention, "im_z");
+    assert!(model.impedance.z_imaginary.iter().all(|v| *v < 0.0));
+    assert!(model.impedance.fits.is_none() && model.impedance.perturbation.is_none());
+    // The two sections hold one circuit: -Z'' in ohm, and Z'' times 0.5 cm².
+    assert!((fitted.impedance.z_imaginary[15] + 2.0 * model.impedance.z_imaginary[15]).abs() < 1e-5);
+    let digitized: ElectrochemistryImpedance = r.get("impedance_digitized").unwrap();
+    assert_eq!(digitized.impedance.perturbation.unwrap().amplitude_v, Some(None));
+    assert_eq!(digitized.impedance.source.unwrap().digitized, Some(true));
 }

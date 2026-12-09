@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_unknown_key.qvf",
+  "description": "An electrochemistry.series with the scan rate in a root key 'scan_rate'; the strict payload takes it in settings.scan_rate_v_per_s only. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

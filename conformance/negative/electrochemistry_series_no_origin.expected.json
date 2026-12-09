@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_no_origin.qvf",
+  "description": "An electrochemistry.series payload without origin: a series states whether it was measured or calculated (spec \u00a7 5.19).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

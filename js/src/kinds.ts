@@ -69,6 +69,8 @@ export const CANONICAL_KINDS: readonly string[] = [
   "pores.summary",
   "pores.network",
   "pores.size_distribution",
+  "electrochemistry.series",
+  "electrochemistry.impedance",
 ];
 
 /** The `qvf_version` values a consumer opens (registry `readable_versions`). */

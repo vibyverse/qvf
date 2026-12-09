@@ -3228,6 +3228,435 @@ _pores_case(
     "(spec § 5.18).")
 
 
+# Electrochemistry (spec § 5.19). Each case changes one thing in a valid
+# electrochemistry.series or electrochemistry.impedance payload.
+
+def _series_ok() -> dict:
+    return {"origin": "calculated",
+            "axis": {"quantity": "potential"},
+            "value": {"quantity": "current_density",
+                      "sign_convention": "anodic_positive",
+                      "normalization": {"basis": "geometric_area"}},
+            "x": [0.0, 0.1, 0.2],
+            "y": [0.0, 1.0e-4, 5.0e-4],
+            "reference": {"electrode": "she"},
+            "calculation": {"basis": "model"}}
+
+
+def _impedance_ok() -> dict:
+    return {"origin": "calculated",
+            "impedance": {"quantity": "impedance",
+                          "imaginary_convention": "im_z"},
+            "frequencies_hz": [1000.0, 100.0, 10.0],
+            "z_real": [10.5, 40.0, 105.0],
+            "z_imaginary": [-8.0, -45.0, -20.0],
+            "calculation": {"basis": "model"}}
+
+
+_ECHEM_CASE = {
+    "electrochemistry.series": ("series", "series", _series_ok),
+    "electrochemistry.impedance": ("impedance", "impedance", _impedance_ok),
+}
+
+
+def _echem_case(name: str, kind: str, edit: Callable[[dict], Any],
+                description: str) -> None:
+    """Register the case ``name``: the valid payload of ``kind`` after
+    ``edit``. Every case is an ``E_PAYLOAD_SCHEMA`` error."""
+    def build_case():
+        sid, role, valid = _ECHEM_CASE[kind]
+        payload = valid()
+        edit(payload)
+        a = _payload_case(kind, sid, role, payload)
+        return (a.to_bytes(), description, _err("E_PAYLOAD_SCHEMA"), None)
+    CASES[name] = build_case
+
+
+def _measured_series(p: dict) -> None:
+    p["origin"] = "measured"
+    del p["calculation"]
+    p["technique"] = "steady_state_polarization"
+    p["processing"] = {"state": "raw"}
+    p["source"] = {"description": "synthetic conformance data"}
+
+
+def _measured_impedance(p: dict) -> None:
+    p["origin"] = "measured"
+    del p["calculation"]
+    p["perturbation"] = {"mode": "potentiostatic", "amplitude_v": 0.01}
+    p["processing"] = {"state": "raw"}
+    p["source"] = {"description": "synthetic conformance data"}
+
+
+def _potential_value(p: dict) -> None:
+    p["axis"] = {"quantity": "ph"}
+    p["value"] = {"quantity": "potential", "potential_kind": "peak"}
+
+
+def _echem_fit(**changes: Any) -> dict:
+    fit = {"model": "linear", "origin": "producer",
+           "expression": "y = a * x + b",
+           "parameters": [{"name": "a", "value": 2.5e-3, "unit": "A/(cm2 V)"},
+                          {"name": "b", "value": 0.0, "unit": "A/cm2"}],
+           "range": {"min": 0.0, "max": 0.2}}
+    fit.update(changes)
+    return {k: v for k, v in fit.items() if v is not None}
+
+
+_ES, _EI = "electrochemistry.series", "electrochemistry.impedance"
+for _key, _why in (
+        ("origin", "whether it was measured or calculated"),
+        ("axis", "what its x values are"),
+        ("value", "what its y values are"),
+        ("x", "its x values"),
+        ("y", "its y values")):
+    _echem_case(
+        f"electrochemistry_series_no_{_key}", _ES,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"An electrochemistry.series payload without {_key}: a series "
+        f"states {_why} (spec § 5.19).")
+for _name, _change, _text in (
+    ("origin_unknown", lambda p: p.update(origin="simulated"),
+     "An electrochemistry.series origin 'simulated'; the origin is measured "
+     "or calculated."),
+    ("measured_no_source",
+     _edit(_measured_series, lambda p: p.pop("source")),
+     "A measured electrochemistry.series without its source."),
+    ("measured_no_technique",
+     _edit(_measured_series, lambda p: p.pop("technique")),
+     "A measured electrochemistry.series that does not name its technique."),
+    ("measured_no_processing",
+     _edit(_measured_series, lambda p: p.pop("processing")),
+     "A measured electrochemistry.series that does not say how its values "
+     "were treated; a source that does not say is written as the state "
+     "'unknown'."),
+    ("measured_with_calculation",
+     _edit(_measured_series,
+           lambda p: p.update(calculation={"basis": "model"})),
+     "A measured electrochemistry.series that carries a calculation."),
+    ("calculated_no_calculation", lambda p: p.pop("calculation"),
+     "A calculated electrochemistry.series that does not say what it was "
+     "calculated from."),
+    ("calculation_no_basis",
+     lambda p: p.update(calculation={"method": "Butler-Volmer"}),
+     "An electrochemistry.series calculation without its basis: first "
+     "principles, a model, or a fit to measured data."),
+    ("source_empty",
+     _edit(_measured_series,
+           lambda p: p.update(source={"locator": "Figure 3b"})),
+     "A measured electrochemistry.series whose source gives a figure but no "
+     "DOI, data set, citation or description."),
+    ("no_reference", lambda p: p.pop("reference"),
+     "An electrochemistry.series against the potential without a reference "
+     "electrode: a potential means nothing without its reference."),
+    ("potential_value_no_reference",
+     _edit(_potential_value, lambda p: p.pop("reference")),
+     "An electrochemistry.series of peak potentials against the pH without "
+     "a reference electrode."),
+    ("applied_potential_no_reference",
+     lambda p: (p.update(axis={"quantity": "time"},
+                         settings={"applied_potential_v": 0.5}),
+                p.pop("reference")),
+     "An electrochemistry.series against the time with an applied potential "
+     "of 0.5 V and no reference electrode."),
+    ("reference_electrode_unknown",
+     lambda p: p.update(reference={"electrode": "nhe"}),
+     "An electrochemistry.series reference electrode 'nhe', which the list "
+     "does not hold; a potential against the normal hydrogen electrode is "
+     "written she with a label."),
+    ("reference_other_no_label",
+     lambda p: p.update(reference={"electrode": "other"}),
+     "An electrochemistry.series against an 'other' reference electrode "
+     "that no label names."),
+    ("rhe_no_ph", lambda p: p.update(reference={"electrode": "rhe"}),
+     "An electrochemistry.series against the reversible hydrogen electrode "
+     "with no pH, no record of a conversion and no pH axis: an RHE "
+     "potential depends on the pH."),
+    ("rhe_ph_unknown",
+     lambda p: p.update(reference={"electrode": "rhe"},
+                        conditions={"ph": None}),
+     "An electrochemistry.series against the reversible hydrogen electrode "
+     "whose pH is null (unknown); the RHE scale needs the number or the "
+     "record of the conversion."),
+    ("no_sign_convention", lambda p: p["value"].pop("sign_convention"),
+     "An electrochemistry.series current density that does not declare "
+     "whether anodic or cathodic currents are positive; the sign convention "
+     "is declared, not assumed."),
+    ("sign_convention_unknown",
+     lambda p: p["value"].update(sign_convention="iupac"),
+     "An electrochemistry.series sign convention 'iupac'; the convention is "
+     "anodic_positive or cathodic_positive."),
+    ("sign_convention_on_potential",
+     _edit(_potential_value,
+           lambda p: p["value"].update(sign_convention="anodic_positive")),
+     "An electrochemistry.series of potentials that carries the sign "
+     "convention of a current."),
+    ("potential_no_kind",
+     _edit(_potential_value, lambda p: p["value"].pop("potential_kind")),
+     "An electrochemistry.series of potentials that does not say which "
+     "potential they are: a peak potential is not an equilibrium potential, "
+     "so the kind is required."),
+    ("potential_kind_unknown",
+     _edit(_potential_value,
+           lambda p: p["value"].update(potential_kind="oxidation")),
+     "An electrochemistry.series potential kind 'oxidation'; the kind is "
+     "one of peak, half_wave, formal, equilibrium, onset and other."),
+    ("potential_kind_on_current",
+     lambda p: p["value"].update(potential_kind="peak"),
+     "An electrochemistry.series current density that carries a potential "
+     "kind."),
+    ("onset_no_definition",
+     _edit(_potential_value,
+           lambda p: p["value"].update(potential_kind="onset")),
+     "An electrochemistry.series of onset potentials without the criterion "
+     "that defines the onset."),
+    ("current_density_no_normalization",
+     lambda p: p["value"].pop("normalization"),
+     "An electrochemistry.series current density that does not name the "
+     "area it was divided by."),
+    ("current_density_mass_basis",
+     lambda p: p["value"].update(normalization={"basis": "mass"}),
+     "An electrochemistry.series current density, a current per area, "
+     "whose normalization names a mass."),
+    ("current_per_mass_area_basis",
+     lambda p: p["value"].update(quantity="current_per_mass"),
+     "An electrochemistry.series current per mass whose normalization names "
+     "an area."),
+    ("current_with_normalization",
+     lambda p: p["value"].update(quantity="current"),
+     "An electrochemistry.series current in ampere that carries a "
+     "normalization."),
+    ("normalization_area_not_positive",
+     lambda p: p["value"]["normalization"].update(area_cm2=0.0),
+     "An electrochemistry.series normalization with an area of zero."),
+    ("value_quantity_unknown",
+     lambda p: p["value"].update(quantity="impedance"),
+     "An electrochemistry.series value quantity 'impedance'; an impedance "
+     "spectrum is the kind electrochemistry.impedance."),
+    ("axis_unknown", lambda p: p.update(axis={"quantity": "frequency"}),
+     "An electrochemistry.series axis quantity 'frequency'; the axis is one "
+     "of potential, time, ph, scan_rate, concentration and temperature."),
+    ("concentration_no_species",
+     lambda p: p.update(axis={"quantity": "concentration"}),
+     "An electrochemistry.series against a concentration that does not name "
+     "the species."),
+    ("cv_no_scan_rate",
+     _edit(_measured_series,
+           lambda p: p.update(technique="cyclic_voltammetry")),
+     "A cyclic voltammogram without its scan rate; an unknown scan rate is "
+     "written as null."),
+    ("swv_no_frequency",
+     _edit(_measured_series,
+           lambda p: p.update(technique="square_wave_voltammetry",
+                              settings={"amplitude_v": 0.025,
+                                        "step_potential_v": 0.004})),
+     "A square-wave voltammogram that gives its amplitude and step but not "
+     "its frequency; an unknown frequency is written as null."),
+    ("chronoamperometry_no_applied_potential",
+     _edit(_measured_series,
+           lambda p: p.update(technique="chronoamperometry",
+                              axis={"quantity": "time"}, settings={})),
+     "A chronoamperometry trace without the applied potential; an unknown "
+     "one is written as null."),
+    ("scan_rate_not_positive",
+     lambda p: p.update(settings={"scan_rate_v_per_s": 0.0}),
+     "An electrochemistry.series scan rate of zero."),
+    ("setting_unknown_as_text",
+     lambda p: p.update(settings={"scan_rate_v_per_s": "unknown"}),
+     "An electrochemistry.series scan rate given as the text 'unknown'; an "
+     "unknown value is null."),
+    ("technique_other_no_label",
+     _edit(_measured_series, lambda p: p.update(technique="other")),
+     "An electrochemistry.series of an 'other' technique that no "
+     "technique_label names."),
+    ("processed_no_steps",
+     lambda p: p.update(processing={"state": "processed"}),
+     "A processed electrochemistry.series that does not list its processing "
+     "steps."),
+    ("raw_with_steps",
+     lambda p: p.update(processing={"state": "raw", "steps": [
+         {"type": "smoothing"}]}),
+     "An electrochemistry.series declared raw that lists a processing "
+     "step."),
+    ("first_principles_no_potential_reference",
+     _edit(_potential_value,
+           lambda p: p.update(calculation={"basis": "first_principles"})),
+     "A potential calculated from first principles that does not record "
+     "how it was placed on the scale of its reference electrode."),
+    ("absolute_potential_no_value",
+     _edit(_potential_value,
+           lambda p: p.update(calculation={
+               "basis": "first_principles",
+               "potential_reference": {"model": "absolute_potential"}})),
+     "A potential calculated with an absolute reference potential that it "
+     "does not give; published values differ."),
+    ("fit_no_expression",
+     lambda p: p.update(fits=[_echem_fit(expression=None)]),
+     "An electrochemistry.series fit without its expression: a fit states "
+     "its definition."),
+    ("fit_no_range", lambda p: p.update(fits=[_echem_fit(range=None)]),
+     "An electrochemistry.series fit without the range it was fitted over; "
+     "unknown bounds are written as null."),
+    ("fit_no_origin", lambda p: p.update(fits=[_echem_fit(origin=None)]),
+     "An electrochemistry.series fit that does not say whether its source "
+     "reported it or the producer made it."),
+    ("fit_parameter_no_unit",
+     lambda p: p.update(fits=[_echem_fit(
+         parameters=[{"name": "a", "value": 2.5e-3}])]),
+     "An electrochemistry.series fit parameter without its unit."),
+    ("fit_no_parameters",
+     lambda p: p.update(fits=[_echem_fit(parameters=[])]),
+     "An electrochemistry.series fit with no parameters."),
+    ("fit_circuit_on_linear",
+     lambda p: p.update(fits=[_echem_fit(circuit="R(CR)")]),
+     "A linear electrochemistry.series fit that names an equivalent "
+     "circuit."),
+    ("length_mismatch", lambda p: p.update(y=[0.0, 1.0e-4]),
+     "An electrochemistry.series with three x values but two y values; the "
+     "arrays have one length."),
+    ("uncertainties_length_mismatch",
+     lambda p: p.update(uncertainties=[1.0e-6, 1.0e-6, 1.0e-6, 1.0e-6]),
+     "An electrochemistry.series with three points but four uncertainties; "
+     "the arrays have one length."),
+    ("unknown_key", lambda p: p.update(scan_rate=0.05),
+     "An electrochemistry.series with the scan rate in a root key "
+     "'scan_rate'; the strict payload takes it in "
+     "settings.scan_rate_v_per_s only."),
+    ("conditions_unknown_key", lambda p: p.update(conditions={"pH": 7.0}),
+     "An electrochemistry.series whose conditions spell the pH 'pH'; the "
+     "strict object takes 'ph'."),
+    ("condition_unknown_as_text",
+     lambda p: p.update(conditions={"ph": "unknown"}),
+     "An electrochemistry.series pH given as the text 'unknown'; an unknown "
+     "condition is null."),
+):
+    _echem_case(f"electrochemistry_series_{_name}", _ES, _change,
+                _text + " (spec § 5.19)")
+
+for _key, _why in (
+        ("origin", "whether it was measured or calculated"),
+        ("impedance", "what its values are"),
+        ("frequencies_hz", "its frequencies"),
+        ("z_real", "its real parts"),
+        ("z_imaginary", "its imaginary parts")):
+    _echem_case(
+        f"electrochemistry_impedance_no_{_key}", _EI,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"An electrochemistry.impedance payload without {_key}: a spectrum "
+        f"states {_why} (spec § 5.19).")
+for _name, _change, _text in (
+    ("no_imaginary_convention",
+     lambda p: p["impedance"].pop("imaginary_convention"),
+     "An electrochemistry.impedance spectrum that does not declare whether "
+     "its imaginary part is Im Z or its negative; a Nyquist plot shows the "
+     "negative, so the sign is declared, not assumed."),
+    ("imaginary_convention_unknown",
+     lambda p: p["impedance"].update(imaginary_convention="nyquist"),
+     "An electrochemistry.impedance imaginary convention 'nyquist'; the "
+     "convention is im_z or minus_im_z."),
+    ("frequency_zero",
+     lambda p: p.update(frequencies_hz=[1000.0, 100.0, 0.0]),
+     "An electrochemistry.impedance spectrum with a frequency of zero; a "
+     "frequency is positive."),
+    ("frequency_negative",
+     lambda p: p.update(frequencies_hz=[1000.0, -100.0, 10.0]),
+     "An electrochemistry.impedance spectrum with a negative frequency."),
+    ("length_mismatch", lambda p: p.update(z_real=[10.5, 40.0]),
+     "An electrochemistry.impedance spectrum with three frequencies but two "
+     "real parts; the arrays have one length."),
+    ("imaginary_length_mismatch",
+     lambda p: p.update(z_imaginary=[-8.0, -45.0, -20.0, -3.0]),
+     "An electrochemistry.impedance spectrum with three frequencies but "
+     "four imaginary parts; the arrays have one length."),
+    ("measured_no_source",
+     _edit(_measured_impedance, lambda p: p.pop("source")),
+     "A measured electrochemistry.impedance spectrum without its source."),
+    ("measured_no_perturbation",
+     _edit(_measured_impedance, lambda p: p.pop("perturbation")),
+     "A measured electrochemistry.impedance spectrum without its "
+     "perturbation."),
+    ("measured_no_processing",
+     _edit(_measured_impedance, lambda p: p.pop("processing")),
+     "A measured electrochemistry.impedance spectrum that does not say how "
+     "its values were treated."),
+    ("measured_with_calculation",
+     _edit(_measured_impedance,
+           lambda p: p.update(calculation={"basis": "model"})),
+     "A measured electrochemistry.impedance spectrum that carries a "
+     "calculation."),
+    ("calculated_no_calculation", lambda p: p.pop("calculation"),
+     "A calculated electrochemistry.impedance spectrum that does not say "
+     "what it was calculated from."),
+    ("potentiostatic_no_amplitude",
+     _edit(_measured_impedance,
+           lambda p: p.update(perturbation={"mode": "potentiostatic"})),
+     "A potentiostatic electrochemistry.impedance spectrum without its "
+     "amplitude; an unknown amplitude is written as null."),
+    ("galvanostatic_no_amplitude",
+     _edit(_measured_impedance,
+           lambda p: p.update(perturbation={"mode": "galvanostatic",
+                                            "amplitude_v": 0.01})),
+     "A galvanostatic electrochemistry.impedance spectrum that gives an "
+     "amplitude in volts but none in ampere."),
+    ("perturbation_no_mode",
+     _edit(_measured_impedance,
+           lambda p: p.update(perturbation={"amplitude_v": 0.01})),
+     "An electrochemistry.impedance perturbation that does not say whether "
+     "it is potentiostatic or galvanostatic."),
+    ("dc_potential_no_reference",
+     _edit(_measured_impedance,
+           lambda p: p["perturbation"].update(dc_potential_v=0.25)),
+     "An electrochemistry.impedance spectrum at a bias of 0.25 V with no "
+     "reference electrode: a potential means nothing without its "
+     "reference."),
+    ("rhe_no_ph",
+     _edit(_measured_impedance,
+           lambda p: p["perturbation"].update(dc_potential_v=0.25),
+           lambda p: p.update(reference={"electrode": "rhe"})),
+     "An electrochemistry.impedance spectrum at a bias against the "
+     "reversible hydrogen electrode with no pH and no record of a "
+     "conversion."),
+    ("area_specific_no_normalization",
+     lambda p: p["impedance"].update(quantity="area_specific_impedance"),
+     "An area-specific electrochemistry.impedance spectrum that does not "
+     "name the area."),
+    ("area_specific_mass_basis",
+     lambda p: p["impedance"].update(quantity="area_specific_impedance",
+                                     normalization={"basis": "mass"}),
+     "An area-specific electrochemistry.impedance spectrum whose "
+     "normalization names a mass."),
+    ("plain_with_normalization",
+     lambda p: p["impedance"].update(
+         normalization={"basis": "geometric_area"}),
+     "An electrochemistry.impedance spectrum in ohm that carries a "
+     "normalization."),
+    ("quantity_unknown",
+     lambda p: p["impedance"].update(quantity="admittance"),
+     "An electrochemistry.impedance quantity 'admittance'; the quantity is "
+     "impedance or area_specific_impedance."),
+    ("unknown_key", lambda p: p.update(capacitance=[1.0e-5, 2.0e-5, 2.1e-5]),
+     "An electrochemistry.impedance spectrum with a root key 'capacitance'; "
+     "the strict payload has no derived quantities."),
+    ("fit_circuit_no_circuit",
+     lambda p: p.update(fits=[_echem_fit(model="equivalent_circuit")]),
+     "An equivalent-circuit fit of an electrochemistry.impedance spectrum "
+     "that does not name its circuit."),
+    ("fit_parameter_no_value",
+     lambda p: p.update(fits=[_echem_fit(
+         model="equivalent_circuit", circuit="R(CR)",
+         parameters=[{"name": "R_ct", "unit": "ohm"}])]),
+     "An equivalent-circuit fit of an electrochemistry.impedance spectrum "
+     "with an element that has no value."),
+    ("fit_model_unknown",
+     lambda p: p.update(fits=[_echem_fit(model="randles")]),
+     "An electrochemistry.impedance fit model 'randles'; the model is "
+     "linear, equivalent_circuit or other, and the circuit is named by "
+     "'circuit'."),
+):
+    _echem_case(f"electrochemistry_impedance_{_name}", _EI, _change,
+                _text + " (spec § 5.19)")
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

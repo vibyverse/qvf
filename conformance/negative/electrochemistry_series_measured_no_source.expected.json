@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_measured_no_source.qvf",
+  "description": "A measured electrochemistry.series without its source. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

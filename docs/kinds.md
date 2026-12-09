@@ -87,6 +87,8 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`pores.summary`](#kind-pores-summary)
 - [`pores.network`](#kind-pores-network)
 - [`pores.size_distribution`](#kind-pores-size-distribution)
+- [`electrochemistry.series`](#kind-electrochemistry-series)
+- [`electrochemistry.impedance`](#kind-electrochemistry-impedance)
 
 <a id="kind-structure"></a>
 
@@ -4197,6 +4199,161 @@ Manifest section:
 }
 ```
 
+<a id="kind-electrochemistry-series"></a>
+
+## `electrochemistry.series`
+
+Schema definition: `$defs/SectionElectrochemistrySeries`.
+
+One electrochemical series, measured or calculated: a current, a potential of a stated kind or a capacitance against the potential, the time, the pH, the scan rate, a concentration or the temperature, with its reference electrode, conditions, technique settings, processing and source in the JSON member `series`, whose payload is `#/$defs/ElectrochemistrySeriesPayload`. The section's `structure_ref` MAY name the structure a calculated series was calculated for, or the model a measured one is compared with. See QVF spec § 5.19 (Electrochemistry).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `series` | yes | json |  |  | [`ElectrochemistrySeriesPayload`](#def-electrochemistryseriespayload) |
+
+**Example** (from `conformance/corpus/electrochemistry_polarization_calculated.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "polarization",
+  "kind": "electrochemistry.series",
+  "label": "Butler-Volmer curve (synthetic)",
+  "members": {
+    "series": {
+      "path": "polarization/series.json",
+      "format": "json",
+      "sha256": "35eb9b101f1def98c5afb34d70eec1b6304e6b4afd1256be113315e99453763f",
+      "size": 3282
+    }
+  }
+}
+```
+
+`series` payload (`polarization/series.json`):
+
+```json
+{
+  "origin": "calculated",
+  "technique": "steady_state_polarization",
+  "axis": {"quantity": "potential"},
+  "value": {
+    "quantity": "current_density",
+    "sign_convention": "anodic_positive",
+    "normalization": {"basis": "geometric_area", "area_cm2": 1.0}
+  },
+  "x": [-0.3, -0.29, -0.28, "… 58 more"],
+  "y": [-0.343179345424, -0.28248922854, -0.232531508358, "… 58 more"],
+  "reference": {"electrode": "she"},
+  "conditions": {"temperature_k": 298.15},
+  "calculation": {
+    "basis": "model",
+    "method": "Butler-Volmer equation, j = j0 [exp(a F eta / RT) - exp(-(1 - a) F eta / RT)], with j0 = 1e-3 A/cm2, a = 0.5 and an equilibrium potential of 0 V",
+    "description": "generating model of a synthetic fixture"
+  },
+  "fits": [
+    {
+      "model": "linear",
+      "origin": "producer",
+      "expression": "eta = a + b * log10(|j| / (A/cm2))",
+      "parameters": [
+        {"…": "3 keys"},
+        {"…": "4 keys"}
+      ],
+      "range": {"min": 0.15, "max": 0.3},
+      "r_squared": 0.999999723,
+      "label": "Tafel line, anodic branch",
+      "description": "A straight line through the generated points of the anodic branch. It restates the generating model and determines no mechanism."
+    }
+  ]
+}
+```
+
+<a id="kind-electrochemistry-impedance"></a>
+
+## `electrochemistry.impedance`
+
+Schema definition: `$defs/SectionElectrochemistryImpedance`.
+
+One electrochemical impedance spectrum, measured or calculated: the real and imaginary parts of the impedance against the frequency, with the sign convention of the imaginary part, the perturbation, conditions, processing and source in the JSON member `impedance`, whose payload is `#/$defs/ElectrochemistryImpedancePayload`. See QVF spec § 5.19 (Electrochemistry).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `impedance` | yes | json |  |  | [`ElectrochemistryImpedancePayload`](#def-electrochemistryimpedancepayload) |
+
+**Example** (from `conformance/corpus/electrochemistry_impedance.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "impedance_fitted",
+  "kind": "electrochemistry.impedance",
+  "label": "spectrum with a reported circuit (synthetic)",
+  "members": {
+    "impedance": {
+      "path": "impedance_fitted/impedance.json",
+      "format": "json",
+      "sha256": "9f796729b52d59059baf8b53cc3a72bd9c65cb3b3ce6fbbffa88dcbc480606c1",
+      "size": 3193
+    }
+  }
+}
+```
+
+`impedance` payload (`impedance_fitted/impedance.json`):
+
+```json
+{
+  "origin": "measured",
+  "impedance": {"quantity": "impedance", "imaginary_convention": "minus_im_z"},
+  "frequencies_hz": [100000.0, 63095.7, 39810.7, "… 28 more"],
+  "z_real": [10.000063, 10.000159, 10.000399, "… 28 more"],
+  "z_imaginary": [0.079577, 0.126122, 0.199889, "… 28 more"],
+  "perturbation": {
+    "mode": "potentiostatic",
+    "amplitude_v": 0.01,
+    "amplitude_convention": "rms",
+    "dc_potential_v": 0.25
+  },
+  "reference": {"electrode": "sce"},
+  "conditions": {
+    "temperature_k": 298.15,
+    "electrolyte": "KCl",
+    "electrolyte_concentration_mol_per_l": 0.1
+  },
+  "processing": {"state": "raw"},
+  "source": {
+    "description": "Synthetic conformance data computed from a closed-form model; no instrument recorded these values."
+  },
+  "fits": [
+    {
+      "model": "equivalent_circuit",
+      "origin": "reported",
+      "circuit": "R(C(RW))",
+      "expression": "Z = R_s + 1 / (j w C_dl + 1 / (R_ct + sigma w^(-1/2) (1 - j)))",
+      "parameters": [
+        {"…": "4 keys"},
+        {"…": "4 keys"},
+        {"…": "4 keys"},
+        "… 1 more"
+      ],
+      "range": {"min": 0.1, "max": 100000.0},
+      "chi_squared": 0.0012,
+      "source": {
+        "description": "The circuit that generated this synthetic spectrum, with illustrative uncertainties."
+      },
+      "description": "A Randles circuit. Its element values are those of the circuit; no rate constant or exchange current is derived from them here."
+    }
+  ]
+}
+```
+
 ## Payload definitions
 
 The JSON payload definitions named in the member tables, in alphabetical order.
@@ -4414,6 +4571,55 @@ The JSON payload named by a `properties.electric` section's `properties` member:
 | `units` |  | object | Declared units, field name to unit name (QVF spec § 4.3 (Units and numeric conventions)): `dipole` is debye, `origin`, when it is a vector, bohr, `quadrupole` debye_angstrom, `octupole` debye_angstrom2, `polarizability` e2_bohr2_per_hartree and `hyperpolarizability` e3_bohr3_per_hartree2. v1 fixes them all, so a declaration only restates them; see QVF spec § 5.13 (Property kinds). |
 
 Fixed units: `dipole` = `debye`, `origin` = `bohr`, `quadrupole` = `debye_angstrom`, `octupole` = `debye_angstrom2`, `polarizability` = `e2_bohr2_per_hartree`, `hyperpolarizability` = `e3_bohr3_per_hartree2`.
+
+<a id="def-electrochemistryimpedancepayload"></a>
+
+### `ElectrochemistryImpedancePayload`
+
+Used by: [`electrochemistry.impedance`](#kind-electrochemistry-impedance).
+
+The JSON payload named by an `electrochemistry.impedance` section's `impedance` member: one impedance spectrum, measured or calculated, as the real and imaginary parts of the complex impedance at each frequency. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `frequencies_hz`, `z_real` and `z_imaginary` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.19 (Electrochemistry) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `origin` | yes | one of `"measured"` \| `"calculated"` | Whether the spectrum was measured on a cell or calculated. A measured spectrum carries `source`, `perturbation` and `processing`; a calculated one carries `calculation`. |
+| `impedance` | yes | object | What `z_real` and `z_imaginary` hold. |
+| `frequencies_hz` | yes | array[1..] of number | The frequency f = ω / 2π of each point, in Hz, in the order the points were recorded. |
+| `z_real` | yes | array[1..] of number | Z′ = Re Z at each frequency, in the unit `impedance.quantity` fixes. |
+| `z_imaginary` | yes | array[1..] of number | The imaginary part at each frequency, with the sign `impedance.imaginary_convention` declares, in the unit `impedance.quantity` fixes. |
+| `perturbation` |  | object | The excitation of the measurement. REQUIRED when `origin` is `measured`. An amplitude or a bias may be `null`: unknown, as in `ElectrochemistryConditions`. |
+| `reference` |  | [`ElectrochemistryReference`](#def-electrochemistryreference) | The reference electrode of `perturbation.dc_potential_v`. REQUIRED when that is a number. |
+| `conditions` |  | [`ElectrochemistryConditions`](#def-electrochemistryconditions) | The conditions of the experiment, or those the calculation refers to. |
+| `processing` |  | [`ElectrochemistryProcessing`](#def-electrochemistryprocessing) | How the values were treated. REQUIRED when `origin` is `measured`. |
+| `source` |  | [`ElectrochemistrySource`](#def-electrochemistrysource) | Where a measured spectrum comes from. REQUIRED when `origin` is `measured`. |
+| `calculation` |  | [`ElectrochemistryCalculation`](#def-electrochemistrycalculation) | What a calculated spectrum was calculated from. REQUIRED when `origin` is `calculated` and not allowed when it is `measured`. |
+| `fits` |  | array[1..] of [`ElectrochemistryFit`](#def-electrochemistryfit) | Fits to the spectrum, such as an equivalent circuit, each kept apart from the points. Absent means that no fit is recorded; it does not say that none was made. |
+
+<a id="def-electrochemistryseriespayload"></a>
+
+### `ElectrochemistrySeriesPayload`
+
+Used by: [`electrochemistry.series`](#kind-electrochemistry-series).
+
+The JSON payload named by an `electrochemistry.series` section's `series` member: one electrochemical series, measured or calculated, as y values against x values. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `x`, `y` and, when present, `uncertainties` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.19 (Electrochemistry) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `origin` | yes | one of `"measured"` \| `"calculated"` | Whether the series was measured on a cell or calculated. A measured series carries `source`, `technique` and `processing`; a calculated one carries `calculation`. |
+| `technique` |  | one of `"cyclic_voltammetry"` \| `"linear_sweep_voltammetry"` \| `"square_wave_voltammetry"` \| `"differential_pulse_voltammetry"` \| `"chronoamperometry"` \| `"steady_state_polarization"` \| `"other"` | The technique of the measurement, or the one a calculation models. REQUIRED when `origin` is `measured`. `other` is named by `technique_label`. |
+| `technique_label` |  | string | The technique as the source names it. REQUIRED when `technique` is `other`. |
+| `axis` | yes | object | What `x` holds. The quantity fixes the unit. |
+| `value` | yes | object | What `y` holds. The quantity fixes the unit. |
+| `x` | yes | array[1..] of number | The x values in the unit `axis.quantity` fixes, one per point. The points of a sweep stand in the order they were recorded, so a cyclic voltammogram runs out and back. |
+| `y` | yes | array[1..] of number | The y value at each `x` value, in the unit `value.quantity` fixes. |
+| `uncertainties` |  | array[1..] of number | Standard uncertainty of each `y` value, in the unit of `y`. |
+| `reference` |  | [`ElectrochemistryReference`](#def-electrochemistryreference) | The reference electrode of every potential of the payload. REQUIRED when the axis or the value is a potential, or `settings.applied_potential_v` is a number. |
+| `conditions` |  | [`ElectrochemistryConditions`](#def-electrochemistryconditions) | The conditions of the experiment, or those the calculation refers to. |
+| `settings` |  | object | The settings of the technique. A setting may be `null`: unknown, as in `ElectrochemistryConditions`. |
+| `processing` |  | [`ElectrochemistryProcessing`](#def-electrochemistryprocessing) | How the values were treated. REQUIRED when `origin` is `measured`. |
+| `source` |  | [`ElectrochemistrySource`](#def-electrochemistrysource) | Where a measured series comes from. REQUIRED when `origin` is `measured`. |
+| `calculation` |  | [`ElectrochemistryCalculation`](#def-electrochemistrycalculation) | What a calculated series was calculated from. REQUIRED when `origin` is `calculated` and not allowed when it is `measured`. |
+| `fits` |  | array[1..] of [`ElectrochemistryFit`](#def-electrochemistryfit) | Fits to the points of the series, each kept apart from the points. Absent means none is recorded. |
 
 <a id="def-energydecompositionpayload"></a>
 
@@ -5353,6 +5559,116 @@ One projection channel of a DOS, fat-band or phonon projection: the atom, shell 
 | `m` |  | integer | Component within a spherical shell, -l..l, as in QVF spec Appendix A.2. |
 | `spin` |  | integer | 0 (alpha) or 1 (beta) for a channel that is itself spin-resolved, which arises only in projections without a spin axis. |
 | `label` | yes | string | Display label, e.g. 'Fe-3d'. |
+
+<a id="def-electrochemistrycalculation"></a>
+
+### `ElectrochemistryCalculation`
+
+What a calculated electrochemical series or impedance spectrum was calculated from. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `basis` | yes | one of `"first_principles"` \| `"model"` \| `"fit"` | `first_principles`: from an electronic-structure or atomistic calculation, such as potentials from calculated free energies; `model`: from an analytic, kinetic or circuit model with chosen parameters; `fit`: a model evaluated with parameters fitted to measured data, so the values are not independent of that measurement. |
+| `method` |  | string | The method in words: level of theory, or the model and its parameters. |
+| `solvation` |  | string | The solvation treatment of a first-principles calculation. |
+| `potential_reference` |  | object | How a calculation placed its potentials on the scale `reference` names. |
+| `description` |  | string | Free-text account of the calculation. |
+
+<a id="def-electrochemistryconditions"></a>
+
+### `ElectrochemistryConditions`
+
+The conditions of an electrochemical experiment, or the conditions a calculation refers to. Every field is optional. A field may be `null`: that says the value is unknown (the producer looked for it and the source does not give it), which differs from an absent field (not stated). A condition that varies along the series is its axis and is not repeated here. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `ph` |  | number or null | pH of the electrolyte. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `temperature_k` |  | number or null | Temperature of the cell, or the temperature a calculation refers to, in kelvin. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `electrolyte` |  | string or null | The supporting electrolyte or buffer in words, e.g. 'phosphate buffer' or 'KOH'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `electrolyte_concentration_mol_per_l` |  | number or null | Concentration of the supporting electrolyte, in mol/L. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `solvent` |  | string or null | The solvent, e.g. 'water' or 'acetonitrile'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `analyte` |  | string or null | The electroactive species studied. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `analyte_concentration_mol_per_l` |  | number or null | Concentration of the analyte, in mol/L. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `working_electrode` |  | string or null | The working electrode: material, form and preparation. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `counter_electrode` |  | string or null | The counter electrode. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `atmosphere` |  | string or null | The gas the electrolyte was saturated or purged with, e.g. 'N2' or 'O2'. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+| `rotation_rate_rpm` |  | number or null | Rotation rate of a rotating electrode, in revolutions per minute; 0 for a stationary one. `null` says the value is unknown: the producer looked for it and the source does not give it. Absent means not stated. |
+
+<a id="def-electrochemistryfit"></a>
+
+### `ElectrochemistryFit`
+
+A fit to the points of an electrochemical series or impedance spectrum, kept apart from those points: its model, its parameters with their uncertainties, and the range it was fitted over. A fit records what its author determined. It asserts no mechanism, and a consumer MUST NOT derive kinetic quantities from it that the fit does not list. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `model` | yes | one of `"linear"` \| `"equivalent_circuit"` \| `"other"` | `linear`: a straight line in the quantities `expression` names, which includes a Tafel line in log \|j\|; `equivalent_circuit`: an electrical circuit fitted to an impedance spectrum, `circuit`; `other`: as `expression` says. |
+| `origin` | yes | one of `"reported"` \| `"producer"` | `reported`: the fit as its source published it, not recomputed; `producer`: fitted by the producer of the archive to the points of this payload. |
+| `expression` | yes | string | The definition of the fit in its own symbols, e.g. 'E_p = slope * pH + intercept' or 'eta = a + b * log10(\|j\| / (A/cm2))'. Every parameter it names is a row of `parameters`. |
+| `circuit` |  | string | The equivalent circuit in a text notation, e.g. the circuit description code 'R(C(RW))'. REQUIRED for `equivalent_circuit` and absent otherwise. |
+| `parameters` | yes | array[1..] of object | The parameters of the fit, at least one. |
+| `range` | yes | object | The range of the axis the fit was made over, in the unit of the axis of the series; for an impedance spectrum, in Hz. `null` says a bound is unknown. |
+| `r_squared` |  | number | Coefficient of determination R² of the fit, as reported. |
+| `chi_squared` |  | number | χ² of the fit, as its author defines it. |
+| `source` |  | [`ElectrochemistrySource`](#def-electrochemistrysource) | Where a `reported` fit comes from, when that is not the `source` of the payload. |
+| `label` |  | string | Name of the fit for display. |
+| `description` |  | string | Free-text account of the fit: what was assumed, what was held fixed, and what the fit does not determine. |
+
+<a id="def-electrochemistrynormalization"></a>
+
+### `ElectrochemistryNormalization`
+
+What an area- or mass-normalized quantity was divided by. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `basis` | yes | one of `"geometric_area"` \| `"electrochemically_active_area"` \| `"mass"` | `geometric_area`: the projected area of the electrode; `electrochemically_active_area`: an electrochemically active surface area, determined as `description` says; `mass`: a mass, such as the catalyst or active-material loading. |
+| `area_cm2` |  | number | The area used, in cm². |
+| `mass_g` |  | number | The mass used, in g. |
+| `description` |  | string | What area or mass it is and how it was determined. |
+
+<a id="def-electrochemistryprocessing"></a>
+
+### `ElectrochemistryProcessing`
+
+How the values of an electrochemical series or impedance spectrum were treated. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `state` | yes | one of `"raw"` \| `"processed"` \| `"unknown"` | `raw`: the values as the instrument recorded them or as the calculation produced them; `processed`: changed by the steps `steps` lists; `unknown`: the source does not say. |
+| `steps` |  | array[1..] of object | The processing steps in the order they were applied. REQUIRED for `processed` and absent otherwise. |
+
+<a id="def-electrochemistryreference"></a>
+
+### `ElectrochemistryReference`
+
+The potential scale of an electrochemical series or impedance spectrum: the reference electrode every potential of the payload is given against. A potential means nothing without it. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `electrode` | yes | one of 11 values | `she`: the standard hydrogen electrode (a potential reported against the normal hydrogen electrode is written `she` with `label` 'NHE'); `rhe`: the reversible hydrogen electrode, a hydrogen electrode in the electrolyte of the experiment, E(RHE) = E(SHE) + (RT ln 10 / F) pH; `sce`: the saturated calomel electrode; `ag_agcl`: silver/silver chloride, whose potential depends on its filling solution; `hg_hgo`: mercury/mercury oxide; `hg_hg2so4`: mercury/mercurous sulfate; `ferrocene`: the ferrocenium/ferrocene couple in the electrolyte of the experiment; `lithium`: Li⁺/Li; `pseudo`: a quasi-reference electrode (a wire) of no defined potential; `two_electrode`: no reference electrode, the potential is the voltage between the working and the counter electrode; `other`: the electrode `label` names. |
+| `filling_solution` |  | string | Filling solution of the reference electrode, when known, e.g. '3 M KCl' or 'saturated KCl'. Absent means not stated. |
+| `label` |  | string | The reference electrode as the source names it, e.g. 'Ag/AgCl (3 M KCl)'. REQUIRED for `pseudo` and `other`. |
+| `potential_vs_she_v` |  | number | Potential of this reference electrode against the standard hydrogen electrode, in volts, as the producer or the source assumes it. It is recorded for a consumer that converts scales; the stored potentials are not shifted by it. |
+| `converted_from` |  | object | The reference electrode the potentials were recorded against before the producer converted them to the scale `electrode` of the enclosing object names. |
+
+<a id="def-electrochemistrysource"></a>
+
+### `ElectrochemistrySource`
+
+Where a measured electrochemical series or impedance spectrum, or a fit reported with it, comes from: a publication (DOI or citation, with the figure or table), a deposited data set, or a description of the producer's own measurement, with at least one of `doi`, `dataset`, `citation` and `description`. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.19 (Electrochemistry).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `doi` |  | string | DOI of the publication or data set, without a resolver prefix, e.g. '10.5555/example.2026.1'. |
+| `locator` |  | string | Where in the publication the values stand, e.g. 'Figure 3b', 'Table 2' or 'section 3.2.2'. |
+| `dataset` |  | string | Identifier of a deposited data set in its repository. |
+| `citation` |  | string | Bibliographic reference in free text. |
+| `description` |  | string | Free-text account of the source, e.g. of a measurement not yet published. |
+| `digitized` |  | boolean | True when the values were read off a published figure rather than taken from numerical data. |
+| `instrument` |  | string | Potentiostat or impedance analyser, and the cell. |
+| `sample` |  | string | The electrode or sample measured. |
+| `measured_on` |  | string | Date of the measurement, `YYYY-MM-DD`. |
 
 <a id="def-excitedstate"></a>
 

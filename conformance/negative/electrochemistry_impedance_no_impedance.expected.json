@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_no_impedance.qvf",
+  "description": "An electrochemistry.impedance payload without impedance: a spectrum states what its values are (spec \u00a7 5.19).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

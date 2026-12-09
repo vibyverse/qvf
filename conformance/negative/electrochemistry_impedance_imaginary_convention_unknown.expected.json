@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_imaginary_convention_unknown.qvf",
+  "description": "An electrochemistry.impedance imaginary convention 'nyquist'; the convention is im_z or minus_im_z. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

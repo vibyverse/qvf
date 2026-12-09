@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_conditions_unknown_key.qvf",
+  "description": "An electrochemistry.series whose conditions spell the pH 'pH'; the strict object takes 'ph'. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

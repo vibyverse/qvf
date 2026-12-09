@@ -1,0 +1,210 @@
+{
+  "archive": "electrochemistry_voltammogram_measured.qvf",
+  "description": "A measured cyclic voltammogram as a current density in A/cm\u00b2 against the potential in V on the reversible hydrogen electrode: the sweep runs out and back, an anodic current is positive, the payload gives the pH and what the potentials were converted from, the area of the normalization, the scan rate, the iR compensation, the processing steps and the source, and one condition is null (unknown). The second section is a chronoamperometry trace, a current in A against the time in s after a step to a stated potential against Ag/AgCl (3 M KCl), with an unknown pH. The values are synthetic: the ideal wave of a surface-confined reversible couple with a capacitive current, and the Cottrell equation (spec \u00a7 5.19, electrochemistry.series).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "electrochemistry.series"
+  ],
+  "checks": [
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "measured"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "technique"
+      ],
+      "equals": "cyclic_voltammetry"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "quantity"
+      ],
+      "equals": "current_density"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "sign_convention"
+      ],
+      "equals": "anodic_positive"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "normalization",
+        "basis"
+      ],
+      "equals": "geometric_area"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "electrode"
+      ],
+      "equals": "rhe"
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "converted_from",
+        "offset_v"
+      ],
+      "equals": 0.6241,
+      "tol": 1e-12
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "conditions",
+        "ph"
+      ],
+      "equals": 7.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "conditions",
+        "analyte_concentration_mol_per_l"
+      ],
+      "equals": null
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "settings",
+        "scan_rate_v_per_s"
+      ],
+      "equals": 0.05,
+      "tol": 1e-12
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "x",
+        40
+      ],
+      "equals": 1.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "x",
+        80
+      ],
+      "equals": 0.2,
+      "tol": 1e-12
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        20
+      ],
+      "equals": 5.7048e-06,
+      "tol": 1e-15
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        60
+      ],
+      "equals": -5.6743e-06,
+      "tol": 1e-15
+    },
+    {
+      "section": "cv_rhe",
+      "member": "series",
+      "json_pointer": [
+        "processing",
+        "steps",
+        0,
+        "type"
+      ],
+      "equals": "reference_conversion"
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "axis",
+        "quantity"
+      ],
+      "equals": "time"
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "quantity"
+      ],
+      "equals": "current"
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "settings",
+        "applied_potential_v"
+      ],
+      "equals": 0.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "conditions",
+        "ph"
+      ],
+      "equals": null
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        9
+      ],
+      "equals": 1.06078e-05,
+      "tol": 1e-15
+    },
+    {
+      "section": "transient",
+      "member": "series",
+      "json_pointer": [
+        "processing",
+        "state"
+      ],
+      "equals": "raw"
+    }
+  ]
+}

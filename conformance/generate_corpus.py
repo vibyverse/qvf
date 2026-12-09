@@ -6234,6 +6234,547 @@ def build_pores():
        "closed-form results of the hard-sphere model.")
 
 
+def build_electrochemistry():
+    """electrochemistry_voltammogram_measured,
+    electrochemistry_polarization_calculated,
+    electrochemistry_peak_potential_ph, electrochemistry_impedance: the
+    electrochemistry kinds (spec § 5.19). Every number is synthetic and
+    computed here from a stated closed-form model: the ideal voltammogram of
+    a surface-confined reversible couple, the Cottrell equation, the
+    Butler-Volmer equation, straight lines in the pH and a Randles circuit.
+    The models generate self-consistent fixtures; they are no claim about
+    any electrode or molecule. The "measured" series are such values with a
+    deterministic ripple; no instrument recorded them, as their source
+    says."""
+    faraday, gas, temp = 96485.33212, 8.314462618, 298.15
+    f = faraday / (gas * temp)                  # F / RT in 1/V
+    nernst = math.log(10.0) / f                 # RT ln 10 / F in V per pH
+    synthetic = ("Synthetic conformance data computed from a closed-form "
+                 "model; no instrument recorded these values.")
+
+    # --- a measured cyclic voltammogram against RHE, and a current transient
+    area = round(math.pi * 0.15 ** 2, 6)        # 3 mm disc, cm²
+    rate, e0, gamma, cdl = 0.05, 0.6, 1.0e-10, 20.0e-6
+    out = [round(0.2 + 0.02 * k, 2) for k in range(41)]
+    sweep = out + out[-2::-1]                   # 0.2 -> 1.0 -> 0.2 V
+
+    def surface_wave(e, direction):
+        """j = ±(F²/RT) v Γ e^θ / (1 + e^θ)² ± C_dl v, θ = F (E − E0) / RT."""
+        theta = f * (e - e0)
+        peak = faraday * f * rate * gamma
+        return direction * (peak * math.exp(theta) / (1.0 + math.exp(theta)) ** 2
+                            + cdl * rate)
+
+    cv = []
+    for k, e in enumerate(sweep):
+        j = surface_wave(e, 1.0 if k < len(out) else -1.0)
+        cv.append(round(j + 2.0e-8 * math.sin(1.7 * k), 10))
+    ph = 7.0
+    ag_agcl = 0.210                             # assumed, V against SHE
+    offset = round(ag_agcl + nernst * ph, 4)
+    w = QvfWriter(_PROGRAM, _VERSION, "measured voltammetry (synthetic)")
+    w.add_electrochemical_series(
+        sweep, cv, origin="measured", technique="cyclic_voltammetry",
+        axis="potential",
+        value={"quantity": "current_density",
+               "sign_convention": "anodic_positive",
+               "normalization": {"basis": "geometric_area", "area_cm2": area,
+                                 "description": "3 mm disc"}},
+        uncertainties=[2.0e-8] * len(sweep),
+        reference={"electrode": "rhe",
+                   "converted_from": {
+                       "electrode": "ag_agcl", "filling_solution": "3 M KCl",
+                       "offset_v": offset, "ph": ph,
+                       "description": "E(RHE) = E(Ag/AgCl) + 0.210 V + "
+                                      "(RT ln 10 / F) pH at 298.15 K; the "
+                                      "0.210 V is the value this fixture "
+                                      "assumes"}},
+        conditions={"ph": ph, "temperature_k": temp,
+                    "electrolyte": "phosphate buffer",
+                    "electrolyte_concentration_mol_per_l": 0.1,
+                    "solvent": "water", "atmosphere": "N2",
+                    "working_electrode": "glassy carbon disc, 3 mm",
+                    "counter_electrode": "platinum wire",
+                    "analyte": "surface-confined redox couple",
+                    "analyte_concentration_mol_per_l": None,
+                    "rotation_rate_rpm": 0.0},
+        settings={"scan_rate_v_per_s": rate, "cycle": 2,
+                  "ir_compensation": {"state": "applied", "fraction": 0.85,
+                                      "resistance_ohm": 12.0}},
+        processing={"state": "processed", "steps": [
+            {"type": "reference_conversion",
+             "description": "Ag/AgCl (3 M KCl) to RHE at pH 7"},
+            {"type": "normalization",
+             "description": "divided by the geometric area"}]},
+        source={"description": synthetic, "digitized": False,
+                "sample": "model electrode", "measured_on": "2026-12-09"},
+        label="CV against RHE (synthetic)", section_id="cv_rhe")
+    n_e, conc, diff = 1, 1.0e-6, 7.6e-6         # mol/cm³, cm²/s
+    times = [round(0.1 * k, 1) for k in range(1, 51)]
+    cottrell = [round(n_e * faraday * area * conc * math.sqrt(diff / (math.pi * t)),
+                      10) for t in times]
+    w.add_electrochemical_series(
+        times, cottrell, origin="measured", technique="chronoamperometry",
+        axis="time",
+        value={"quantity": "current", "sign_convention": "anodic_positive"},
+        reference={"electrode": "ag_agcl", "filling_solution": "3 M KCl",
+                   "label": "Ag/AgCl (3 M KCl)"},
+        conditions={"ph": None, "temperature_k": temp, "electrolyte": "KCl",
+                    "electrolyte_concentration_mol_per_l": 0.1,
+                    "analyte": "model redox probe",
+                    "analyte_concentration_mol_per_l": 0.001},
+        settings={"applied_potential_v": 0.5,
+                  "ir_compensation": {"state": "none"}},
+        processing="raw", source={"description": synthetic},
+        label="current transient (synthetic)", section_id="transient")
+    _write("electrochemistry_voltammogram_measured", w, [
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["origin"], "equals": "measured"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["technique"], "equals": "cyclic_voltammetry"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["value", "quantity"], "equals": "current_density"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["value", "sign_convention"],
+         "equals": "anodic_positive"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["value", "normalization", "basis"],
+         "equals": "geometric_area"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["reference", "electrode"], "equals": "rhe"},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["reference", "converted_from", "offset_v"],
+         "equals": offset, "tol": 1e-12},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["conditions", "ph"], "equals": 7.0, "tol": 1e-12},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["conditions", "analyte_concentration_mol_per_l"],
+         "equals": None},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["settings", "scan_rate_v_per_s"], "equals": 0.05,
+         "tol": 1e-12},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["x", 40], "equals": 1.0, "tol": 1e-12},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["x", 80], "equals": 0.2, "tol": 1e-12},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["y", 20], "equals": cv[20], "tol": 1e-15},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["y", 60], "equals": cv[60], "tol": 1e-15},
+        {"section": "cv_rhe", "member": "series",
+         "json_pointer": ["processing", "steps", 0, "type"],
+         "equals": "reference_conversion"},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["axis", "quantity"], "equals": "time"},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["value", "quantity"], "equals": "current"},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["settings", "applied_potential_v"], "equals": 0.5,
+         "tol": 1e-12},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["conditions", "ph"], "equals": None},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["y", 9], "equals": cottrell[9], "tol": 1e-15},
+        {"section": "transient", "member": "series",
+         "json_pointer": ["processing", "state"], "equals": "raw"},
+    ], "A measured cyclic voltammogram as a current density in A/cm² "
+       "against the potential in V on the reversible hydrogen electrode: "
+       "the sweep runs out and back, an anodic current is positive, the "
+       "payload gives the pH and what the potentials were converted from, "
+       "the area of the normalization, the scan rate, the iR compensation, "
+       "the processing steps and the source, and one condition is null "
+       "(unknown). The second section is a chronoamperometry trace, a "
+       "current in A against the time in s after a step to a stated "
+       "potential against Ag/AgCl (3 M KCl), with an unknown pH. The values "
+       "are synthetic: the ideal wave of a surface-confined reversible "
+       "couple with a capacitive current, and the Cottrell equation (spec "
+       "§ 5.19, electrochemistry.series).")
+
+    # --- a calculated polarisation curve, with a Tafel line as a fit ------
+    j0, alpha = 1.0e-3, 0.5
+    eta = [round(-0.3 + 0.01 * k, 2) for k in range(61)]
+    bv = [round(j0 * (math.exp(alpha * f * e) - math.exp(-(1.0 - alpha) * f * e)),
+                12) for e in eta]
+    pts = [(math.log10(abs(j)), e) for e, j in zip(eta, bv) if e >= 0.15]
+    n = len(pts)
+    mx = math.fsum(p[0] for p in pts) / n
+    my = math.fsum(p[1] for p in pts) / n
+    sxx = math.fsum((p[0] - mx) ** 2 for p in pts)
+    slope = math.fsum((p[0] - mx) * (p[1] - my) for p in pts) / sxx
+    intercept = my - slope * mx
+    ss_res = math.fsum((p[1] - intercept - slope * p[0]) ** 2 for p in pts)
+    ss_tot = math.fsum((p[1] - my) ** 2 for p in pts)
+    tafel = {"model": "linear", "origin": "producer",
+             "expression": "eta = a + b * log10(|j| / (A/cm2))",
+             "parameters": [
+                 {"name": "a", "value": round(intercept, 6), "unit": "V"},
+                 {"name": "b", "value": round(slope, 6), "unit": "V/decade",
+                  "description": "slope of the line over the stated range"}],
+             "range": {"min": 0.15, "max": 0.3},
+             "r_squared": round(1.0 - ss_res / ss_tot, 9),
+             "label": "Tafel line, anodic branch",
+             "description": "A straight line through the generated points "
+                            "of the anodic branch. It restates the "
+                            "generating model and determines no mechanism."}
+    w = QvfWriter(_PROGRAM, _VERSION, "calculated polarisation curve")
+    w.add_electrochemical_series(
+        eta, bv, origin="calculated", technique="steady_state_polarization",
+        axis="potential",
+        value={"quantity": "current_density",
+               "sign_convention": "anodic_positive",
+               "normalization": {"basis": "geometric_area", "area_cm2": 1.0}},
+        reference="she", conditions={"temperature_k": temp},
+        calculation={"basis": "model",
+                     "method": "Butler-Volmer equation, j = j0 [exp(a F eta "
+                               "/ RT) - exp(-(1 - a) F eta / RT)], with j0 "
+                               "= 1e-3 A/cm2, a = 0.5 and an equilibrium "
+                               "potential of 0 V",
+                     "description": "generating model of a synthetic "
+                                    "fixture"},
+        fits=[tafel], label="Butler-Volmer curve (synthetic)",
+        section_id="polarization")
+    _write("electrochemistry_polarization_calculated", w, [
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["origin"], "equals": "calculated"},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["calculation", "basis"], "equals": "model"},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["reference", "electrode"], "equals": "she"},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["x", 0], "equals": -0.3, "tol": 1e-12},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["y", 30], "equals": 0.0, "tol": 1e-15},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["y", 60], "equals": bv[60], "tol": 1e-12},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["y", 0], "equals": bv[0], "tol": 1e-12},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["fits", 0, "model"], "equals": "linear"},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["fits", 0, "origin"], "equals": "producer"},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["fits", 0, "parameters", 1, "value"],
+         "equals": round(slope, 6), "tol": 1e-12},
+        {"section": "polarization", "member": "series",
+         "json_pointer": ["fits", 0, "range", "min"], "equals": 0.15,
+         "tol": 1e-12},
+    ], "A calculated steady-state polarisation curve, a current density in "
+       "A/cm² against the potential in V on the standard hydrogen "
+       "electrode, with anodic currents positive. The calculation says it "
+       "evaluates a model, and the Tafel line is a fit kept apart from the "
+       "points, with its expression, its two parameters and the potential "
+       "range it was fitted over. The values are synthetic: the "
+       "Butler-Volmer equation with stated parameters (spec § 5.19, "
+       "electrochemistry.series).")
+
+    # --- a measured peak potential and a calculated equilibrium potential
+    #     against the pH, and an adsorption energy as a reaction step ------
+    phs = [2.7, 3.5, 4.5, 5.5, 6.5, 7.4, 8.2, 9.0]
+    scatter = [0.003, -0.002, 0.004, -0.005, 0.001, 0.003, -0.004, 0.002]
+    peaks = [round(0.98435 - 0.040019 * p + d, 4) for p, d in zip(phs, scatter)]
+    n = len(phs)
+    mx, my = math.fsum(phs) / n, math.fsum(peaks) / n
+    sxx = math.fsum((p - mx) ** 2 for p in phs)
+    slope = math.fsum((p - mx) * (e - my) for p, e in zip(phs, peaks)) / sxx
+    intercept = my - slope * mx
+    ss_res = math.fsum((e - intercept - slope * p) ** 2
+                       for p, e in zip(phs, peaks))
+    ss_tot = math.fsum((e - my) ** 2 for e in peaks)
+    s2 = ss_res / (n - 2)
+    line = {"model": "linear", "origin": "producer",
+            "expression": "E_p = slope * pH + intercept",
+            "parameters": [
+                {"name": "slope", "value": round(slope, 6), "unit": "V/pH",
+                 "uncertainty": round(math.sqrt(s2 / sxx), 6)},
+                {"name": "intercept", "value": round(intercept, 6),
+                 "unit": "V",
+                 "uncertainty": round(math.sqrt(
+                     s2 * (1.0 / n + mx * mx / sxx)), 6)}],
+            "range": {"min": 2.7, "max": 9.0},
+            "r_squared": round(1.0 - ss_res / ss_tot, 6),
+            "description": "Least-squares line through the eight points. "
+                           "The slope is not the RT ln 10 / F of an equal "
+                           "number of electrons and protons, and the fit "
+                           "assigns no mechanism."}
+    e_standard = 1.1                            # assumed, V against SHE
+    equilibrium = [round(e_standard - nernst * p, 6) for p in phs]
+    species = {
+        "model": [("C", 1.3970, 0.0, 0.0), ("C", 0.6985, 1.2098, 0.0),
+                  ("C", -0.6985, 1.2098, 0.0), ("C", -1.3970, 0.0, 0.0),
+                  ("C", -0.6985, -1.2098, 0.0), ("C", 0.6985, -1.2098, 0.0),
+                  ("H", 2.4810, 0.0, 0.0), ("H", 1.2405, 2.1486, 0.0),
+                  ("H", -1.2405, 2.1486, 0.0), ("H", -2.4810, 0.0, 0.0),
+                  ("H", -1.2405, -2.1486, 0.0), ("H", 1.2405, -2.1486, 0.0)],
+        "adsorbate": [("O", 0.0, 0.0, 0.1173), ("H", 0.0, 0.7572, -0.4692),
+                      ("H", 0.0, -0.7572, -0.4692)],
+    }
+    species["complex"] = species["model"] + [
+        (a, x, y, z + 3.3) for a, x, y, z in species["adsorbate"]]
+    w = QvfWriter(_PROGRAM, _VERSION,
+                  "peak and equilibrium potentials against pH (synthetic)")
+    for sid, atoms in species.items():
+        w.add_structure([{"symbol": a, "position": [x, y, z]}
+                         for a, x, y, z in atoms],
+                        charge=0, multiplicity=1, name=sid,
+                        section_id=f"structure_{sid}")
+    w.add_electrochemical_series(
+        phs, peaks, origin="measured", technique="square_wave_voltammetry",
+        axis="ph",
+        value={"quantity": "potential", "potential_kind": "peak",
+               "definition": "anodic peak potential of an irreversible "
+                             "oxidation"},
+        reference={"electrode": "ag_agcl", "filling_solution": "3 M KCl",
+                   "label": "Ag/AgCl (3 M KCl)"},
+        conditions={"temperature_k": None, "electrolyte": "phosphate buffer",
+                    "electrolyte_concentration_mol_per_l": None,
+                    "analyte": "model analyte",
+                    "analyte_concentration_mol_per_l": 1.0e-5,
+                    "working_electrode": "carbon fibre microelectrode"},
+        settings={"frequency_hz": 10.0, "amplitude_v": 0.025,
+                  "step_potential_v": 0.004},
+        processing={"state": "processed", "steps": [
+            {"type": "feature_extraction",
+             "description": "peak potentials read from the voltammograms"}]},
+        source={"description": synthetic + " The settings and the shape of "
+                               "the series follow the example of "
+                               "vibyverse/qvf#33."},
+        fits=[line], label="E_peak against pH (synthetic)",
+        section_id="peak_potential")
+    w.add_electrochemical_series(
+        phs, equilibrium, origin="calculated", axis="ph",
+        value={"quantity": "potential", "potential_kind": "equilibrium"},
+        reference="she", conditions={"temperature_k": temp},
+        calculation={
+            "basis": "first_principles",
+            "method": "synthetic stand-in for a calculated two-electron, "
+                      "two-proton couple: an assumed standard potential of "
+                      "1.1 V and the Nernst slope RT ln 10 / F",
+            "solvation": "implicit solvent (stated for the fixture)",
+            "potential_reference": {
+                "model": "absolute_potential", "absolute_potential_v": 4.44,
+                "description": "absolute potential of the standard hydrogen "
+                               "electrode, S. Trasatti, Pure Appl. Chem. 58, "
+                               "955 (1986)"}},
+        structure_ref="structure_adsorbate",
+        label="E_equilibrium against pH (synthetic)",
+        section_id="equilibrium_potential")
+    method = {"program": "democode", "program_version": "1.0.0",
+              "specification": {"task": "energy", "method": "HF",
+                                "basis": "6-31G*"}}
+    absolute = {"model": -230.7031, "adsorbate": -76.0107,
+                "complex": -306.7189}
+    coefficients = {"model": -1, "adsorbate": -1, "complex": 1}
+    terms = [{"structure_ref": f"structure_{sid}", "coefficient": c,
+              "energy_eh": absolute[sid], "method": method,
+              "job_id": f"job_{sid}", "run_id": f"run_{sid}",
+              "source": {
+                  "name": f"{sid}.out",
+                  "sha256": hashlib.sha256(
+                      f"{sid} output".encode()).hexdigest(),
+                  "parser": "democode-text/1",
+                  "locations": {"energy_eh": "line 120"}}}
+             for sid, c in coefficients.items()]
+    delta = math.fsum(t["coefficient"] * t["energy_eh"] for t in terms)
+    w.add_reaction_scheme([{
+        "id": "adsorption", "label": "adsorption",
+        "reactants": ["structure_model", "structure_adsorbate"],
+        "products": ["structure_complex"],
+        "energies": {"version": 1,
+                     "deltas": {"energy": {"value_eh": delta,
+                                           "kcal_mol": delta * 627.509474}},
+                     "terms": terms}}],
+        label="adsorption energy (synthetic)")
+    _write("electrochemistry_peak_potential_ph", w, [
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["origin"], "equals": "measured"},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["axis", "quantity"], "equals": "ph"},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["value", "potential_kind"], "equals": "peak"},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["reference", "electrode"], "equals": "ag_agcl"},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["reference", "filling_solution"],
+         "equals": "3 M KCl"},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["settings", "frequency_hz"], "equals": 10.0,
+         "tol": 1e-12},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["conditions", "temperature_k"], "equals": None},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["x", 0], "equals": 2.7, "tol": 1e-12},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["y", 0], "equals": peaks[0], "tol": 1e-12},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["fits", 0, "parameters", 0, "value"],
+         "equals": round(slope, 6), "tol": 1e-12},
+        {"section": "peak_potential", "member": "series",
+         "json_pointer": ["fits", 0, "range", "max"], "equals": 9.0,
+         "tol": 1e-12},
+        {"section": "equilibrium_potential", "member": "series",
+         "json_pointer": ["origin"], "equals": "calculated"},
+        {"section": "equilibrium_potential", "member": "series",
+         "json_pointer": ["value", "potential_kind"],
+         "equals": "equilibrium"},
+        {"section": "equilibrium_potential", "member": "series",
+         "json_pointer": ["reference", "electrode"], "equals": "she"},
+        {"section": "equilibrium_potential", "member": "series",
+         "json_pointer": ["calculation", "potential_reference",
+                          "absolute_potential_v"],
+         "equals": 4.44, "tol": 1e-12},
+        {"section": "equilibrium_potential", "member": "series",
+         "json_pointer": ["y", 7], "equals": equilibrium[7], "tol": 1e-12},
+        {"section": "reaction_scheme", "member": "scheme",
+         "json_pointer": ["steps", 0, "energies", "deltas", "energy",
+                          "value_eh"],
+         "equals": delta, "tol": 1e-12},
+    ], "The acceptance fixture of vibyverse/qvf#33, with synthetic values: a "
+       "measured peak potential against the pH (square-wave voltammetry "
+       "with its frequency, amplitude and step, against Ag/AgCl with its "
+       "filling solution, two conditions null for unknown) with a linear "
+       "fit kept apart from its points; a separately calculated equilibrium "
+       "potential against the pH on the standard hydrogen electrode, with "
+       "the absolute potential used to place it there; and an adsorption "
+       "energy as a reaction.scheme step with its terms. The two potentials "
+       "are of different kinds and on different scales, so a consumer does "
+       "not draw one as the other (spec § 5.19, electrochemistry.series; "
+       "§ 5.14, Reaction energies).")
+
+    # --- impedance spectra: with a reported circuit, calculated, digitized
+    r_s, r_ct, c_dl, sigma = 10.0, 100.0, 20.0e-6, 30.0
+    freqs = [float(f"{10.0 ** (5.0 - 0.2 * k):.6g}") for k in range(31)]
+
+    def randles(freq):
+        """Z = R_s + 1 / (jωC_dl + 1 / (R_ct + σ ω^(-1/2) (1 − j)))."""
+        omega = 2.0 * math.pi * freq
+        faradaic = r_ct + sigma / math.sqrt(omega) * (1.0 - 1.0j)
+        return r_s + 1.0 / (1.0j * omega * c_dl + 1.0 / faradaic)
+
+    z = [randles(fr) for fr in freqs]
+    circuit = {
+        "model": "equivalent_circuit", "origin": "reported",
+        "circuit": "R(C(RW))",
+        "expression": "Z = R_s + 1 / (j w C_dl + 1 / (R_ct + sigma "
+                      "w^(-1/2) (1 - j)))",
+        "parameters": [
+            {"name": "R_s", "value": r_s, "unit": "ohm", "uncertainty": 0.1},
+            {"name": "R_ct", "value": r_ct, "unit": "ohm", "uncertainty": 1.5},
+            {"name": "C_dl", "value": c_dl, "unit": "F",
+             "uncertainty": 5.0e-7},
+            {"name": "sigma", "value": sigma, "unit": "ohm s^-1/2",
+             "fixed": True,
+             "description": "Warburg coefficient, held fixed"}],
+        "range": {"min": 0.1, "max": 1.0e5}, "chi_squared": 0.0012,
+        "source": {"description": "The circuit that generated this "
+                                  "synthetic spectrum, with illustrative "
+                                  "uncertainties."},
+        "description": "A Randles circuit. Its element values are those of "
+                       "the circuit; no rate constant or exchange current "
+                       "is derived from them here."}
+    w = QvfWriter(_PROGRAM, _VERSION, "impedance spectra (synthetic)")
+    w.add_impedance_spectrum(
+        freqs, [round(v.real, 6) for v in z], [round(-v.imag, 6) for v in z],
+        origin="measured",
+        impedance={"quantity": "impedance",
+                   "imaginary_convention": "minus_im_z"},
+        perturbation={"mode": "potentiostatic", "amplitude_v": 0.01,
+                      "amplitude_convention": "rms", "dc_potential_v": 0.25},
+        reference="sce",
+        conditions={"temperature_k": temp, "electrolyte": "KCl",
+                    "electrolyte_concentration_mol_per_l": 0.1},
+        processing="raw", source={"description": synthetic},
+        fits=[circuit], label="spectrum with a reported circuit (synthetic)",
+        section_id="impedance_fitted")
+    half = 0.5                                  # cm²
+    w.add_impedance_spectrum(
+        freqs, [round(v.real * half, 6) for v in z],
+        [round(v.imag * half, 6) for v in z], origin="calculated",
+        impedance={"quantity": "area_specific_impedance",
+                   "imaginary_convention": "im_z",
+                   "normalization": {"basis": "geometric_area",
+                                     "area_cm2": half}},
+        calculation={"basis": "model",
+                     "method": "Randles circuit, R_s = 10 ohm, R_ct = 100 "
+                               "ohm, C_dl = 20 uF, sigma = 30 ohm s^-1/2, "
+                               "multiplied by an area of 0.5 cm2"},
+        label="calculated spectrum, no fit", section_id="impedance_model")
+    few = [1.0e4, 3.0e3, 1.0e3, 300.0, 100.0, 30.0, 10.0, 3.0, 1.0]
+    rc = [r_s + r_ct / (1.0 + 2.0j * math.pi * fr * r_ct * c_dl) for fr in few]
+    w.add_impedance_spectrum(
+        few, [round(v.real, 2) for v in rc], [round(-v.imag, 2) for v in rc],
+        origin="measured",
+        impedance={"quantity": "impedance",
+                   "imaginary_convention": "minus_im_z"},
+        perturbation={"mode": "potentiostatic", "amplitude_v": None,
+                      "at_open_circuit": True},
+        processing="unknown",
+        source={"description": synthetic + " It stands for values read off "
+                               "a Nyquist plot.",
+                "locator": "Figure 4", "digitized": True},
+        label="digitized Nyquist points, no fit (synthetic)",
+        section_id="impedance_digitized")
+    _write("electrochemistry_impedance", w, [
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["impedance", "imaginary_convention"],
+         "equals": "minus_im_z"},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["frequencies_hz", 0], "equals": 1.0e5, "tol": 1e-9},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["frequencies_hz", 30], "equals": 0.1, "tol": 1e-12},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["z_real", 15], "equals": round(z[15].real, 6),
+         "tol": 1e-9},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["z_imaginary", 15], "equals": round(-z[15].imag, 6),
+         "tol": 1e-9},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["perturbation", "dc_potential_v"], "equals": 0.25,
+         "tol": 1e-12},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["reference", "electrode"], "equals": "sce"},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["fits", 0, "circuit"], "equals": "R(C(RW))"},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["fits", 0, "parameters", 1, "value"],
+         "equals": 100.0, "tol": 1e-12},
+        {"section": "impedance_fitted", "member": "impedance",
+         "json_pointer": ["fits", 0, "parameters", 3, "fixed"],
+         "equals": True},
+        {"section": "impedance_model", "member": "impedance",
+         "json_pointer": ["origin"], "equals": "calculated"},
+        {"section": "impedance_model", "member": "impedance",
+         "json_pointer": ["impedance", "quantity"],
+         "equals": "area_specific_impedance"},
+        {"section": "impedance_model", "member": "impedance",
+         "json_pointer": ["impedance", "imaginary_convention"],
+         "equals": "im_z"},
+        {"section": "impedance_model", "member": "impedance",
+         "json_pointer": ["z_imaginary", 15],
+         "equals": round(z[15].imag * half, 6), "tol": 1e-9},
+        {"section": "impedance_digitized", "member": "impedance",
+         "json_pointer": ["perturbation", "amplitude_v"], "equals": None},
+        {"section": "impedance_digitized", "member": "impedance",
+         "json_pointer": ["processing", "state"], "equals": "unknown"},
+        {"section": "impedance_digitized", "member": "impedance",
+         "json_pointer": ["source", "digitized"], "equals": True},
+        {"section": "impedance_digitized", "member": "impedance",
+         "json_pointer": ["z_real", 8], "equals": round(rc[8].real, 2),
+         "tol": 1e-9},
+    ], "Three impedance spectra. The first is measured, in Ω, with the "
+       "imaginary part stored as −Z″ (positive for the capacitive "
+       "response), a potentiostatic perturbation at a bias against the "
+       "saturated calomel electrode, and a reported equivalent-circuit fit "
+       "kept apart from the points, one element of which was held fixed. "
+       "The second is calculated from the same circuit, as an area-specific "
+       "impedance in Ω·cm² with the imaginary part stored as Z″ (negative), "
+       "and carries no fit and no perturbation. The third stands for points "
+       "read off a Nyquist plot: its amplitude is null (unknown), its "
+       "processing state unknown, and it has no fit, which says that none "
+       "is recorded. The values are synthetic: a Randles circuit and a "
+       "parallel RC element in closed form (spec § 5.19, "
+       "electrochemistry.impedance).")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -6250,3 +6791,4 @@ if __name__ == "__main__":
     build_declared_conventions()
     build_diffraction()
     build_pores()
+    build_electrochemistry()

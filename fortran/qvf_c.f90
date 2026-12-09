@@ -1240,6 +1240,22 @@ module qvf_c
       type(c_ptr), value :: a2
       integer(c_int) :: value
     end function c_qvf_writer_add_pores_size_distribution
+    function c_qvf_writer_add_electrochemistry_series( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_electrochemistry_series") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_electrochemistry_series
+    function c_qvf_writer_add_electrochemistry_impedance( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_electrochemistry_impedance") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_electrochemistry_impedance
     function c_qvf_writer_add_volume( &
         a1, a2, a3) &
         bind(C, name="qvf_writer_add_volume") result(value)

@@ -106,7 +106,9 @@
     "diffraction.reflections",
     "pores.summary",
     "pores.network",
-    "pores.size_distribution"
+    "pores.size_distribution",
+    "electrochemistry.series",
+    "electrochemistry.impedance"
   ],
   "reserved_kinds": [
     "volume.orbital_projection",
@@ -146,6 +148,20 @@
     }
   ],
   "promotions": [
+    {
+      "kind": "electrochemistry.series",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Proposed for maintainer decision (GOVERNANCE.md, record of 2026-12-09 on electrochemical series and impedance spectra, vibyverse/qvf#33; Change process: clear ecosystem need + reference consumer). One electrochemical series in one strict JSON payload: origin (measured or calculated), an x axis (potential, time, pH, scan rate, concentration or temperature) and a y quantity (current, current density, current per mass, a potential of a required kind: peak, half-wave, formal, equilibrium, onset or other, or a capacitance), the declared sign convention of a current, the area or mass of a normalized quantity, the reference electrode with its filling solution (required with any potential; the reversible hydrogen electrode needs the pH or the conversion), conditions and technique settings in which null says unknown, processing, the source of a measurement, what a calculation was calculated from, and fits kept apart from the points. Units are fixed by the axis and value quantities and by the field names."
+    },
+    {
+      "kind": "electrochemistry.impedance",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Proposed for maintainer decision with electrochemistry.series (vibyverse/qvf#33). One impedance spectrum in one strict JSON payload: frequencies in hertz, the real and the imaginary part of the impedance in ohm or ohm cm², the declared sign convention of the imaginary part (Im Z or its negative), the perturbation (mode, amplitude, bias), the reference electrode of a bias potential, conditions, processing, source or calculation, and equivalent-circuit or other fits as reported, kept apart from the points."
+    },
     {
       "kind": "pores.summary",
       "from": null,

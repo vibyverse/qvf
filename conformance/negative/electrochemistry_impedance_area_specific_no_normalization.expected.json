@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_area_specific_no_normalization.qvf",
+  "description": "An area-specific electrochemistry.impedance spectrum that does not name the area. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

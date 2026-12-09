@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_reference_other_no_label.qvf",
+  "description": "An electrochemistry.series against an 'other' reference electrode that no label names. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

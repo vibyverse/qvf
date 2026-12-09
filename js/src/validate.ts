@@ -666,6 +666,35 @@ function poresPayloadErrors(sid: string, kind: string, docs: Map<string, unknown
 }
 
 /**
+ * The rule of the electrochemistry payloads that their definitions cannot
+ * express (spec § 5.19), as `[role, message]`: `x`, `y` and, when present,
+ * `uncertainties` of an `electrochemistry.series` have one shared length,
+ * and so have `frequencies_hz`, `z_real` and `z_imaginary` of an
+ * `electrochemistry.impedance`.
+ */
+function electrochemistryPayloadErrors(sid: string, kind: string, docs: Map<string, unknown>): Array<[string, string]> {
+  const errors: Array<[string, string]> = [];
+  const series = kind === "electrochemistry.series";
+  if (!series && kind !== "electrochemistry.impedance") return errors;
+  const role = series ? "series" : "impedance";
+  const first = series ? "x" : "frequencies_hz";
+  const p = docs.get(role);
+  if (!isObject(p)) return errors;
+  const lead = p[first];
+  if (!Array.isArray(lead)) return errors;
+  for (const key of series ? ["y", "uncertainties"] : ["z_real", "z_imaginary"]) {
+    const other = p[key];
+    if (Array.isArray(other) && other.length !== lead.length) {
+      errors.push([
+        role,
+        `section ${quote(sid)}: ${role} ${key} has ${other.length} entries but ${first} has ${lead.length}; they must have the same length (spec § 5.19)`,
+      ]);
+    }
+  }
+  return errors;
+}
+
+/**
  * The structure a standalone `bonds`, `bond_orders` or `structure.symmetry`
  * section describes, for the periodic-image and site-map rules (spec § 5.1,
  * § 5.7): the one its `structure_ref` names, else the archive's only
@@ -2705,6 +2734,13 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
     // Pore analysis: node, system and length rules (spec § 5.18).
     if (rank >= AT_SEMANTICS) {
       for (const [role, msg] of poresPayloadErrors(sid, kind, docs)) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, role), msg);
+      }
+    }
+
+    // Electrochemistry: one array length per payload (spec § 5.19).
+    if (rank >= AT_SEMANTICS) {
+      for (const [role, msg] of electrochemistryPayloadErrors(sid, kind, docs)) {
         out.error("E_PAYLOAD_SCHEMA", memberPointer(i, role), msg);
       }
     }

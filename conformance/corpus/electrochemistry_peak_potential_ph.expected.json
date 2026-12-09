@@ -1,0 +1,181 @@
+{
+  "archive": "electrochemistry_peak_potential_ph.qvf",
+  "description": "The acceptance fixture of vibyverse/qvf#33, with synthetic values: a measured peak potential against the pH (square-wave voltammetry with its frequency, amplitude and step, against Ag/AgCl with its filling solution, two conditions null for unknown) with a linear fit kept apart from its points; a separately calculated equilibrium potential against the pH on the standard hydrogen electrode, with the absolute potential used to place it there; and an adsorption energy as a reaction.scheme step with its terms. The two potentials are of different kinds and on different scales, so a consumer does not draw one as the other (spec \u00a7 5.19, electrochemistry.series; \u00a7 5.14, Reaction energies).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "electrochemistry.series",
+    "reaction.scheme",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "measured"
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "axis",
+        "quantity"
+      ],
+      "equals": "ph"
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "potential_kind"
+      ],
+      "equals": "peak"
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "electrode"
+      ],
+      "equals": "ag_agcl"
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "filling_solution"
+      ],
+      "equals": "3 M KCl"
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "settings",
+        "frequency_hz"
+      ],
+      "equals": 10.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "conditions",
+        "temperature_k"
+      ],
+      "equals": null
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "x",
+        0
+      ],
+      "equals": 2.7,
+      "tol": 1e-12
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        0
+      ],
+      "equals": 0.8793,
+      "tol": 1e-12
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "parameters",
+        0,
+        "value"
+      ],
+      "equals": -0.040197,
+      "tol": 1e-12
+    },
+    {
+      "section": "peak_potential",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "range",
+        "max"
+      ],
+      "equals": 9.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "equilibrium_potential",
+      "member": "series",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "calculated"
+    },
+    {
+      "section": "equilibrium_potential",
+      "member": "series",
+      "json_pointer": [
+        "value",
+        "potential_kind"
+      ],
+      "equals": "equilibrium"
+    },
+    {
+      "section": "equilibrium_potential",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "electrode"
+      ],
+      "equals": "she"
+    },
+    {
+      "section": "equilibrium_potential",
+      "member": "series",
+      "json_pointer": [
+        "calculation",
+        "potential_reference",
+        "absolute_potential_v"
+      ],
+      "equals": 4.44,
+      "tol": 1e-12
+    },
+    {
+      "section": "equilibrium_potential",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        7
+      ],
+      "equals": 0.567566,
+      "tol": 1e-12
+    },
+    {
+      "section": "reaction_scheme",
+      "member": "scheme",
+      "json_pointer": [
+        "steps",
+        0,
+        "energies",
+        "deltas",
+        "energy",
+        "value_eh"
+      ],
+      "equals": -0.005100000000012983,
+      "tol": 1e-12
+    }
+  ]
+}

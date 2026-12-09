@@ -1,0 +1,121 @@
+{
+  "archive": "electrochemistry_polarization_calculated.qvf",
+  "description": "A calculated steady-state polarisation curve, a current density in A/cm\u00b2 against the potential in V on the standard hydrogen electrode, with anodic currents positive. The calculation says it evaluates a model, and the Tafel line is a fit kept apart from the points, with its expression, its two parameters and the potential range it was fitted over. The values are synthetic: the Butler-Volmer equation with stated parameters (spec \u00a7 5.19, electrochemistry.series).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "electrochemistry.series"
+  ],
+  "checks": [
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "calculated"
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "calculation",
+        "basis"
+      ],
+      "equals": "model"
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "reference",
+        "electrode"
+      ],
+      "equals": "she"
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "x",
+        0
+      ],
+      "equals": -0.3,
+      "tol": 1e-12
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        30
+      ],
+      "equals": 0.0,
+      "tol": 1e-15
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        60
+      ],
+      "equals": 0.343179345424,
+      "tol": 1e-12
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "y",
+        0
+      ],
+      "equals": -0.343179345424,
+      "tol": 1e-12
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "model"
+      ],
+      "equals": "linear"
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "origin"
+      ],
+      "equals": "producer"
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "parameters",
+        1,
+        "value"
+      ],
+      "equals": 0.118231,
+      "tol": 1e-12
+    },
+    {
+      "section": "polarization",
+      "member": "series",
+      "json_pointer": [
+        "fits",
+        0,
+        "range",
+        "min"
+      ],
+      "equals": 0.15,
+      "tol": 1e-12
+    }
+  ]
+}

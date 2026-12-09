@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_perturbation_no_mode.qvf",
+  "description": "An electrochemistry.impedance perturbation that does not say whether it is potentiostatic or galvanostatic. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

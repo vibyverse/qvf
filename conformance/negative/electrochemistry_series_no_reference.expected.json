@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_no_reference.qvf",
+  "description": "An electrochemistry.series against the potential without a reference electrode: a potential means nothing without its reference. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

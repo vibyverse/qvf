@@ -590,6 +590,37 @@ fn pores_payload_errors(sid: &str, kind: &str, docs: &Docs) -> Vec<(&'static str
     errors
 }
 
+/// The rule of the electrochemistry payloads that their definitions cannot express
+/// (spec § 5.19), as `(role, message)`: `x`, `y` and, when present, `uncertainties` of an
+/// `electrochemistry.series` have one shared length, and so have `frequencies_hz`, `z_real` and
+/// `z_imaginary` of an `electrochemistry.impedance`.
+fn electrochemistry_payload_errors(sid: &str, kind: &str, docs: &Docs) -> Vec<(&'static str, String)> {
+    let mut errors = Vec::new();
+    let (role, first, others) = match kind {
+        "electrochemistry.series" => ("series", "x", ["y", "uncertainties"]),
+        "electrochemistry.impedance" => ("impedance", "frequencies_hz", ["z_real", "z_imaginary"]),
+        _ => return errors,
+    };
+    let Some(p) = as_obj(docs.get(role)) else { return errors };
+    let Some(lead) = p.get(first).and_then(Value::as_array) else { return errors };
+    let n = lead.len();
+    for key in others {
+        if let Some(other) = p.get(key).and_then(Value::as_array) {
+            if other.len() != n {
+                errors.push((
+                    role,
+                    format!(
+                        "section {}: {role} {key} has {} entries but {first} has {n}; they must have the same length (spec § 5.19)",
+                        quote(sid),
+                        other.len()
+                    ),
+                ));
+            }
+        }
+    }
+    errors
+}
+
 fn declared_units<'a>(kind: &str, role: &str, payload: &'a Value) -> Vec<(String, &'a Value)> {
     let Some(p) = payload.as_object() else { return vec![] };
     let mut out = Vec::new();
@@ -3235,6 +3266,11 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         }
         if level >= Level::Semantics {
             for (role, msg) in pores_payload_errors(sid, kind, &docs) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, role), msg);
+            }
+        }
+        if level >= Level::Semantics {
+            for (role, msg) in electrochemistry_payload_errors(sid, kind, &docs) {
                 out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, role), msg);
             }
         }

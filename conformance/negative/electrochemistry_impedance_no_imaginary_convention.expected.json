@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_impedance_no_imaginary_convention.qvf",
+  "description": "An electrochemistry.impedance spectrum that does not declare whether its imaginary part is Im Z or its negative; a Nyquist plot shows the negative, so the sign is declared, not assumed. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

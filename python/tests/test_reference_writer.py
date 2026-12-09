@@ -1360,6 +1360,78 @@ def _every_option_writer() -> QvfWriter:
         structure_ref=sid, probe=1.82, radii="Bondi", method="voronoi",
         structure_sha256=None, label="pore sizes",
         section_id="pores_size_distribution")
+    # Electrochemistry (spec § 5.19).
+    echem_source = {"doi": "10.5555/example.2026.1", "locator": "Figure 3b",
+                    "dataset": "example-0001", "citation": "A. Researcher (2026)",
+                    "description": "example", "digitized": False,
+                    "instrument": "example potentiostat", "sample": "example electrode",
+                    "measured_on": "2026-12-09"}
+    echem_conditions = {"ph": 7.0, "temperature_k": 298.15, "electrolyte": "phosphate buffer",
+                        "electrolyte_concentration_mol_per_l": 0.1, "solvent": "water",
+                        "analyte": "example", "analyte_concentration_mol_per_l": None,
+                        "working_electrode": "glassy carbon", "counter_electrode": "platinum",
+                        "atmosphere": "N2", "rotation_rate_rpm": 0.0}
+    echem_line = {"model": "linear", "origin": "reported",
+                  "expression": "j = a * E + b",
+                  "parameters": [{"name": "a", "value": 2.0e-5, "unit": "A/(cm2 V)",
+                                  "uncertainty": 1.0e-6, "fixed": False,
+                                  "description": "slope"},
+                                 {"name": "b", "value": 0.0, "unit": "A/cm2"}],
+                  "range": {"min": 0.2, "max": None}, "r_squared": 0.99,
+                  "chi_squared": 0.01, "source": {"citation": "A. Researcher (2026)"},
+                  "label": "line", "description": "example"}
+    w.add_electrochemical_series(
+        [0.2, 0.4, 0.6], [1.0e-6, 5.0e-6, 9.0e-6], origin="measured",
+        technique="other", technique_label="normal pulse voltammetry",
+        axis={"quantity": "potential"},
+        value={"quantity": "current_density", "sign_convention": "cathodic_positive",
+               "definition": "sampled current",
+               "normalization": {"basis": "electrochemically_active_area",
+                                 "area_cm2": 0.12, "description": "from the double-layer capacitance"}},
+        reference={"electrode": "rhe", "label": "RHE", "potential_vs_she_v": -0.414,
+                   "converted_from": {"electrode": "ag_agcl", "filling_solution": "3 M KCl",
+                                      "label": "Ag/AgCl", "offset_v": 0.6241, "ph": 7.0,
+                                      "description": "example"}},
+        conditions=echem_conditions,
+        settings={"scan_rate_v_per_s": 0.05, "frequency_hz": 10.0, "amplitude_v": 0.025,
+                  "step_potential_v": 0.004, "applied_potential_v": 0.5, "cycle": 2,
+                  "ir_compensation": {"state": "applied", "fraction": 0.85,
+                                      "resistance_ohm": 12.0}},
+        processing={"state": "processed",
+                    "steps": [{"type": "baseline_correction", "description": "linear"}]},
+        source=echem_source, fits=[echem_line], uncertainties=[1e-8, 1e-8, 1e-8],
+        structure_ref=sid, label="voltammogram", section_id="echem_series")
+    w.add_electrochemical_series(
+        [1.0, 2.0], [1.0e-3, 1.2e-3], origin="calculated",
+        axis={"quantity": "concentration", "species": "example"},
+        value={"quantity": "capacitance_per_mass",
+               "normalization": {"basis": "mass", "mass_g": 0.002}},
+        calculation={"basis": "first_principles", "method": "example", "solvation": "implicit",
+                     "potential_reference": {"model": "reference_couple",
+                                             "couple": "ferrocenium/ferrocene",
+                                             "description": "example"},
+                     "description": "example"},
+        section_id="echem_capacitance")
+    w.add_impedance_spectrum(
+        [1000.0, 100.0, 10.0], [10.5, 40.0, 105.0], [8.0, 45.0, 20.0],
+        origin="measured",
+        impedance={"quantity": "area_specific_impedance", "imaginary_convention": "minus_im_z",
+                   "normalization": {"basis": "geometric_area", "area_cm2": 0.5}},
+        perturbation={"mode": "potentiostatic", "amplitude_v": 0.01, "amplitude_a": None,
+                      "amplitude_convention": "rms", "dc_potential_v": 0.25,
+                      "dc_current_a": None, "at_open_circuit": False},
+        reference={"electrode": "ag_agcl", "filling_solution": "3 M KCl"},
+        conditions=echem_conditions, processing="raw", source=echem_source,
+        fits=[{"model": "equivalent_circuit", "origin": "producer", "circuit": "R(CR)",
+               "expression": "Z = R_s + R_ct / (1 + j w R_ct C_dl)",
+               "parameters": [{"name": "R_ct", "value": 100.0, "unit": "ohm"}],
+               "range": {"min": 10.0, "max": 1000.0}}],
+        structure_ref=sid, label="impedance", section_id="echem_impedance")
+    w.add_impedance_spectrum(
+        [1000.0, 10.0], [10.5, 105.0], [-8.0, -20.0], origin="calculated",
+        impedance={"quantity": "impedance", "imaginary_convention": "im_z"},
+        calculation={"basis": "fit", "method": "R(CR) with fitted elements"},
+        section_id="echem_impedance_fit")
     w.annotate_section("wf_rhf", structure_ref=sid, run_ref="run", group="orbitals")
     w.annotate_section("demo", structure_ref=sid, group="vendor")
     w.set_metadata(title="every option", description="writer coverage",

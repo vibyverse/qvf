@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_fit_circuit_on_linear.qvf",
+  "description": "A linear electrochemistry.series fit that names an equivalent circuit. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

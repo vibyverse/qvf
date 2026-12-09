@@ -4944,6 +4944,171 @@ class QvfWriter:
             f"{sid}/distribution.json", payload)}
         return self._push(section, label=label)
 
+    # -- electrochemistry (spec § 5.19) ------------------------------------
+
+    def _electrochemistry_section(self, what: str, section_id: str,
+                                  payload: dict[str, Any],
+                                  structure_ref: str | None,
+                                  label: str | None) -> str:
+        """Check ``payload`` against the payload definition and the length
+        rule of ``what`` and add the section (spec § 5.19)."""
+        from . import _electrochemistry as ec
+
+        self._check_new_id(section_id)
+        if structure_ref is not None:
+            self._check_ref(f"{what} structure_ref", structure_ref, "structure")
+        payload = ec.plain({k: v for k, v in payload.items() if v is not None},
+                           what)
+        problems = ec.definition_errors(what, payload) \
+            + ec.payload_errors(what, section_id, payload)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems)
+                             + " (spec § 5.19)")
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what}
+        if structure_ref is not None:
+            section["structure_ref"] = structure_ref
+        role = ec.ROLES[what]
+        section["members"] = {role: self._json_member(f"{sid}/{role}.json",
+                                                      payload)}
+        return self._push(section, label=label)
+
+    def add_electrochemical_series(
+            self, x: Sequence[float], y: Sequence[float], *,
+            origin: str,
+            axis: str | Mapping[str, Any],
+            value: Mapping[str, Any],
+            technique: str | None = None,
+            technique_label: str | None = None,
+            reference: str | Mapping[str, Any] | None = None,
+            conditions: Mapping[str, Any] | None = None,
+            settings: Mapping[str, Any] | None = None,
+            processing: str | Mapping[str, Any] | None = None,
+            source: Mapping[str, Any] | None = None,
+            calculation: Mapping[str, Any] | None = None,
+            fits: Sequence[Mapping[str, Any]] | None = None,
+            uncertainties: Sequence[float] | None = None,
+            structure_ref: str | None = None,
+            label: str | None = None,
+            section_id: str = "electrochemistry_series") -> str:
+        """Add an ``electrochemistry.series`` section (spec § 5.19,
+        ``$defs/ElectrochemistrySeriesPayload``, strict): one electrochemical
+        series, ``y`` against ``x``.
+
+        ``origin`` is ``"measured"`` or ``"calculated"``. ``axis`` is the x
+        quantity, ``"potential"`` (V), ``"time"`` (s), ``"ph"``,
+        ``"scan_rate"`` (V/s), ``"concentration"`` (mol/L) or
+        ``"temperature"`` (K), or the mapping ``{quantity, species?}``; a
+        concentration axis names its ``species``. ``value`` is ``{quantity,
+        sign_convention?, potential_kind?, definition?, normalization?}``:
+        ``quantity`` is ``"current"`` (A), ``"current_density"`` (A/cm²),
+        ``"current_per_mass"`` (A/g), ``"potential"`` (V), ``"capacitance"``
+        (F), ``"capacitance_per_area"`` (F/cm²) or
+        ``"capacitance_per_mass"`` (F/g). A current declares its
+        ``sign_convention`` (``"anodic_positive"``, the IUPAC convention, or
+        ``"cathodic_positive"``); a potential its ``potential_kind``
+        (``"peak"``, ``"half_wave"``, ``"formal"``, ``"equilibrium"``,
+        ``"onset"`` or ``"other"``, the last two with a ``definition``); a
+        quantity per area or per mass its ``normalization`` (``{basis,
+        area_cm2?, mass_g?, description?}``).
+
+        ``reference`` is the reference electrode, a name such as ``"she"``
+        or ``"rhe"`` or the mapping ``{electrode, filling_solution?, label?,
+        potential_vs_she_v?, converted_from?}``. It is needed whenever a
+        potential is involved, and ``"rhe"`` needs ``conditions["ph"]``, a
+        ``converted_from`` or a pH axis. ``conditions`` (``ph``,
+        ``temperature_k``, ``electrolyte``, ...) and ``settings``
+        (``scan_rate_v_per_s``, ``frequency_hz``, ``amplitude_v``,
+        ``step_potential_v``, ``applied_potential_v``, ``cycle``,
+        ``ir_compensation``) take ``None`` values for *unknown*; the
+        settings a technique requires must be given, as a number or as
+        ``None``. ``processing`` is ``"raw"``, ``"unknown"`` or ``{state,
+        steps?}``.
+
+        A measured series needs ``source`` (at least one of ``doi``,
+        ``dataset``, ``citation`` and ``description``), ``technique`` and
+        ``processing``, and takes no ``calculation``. A calculated one needs
+        ``calculation`` (``{basis, method?, solvation?,
+        potential_reference?, description?}``); a potential calculated from
+        first principles gives ``potential_reference``. ``fits`` are fits to
+        the points (``{model, origin, expression, parameters, range, ...}``),
+        kept apart from them. ``structure_ref`` names a ``structure``
+        section that has already been added. Units are fixed by the
+        quantities and the field names; nothing is converted. Raises
+        ``ValueError`` before anything is written.
+        """
+        payload: dict[str, Any] = {
+            "origin": origin, "technique": technique,
+            "technique_label": technique_label,
+            "axis": {"quantity": axis} if isinstance(axis, str) else axis,
+            "value": value, "x": x, "y": y, "uncertainties": uncertainties,
+            "reference": ({"electrode": reference}
+                          if isinstance(reference, str) else reference),
+            "conditions": conditions, "settings": settings,
+            "processing": ({"state": processing}
+                           if isinstance(processing, str) else processing),
+            "source": source, "calculation": calculation,
+            "fits": list(fits) if fits is not None else None}
+        return self._electrochemistry_section(
+            "electrochemistry.series", section_id, payload, structure_ref,
+            label)
+
+    def add_impedance_spectrum(
+            self, frequencies_hz: Sequence[float], z_real: Sequence[float],
+            z_imaginary: Sequence[float], *,
+            origin: str,
+            impedance: Mapping[str, Any],
+            perturbation: Mapping[str, Any] | None = None,
+            reference: str | Mapping[str, Any] | None = None,
+            conditions: Mapping[str, Any] | None = None,
+            processing: str | Mapping[str, Any] | None = None,
+            source: Mapping[str, Any] | None = None,
+            calculation: Mapping[str, Any] | None = None,
+            fits: Sequence[Mapping[str, Any]] | None = None,
+            structure_ref: str | None = None,
+            label: str | None = None,
+            section_id: str = "electrochemistry_impedance") -> str:
+        """Add an ``electrochemistry.impedance`` section (spec § 5.19,
+        ``$defs/ElectrochemistryImpedancePayload``, strict): one impedance
+        spectrum.
+
+        ``frequencies_hz`` (Hz, > 0), ``z_real`` and ``z_imaginary`` have
+        one length. ``impedance`` is ``{quantity, imaginary_convention,
+        normalization?}``: ``quantity`` is ``"impedance"`` (Ω) or
+        ``"area_specific_impedance"`` (Ω·cm², with the ``normalization``
+        that names the area), and ``imaginary_convention`` declares the sign
+        of ``z_imaginary``: ``"im_z"`` for Z″ = Im Z (negative for a
+        capacitive response) or ``"minus_im_z"`` for −Z″, as a Nyquist plot
+        shows it. Nothing is converted or sign-flipped.
+
+        ``perturbation`` is ``{mode, amplitude_v?, amplitude_a?,
+        amplitude_convention?, dc_potential_v?, dc_current_a?,
+        at_open_circuit?}`` with ``mode`` ``"potentiostatic"`` (which needs
+        ``amplitude_v``) or ``"galvanostatic"`` (``amplitude_a``); an
+        amplitude or bias of ``None`` says *unknown*. A ``dc_potential_v``
+        needs ``reference``. ``origin``, ``reference``, ``conditions``,
+        ``processing``, ``source``, ``calculation``, ``fits`` and
+        ``structure_ref`` are as for :meth:`add_electrochemical_series`: a
+        measured spectrum needs ``source``, ``perturbation`` and
+        ``processing``, a calculated one ``calculation``. An equivalent
+        circuit is a fit with ``model`` ``"equivalent_circuit"`` and its
+        ``circuit``. Raises ``ValueError`` before anything is written.
+        """
+        payload: dict[str, Any] = {
+            "origin": origin, "impedance": impedance,
+            "frequencies_hz": frequencies_hz, "z_real": z_real,
+            "z_imaginary": z_imaginary, "perturbation": perturbation,
+            "reference": ({"electrode": reference}
+                          if isinstance(reference, str) else reference),
+            "conditions": conditions,
+            "processing": ({"state": processing}
+                           if isinstance(processing, str) else processing),
+            "source": source, "calculation": calculation,
+            "fits": list(fits) if fits is not None else None}
+        return self._electrochemistry_section(
+            "electrochemistry.impedance", section_id, payload, structure_ref,
+            label)
+
     # -- bands / dos ------------------------------------------------------
 
     def add_bands(self, kpath: Mapping[str, Any], eigenvalues: np.ndarray, *,

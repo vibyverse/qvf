@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_sign_convention_on_potential.qvf",
+  "description": "An electrochemistry.series of potentials that carries the sign convention of a current. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

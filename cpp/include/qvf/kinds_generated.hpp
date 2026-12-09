@@ -426,6 +426,14 @@ inline constexpr RoleInfo kRoles63[] = {
 inline constexpr RoleInfo kRoles64[] = {
     {"distribution", true, Format::Json, nullptr, 0, -1, -1, "PoresSizeDistributionPayload", false},
 };
+// electrochemistry.series ($defs/SectionElectrochemistrySeries)
+inline constexpr RoleInfo kRoles65[] = {
+    {"series", true, Format::Json, nullptr, 0, -1, -1, "ElectrochemistrySeriesPayload", false},
+};
+// electrochemistry.impedance ($defs/SectionElectrochemistryImpedance)
+inline constexpr RoleInfo kRoles66[] = {
+    {"impedance", true, Format::Json, nullptr, 0, -1, -1, "ElectrochemistryImpedancePayload", false},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -495,8 +503,10 @@ inline constexpr KindInfo kKindInfos[] = {
     {"pores.summary", tables::kRoles62, 1, false},
     {"pores.network", tables::kRoles63, 1, false},
     {"pores.size_distribution", tables::kRoles64, 1, false},
+    {"electrochemistry.series", tables::kRoles65, 1, false},
+    {"electrochemistry.impedance", tables::kRoles66, 1, false},
 };
-inline constexpr std::size_t kKindCount = 65;
+inline constexpr std::size_t kKindCount = 67;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -514,6 +524,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "properties.elastic", "properties.dielectric", "reaction.scheme", "preview", "spectra.xas",
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
     "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
+    "electrochemistry.series", "electrochemistry.impedance",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -607,6 +618,8 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"pores.summary", "summary", "PoresSummaryPayload"},
     {"pores.network", "network", "PoresNetworkPayload"},
     {"pores.size_distribution", "distribution", "PoresSizeDistributionPayload"},
+    {"electrochemistry.series", "series", "ElectrochemistrySeriesPayload"},
+    {"electrochemistry.impedance", "impedance", "ElectrochemistryImpedancePayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 

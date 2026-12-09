@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_cv_no_scan_rate.qvf",
+  "description": "A cyclic voltammogram without its scan rate; an unknown scan rate is written as null. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

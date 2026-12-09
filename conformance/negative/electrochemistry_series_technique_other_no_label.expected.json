@@ -1,0 +1,10 @@
+{
+  "archive": "electrochemistry_series_technique_other_no_label.qvf",
+  "description": "An electrochemistry.series of an 'other' technique that no technique_label names. (spec \u00a7 5.19)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

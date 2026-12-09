@@ -214,6 +214,35 @@ engine: `pores_network_edge_index_out_of_range.qvf`,
 `pores_network_node_system_without_systems.qvf` and
 `pores_size_distribution_length_mismatch.qvf`.
 
+The electrochemistry kinds of spec § 5.19 (provisional, proposed) have four
+archives. Their values are synthetic: closed-form results of stated models
+(the ideal wave of a surface-confined couple, the Cottrell and Butler-Volmer
+equations, straight lines in the pH, a Randles circuit), and the "measured"
+ones say so in their source:
+
+| Archive | Kinds | What its checks touch |
+|---|---|---|
+| `electrochemistry_voltammogram_measured.qvf` | `electrochemistry.series` | a measured cyclic voltammogram as a current density against the potential on RHE, with the pH, the record of the conversion from Ag/AgCl, the sign convention, the area, the scan rate, iR compensation, processing steps, uncertainties and a `null` (unknown) condition; and a chronoamperometry trace with its applied potential |
+| `electrochemistry_polarization_calculated.qvf` | `electrochemistry.series` | a calculated polarisation curve on SHE with `calculation.basis: model`, and a Tafel line as a fit with its expression, parameters and potential range |
+| `electrochemistry_peak_potential_ph.qvf` | `electrochemistry.series`, `reaction.scheme`, `structure` | the acceptance fixture of #33: a measured peak potential against the pH (square-wave settings, Ag/AgCl with its filling solution, a linear fit apart from its points), a calculated equilibrium potential against the pH with the absolute potential used, and an adsorption energy as a reaction step |
+| `electrochemistry_impedance.qvf` | `electrochemistry.impedance` | a measured spectrum stored as −Z″ with a bias, its reference and a reported equivalent circuit; the same circuit calculated, as an area-specific impedance stored as Z″, without a fit; and digitized points with an unknown amplitude and processing state |
+
+Their negative counterparts are the `electrochemistry_series_*` and
+`electrochemistry_impedance_*` archives, one per rule: each required field
+left out, a missing origin, source, technique, processing, perturbation or
+calculation, a potential without its reference electrode, RHE without the
+pH (or with a `null` pH), a current without its sign convention, a potential
+without its kind, a normalized quantity without or with the wrong basis, a
+technique without its required settings, an unknown value written as text,
+a missing imaginary convention, a frequency that is not positive, a fit
+without its expression, range, unit or circuit, and unknown keys, all
+`E_PAYLOAD_SCHEMA`. Four of them break the rule that JSON Schema cannot
+express, so every validator reports them with or without a schema engine:
+`electrochemistry_series_length_mismatch.qvf`,
+`electrochemistry_series_uncertainties_length_mismatch.qvf`,
+`electrochemistry_impedance_length_mismatch.qvf` and
+`electrochemistry_impedance_imaginary_length_mismatch.qvf`.
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and
