@@ -1,0 +1,119 @@
+{
+  "archive": "diffraction_neutron_transformed.qvf",
+  "description": "A calculated time-of-flight neutron pattern of fcc aluminium against the d spacing in \u00c5, which has no wavelength, and its reflection table in the primitive basis: the indices refer to the cell that the 3 x 3 transformation derives from the structure's conventional cell, (a\u2032, b\u2032, c\u2032) = (a, b, c) P, so (1 1 0) of this table is (2 0 0) of the structure's cell (spec \u00a7 5.17, diffraction.reflections).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "diffraction.powder",
+    "diffraction.reflections",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "powder_neutron",
+      "member": "pattern",
+      "json_pointer": [
+        "radiation",
+        "type"
+      ],
+      "equals": "neutron"
+    },
+    {
+      "section": "powder_neutron",
+      "member": "pattern",
+      "json_pointer": [
+        "axis",
+        "quantity"
+      ],
+      "equals": "d"
+    },
+    {
+      "section": "powder_neutron",
+      "member": "pattern",
+      "json_pointer": [
+        "x",
+        300
+      ],
+      "equals": 2.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "basis",
+        "cell"
+      ],
+      "equals": "transformed"
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "basis",
+        "transformation",
+        0,
+        1
+      ],
+      "equals": 0.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "basis",
+        "transformation",
+        0,
+        0
+      ],
+      "equals": 0.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        0,
+        "hkl"
+      ],
+      "equals": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        0,
+        "d_angstrom"
+      ],
+      "equals": 2.33798,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        1,
+        "multiplicity"
+      ],
+      "equals": 6
+    },
+    {
+      "section": "reflections_primitive",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        0,
+        "f_squared"
+      ],
+      "equals": 11.895601,
+      "tol": 1e-09
+    }
+  ]
+}

@@ -110,6 +110,193 @@ _MOSSBAUER_SITE_KEYS = frozenset({
     "quadrupole_splitting_mm_s", "asymmetry", "efg_au", "contact_density_au",
     "hyperfine_field_t", "linewidth_mm_s", "population"})
 
+# Powder diffraction (spec § 5.17): the keys and enumerations of
+# $defs/DiffractionPowderPayload, $defs/DiffractionReflectionsPayload and the
+# definitions they share.
+_DIFFRACTION_ENUMS = {
+    "origin": ("measured", "calculated"),
+    "radiation.type": ("xray", "neutron", "electron"),
+    "radiation.polarization": ("unpolarized", "linear", "partial"),
+    "axis.quantity": ("two_theta", "q", "d"),
+    "intensity.convention": ("counts", "counts_per_second", "normalized",
+                             "arbitrary"),
+    "intensity.normalization": ("maximum", "area"),
+    "processing.state": ("raw", "processed"),
+    "processing.steps.type": (
+        "background_subtraction", "smoothing", "kalpha2_stripping", "scaling",
+        "zero_shift", "rebinning", "axis_conversion", "absorption_correction",
+        "lorentz_polarization_correction", "other"),
+    "calculation.theory": ("kinematic", "dynamical"),
+    "calculation.anomalous_dispersion": ("none", "applied"),
+    "calculation.displacement": ("none", "recorded", "overall"),
+    "calculation.occupancy": ("recorded", "full"),
+    "calculation.lorentz_polarization": ("none", "applied"),
+    "calculation.scattering_factors.charge_state": ("neutral", "ionic",
+                                                    "mixed"),
+    "calculation.profile.function": ("none", "gaussian", "lorentzian",
+                                     "pseudo_voigt", "voigt", "other"),
+    "calculation.corrections.absorption": ("none", "applied"),
+    "calculation.corrections.preferred_orientation": ("none", "applied"),
+    "calculation.corrections.extinction": ("none", "applied"),
+    "basis.cell": ("structure", "transformed"),
+}
+_DIFFRACTION_KEYS = {
+    "radiation": ("type", "lines", "polarization",
+                  "monochromator_two_theta_deg", "label"),
+    "radiation.lines": ("wavelength_angstrom", "relative_intensity", "label"),
+    "axis": ("quantity", "zero_shift_deg"),
+    "intensity": ("convention", "normalization", "normalization_value",
+                  "background_subtracted"),
+    "processing": ("state", "steps"),
+    "processing.steps": ("type", "description"),
+    "source": ("doi", "locator", "dataset", "citation", "description",
+               "digitized", "instrument", "sample", "measured_on"),
+    "calculation": ("theory", "scattering_factors", "anomalous_dispersion",
+                    "displacement", "b_overall_angstrom2", "occupancy",
+                    "lorentz_polarization", "profile", "corrections"),
+    "calculation.scattering_factors": ("source", "doi", "charge_state"),
+    "calculation.profile": ("function", "eta", "fwhm_deg", "caglioti"),
+    "calculation.profile.caglioti": ("u", "v", "w"),
+    "calculation.corrections": ("absorption", "preferred_orientation",
+                                "extinction", "description"),
+    "basis": ("cell", "transformation", "label"),
+    "reflections": ("hkl", "d_angstrom", "two_theta_deg", "multiplicity",
+                    "equivalents", "f_squared", "lp_factor", "intensity",
+                    "group", "extinct"),
+}
+_DOI_RE = re.compile(r"^10\.[0-9]{4,9}/[^\s]+$")
+_DATE_RE = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
+
+
+def _diffraction_block(value: Any, where: str, table: str,
+                       required: Sequence[str] = ()) -> dict[str, Any]:
+    """``value`` as a dict with only the keys ``_DIFFRACTION_KEYS[table]``
+    allows (and ``x_`` keys), its ``required`` keys present and its
+    enumerated values checked (spec § 5.17)."""
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{where} must be a mapping, got {value!r}")
+    out = dict(value)
+    allowed = _DIFFRACTION_KEYS[table]
+    unknown = [k for k in out if k not in allowed
+               and not str(k).startswith("x_")]
+    if unknown:
+        raise ValueError(f"{where}: unknown keys {unknown}; it takes "
+                         f"{', '.join(allowed)} and x_ keys (spec § 5.17)")
+    for key in required:
+        if key not in out:
+            raise ValueError(f"{where} needs {key} (spec § 5.17)")
+    for key, v in out.items():
+        choices = _DIFFRACTION_ENUMS.get(f"{table}.{key}")
+        if choices is not None and v not in choices:
+            raise ValueError(f"{where}: {key} {v!r} is not one of "
+                             f"{', '.join(choices)} (spec § 5.17)")
+    return out
+
+
+def _diffraction_text(block: dict[str, Any], keys: Sequence[str],
+                      where: str) -> None:
+    for key in keys:
+        if key in block and (not isinstance(block[key], str) or not block[key]):
+            raise ValueError(f"{where}: {key} must be a non-empty string")
+
+
+def _diffraction_radiation(value: Any, where: str) -> dict[str, Any]:
+    """A ``$defs/DiffractionRadiation`` object, checked (spec § 5.17)."""
+    out = _diffraction_block(value, where, "radiation", ("type",))
+    if "lines" in out:
+        lines = out["lines"]
+        if isinstance(lines, (str, bytes, Mapping)) or not hasattr(lines, "__len__") \
+                or len(lines) == 0:
+            raise ValueError(f"{where}: lines must be a non-empty list")
+        checked = []
+        for n, line in enumerate(lines):
+            lw = f"{where} lines[{n}]"
+            entry = _diffraction_block(line, lw, "radiation.lines",
+                                       ("wavelength_angstrom",))
+            for key in ("wavelength_angstrom", "relative_intensity"):
+                if key in entry:
+                    entry[key] = _real_number(entry[key], f"{lw} {key}")
+                    if entry[key] <= 0.0:
+                        raise ValueError(f"{lw} {key} must be positive")
+            _diffraction_text(entry, ("label",), lw)
+            checked.append(entry)
+        out["lines"] = checked
+    if "monochromator_two_theta_deg" in out:
+        angle = _real_number(out["monochromator_two_theta_deg"],
+                             f"{where} monochromator_two_theta_deg", 0.0)
+        if angle > 180.0:
+            raise ValueError(f"{where} monochromator_two_theta_deg must be at "
+                             f"most 180")
+        out["monochromator_two_theta_deg"] = angle
+    _diffraction_text(out, ("label",), where)
+    return out
+
+
+def _diffraction_calculation(value: Any, where: str) -> dict[str, Any]:
+    """A ``$defs/DiffractionCalculation`` object, checked (spec § 5.17)."""
+    out = _diffraction_block(value, where, "calculation")
+    if "scattering_factors" in out:
+        sw = f"{where} scattering_factors"
+        sf = _diffraction_block(out["scattering_factors"], sw,
+                                "calculation.scattering_factors", ("source",))
+        _diffraction_text(sf, ("source",), sw)
+        if "doi" in sf and not (isinstance(sf["doi"], str)
+                                and _DOI_RE.fullmatch(sf["doi"])):
+            raise ValueError(f"{sw}: doi {sf['doi']!r} must be a DOI without "
+                             f"a resolver prefix")
+        out["scattering_factors"] = sf
+    overall = out.get("displacement") == "overall"
+    if overall != ("b_overall_angstrom2" in out):
+        raise ValueError(f"{where}: b_overall_angstrom2 is given exactly when "
+                         f"displacement is 'overall' (spec § 5.17)")
+    if overall:
+        out["b_overall_angstrom2"] = _real_number(
+            out["b_overall_angstrom2"], f"{where} b_overall_angstrom2", 0.0)
+    if "profile" in out:
+        pw = f"{where} profile"
+        profile = _diffraction_block(out["profile"], pw, "calculation.profile",
+                                     ("function",))
+        if "eta" in profile:
+            profile["eta"] = _real_number(profile["eta"], f"{pw} eta", 0.0)
+            if profile["eta"] > 1.0:
+                raise ValueError(f"{pw} eta must be at most 1")
+        if "fwhm_deg" in profile:
+            profile["fwhm_deg"] = _real_number(profile["fwhm_deg"],
+                                               f"{pw} fwhm_deg")
+            if profile["fwhm_deg"] <= 0.0:
+                raise ValueError(f"{pw} fwhm_deg must be positive")
+        if "caglioti" in profile:
+            if "fwhm_deg" in profile:
+                raise ValueError(f"{pw}: give fwhm_deg or caglioti, not both "
+                                 f"(spec § 5.17)")
+            cag = _diffraction_block(profile["caglioti"], f"{pw} caglioti",
+                                     "calculation.profile.caglioti",
+                                     ("u", "v", "w"))
+            for key in ("u", "v", "w"):
+                cag[key] = _real_number(cag[key], f"{pw} caglioti {key}")
+            profile["caglioti"] = cag
+        out["profile"] = profile
+    if "corrections" in out:
+        cw = f"{where} corrections"
+        corr = _diffraction_block(out["corrections"], cw,
+                                  "calculation.corrections")
+        _diffraction_text(corr, ("description",), cw)
+        out["corrections"] = corr
+    return out
+
+
+def _diffraction_hkl(value: Any, where: str) -> list[int]:
+    if isinstance(value, (str, bytes, Mapping)) or not hasattr(value, "__len__") \
+            or len(value) != 3:
+        raise ValueError(f"{where} must be three integers, got {value!r}")
+    out = []
+    for v in value:
+        if isinstance(v, bool) or not isinstance(v, (int, np.integer)):
+            raise ValueError(f"{where} must be three integers, got {value!r}")
+        out.append(int(v))
+    return out
+
+
 # Excited states (spec § 5.12, $defs/ExcitedState and
 # $defs/ExcitedStateContribution): the fields of a state and of a
 # contribution, and the kinds a state's density_ref may name.
@@ -4001,6 +4188,313 @@ class QvfWriter:
         payload["sites"] = out_sites
         return self.add_spectrum("spectra.mossbauer", payload=payload,
                                  label=label, section_id=section_id)
+
+    # -- powder diffraction (spec § 5.17) ---------------------------------
+
+    def add_powder_pattern(self, x: Sequence[float],
+                           intensities: Sequence[float], *,
+                           origin: str,
+                           axis: str | Mapping[str, Any],
+                           radiation: Mapping[str, Any],
+                           intensity: str | Mapping[str, Any],
+                           uncertainties: Sequence[float] | None = None,
+                           processing: str | Mapping[str, Any] | None = None,
+                           source: Mapping[str, Any] | None = None,
+                           calculation: Mapping[str, Any] | None = None,
+                           temperature_k: float | None = None,
+                           structure_ref: str | None = None,
+                           label: str | None = None,
+                           section_id: str = "diffraction_powder") -> str:
+        """Add a ``diffraction.powder`` section (spec § 5.17,
+        ``$defs/DiffractionPowderPayload``, strict): one powder pattern.
+
+        ``x`` and ``intensities`` are the series, with the optional
+        ``uncertainties`` (standard uncertainties, >= 0) of one length.
+        ``origin`` is ``"measured"`` or ``"calculated"``. ``axis`` is the x
+        quantity, ``"two_theta"`` (degrees), ``"q"`` (Å⁻¹) or ``"d"`` (Å), or
+        the mapping ``{quantity, zero_shift_deg?}``. ``radiation`` is
+        ``{type, lines?, polarization?, monochromator_two_theta_deg?,
+        label?}`` with ``type`` ``"xray"``, ``"neutron"`` or ``"electron"``
+        and each line ``{wavelength_angstrom, relative_intensity?, label?}``;
+        a ``two_theta`` axis needs ``lines``. ``intensity`` is the convention
+        (``"counts"``, ``"counts_per_second"``, ``"normalized"``,
+        ``"arbitrary"``) or the mapping ``{convention, normalization?,
+        normalization_value?, background_subtracted?}``; a normalized pattern
+        names its ``normalization`` (``"maximum"`` or ``"area"``).
+        ``processing`` is ``"raw"`` or ``{state, steps?}``, a processed
+        pattern listing its steps (``{type, description?}``).
+
+        A measured pattern needs ``source`` (at least one of ``doi``,
+        ``dataset``, ``citation`` and ``description``; also ``locator``,
+        ``digitized``, ``instrument``, ``sample``, ``measured_on``) and takes
+        no ``calculation``. A calculated one should give ``calculation``
+        (``theory``, ``scattering_factors``, ``anomalous_dispersion``,
+        ``displacement``, ``b_overall_angstrom2``, ``occupancy``,
+        ``lorentz_polarization``, ``profile``, ``corrections``) and
+        ``structure_ref``, the ``structure`` section it was calculated from,
+        which must already have been added. Units are fixed by the axis
+        quantity and the field names; nothing is converted. Raises
+        ``ValueError`` before anything is written.
+        """
+        from . import _diffraction
+
+        self._check_new_id(section_id)
+        what = "diffraction.powder"
+        if origin not in _DIFFRACTION_ENUMS["origin"]:
+            raise ValueError(f"{what}: origin {origin!r} must be 'measured' "
+                             f"or 'calculated' (spec § 5.17)")
+        if structure_ref is not None:
+            self._check_ref(f"{what} structure_ref", structure_ref, "structure")
+        payload: dict[str, Any] = {"origin": origin}
+        rad = _diffraction_radiation(radiation, f"{what} radiation")
+        payload["radiation"] = rad
+        ax = _diffraction_block({"quantity": axis} if isinstance(axis, str)
+                                else axis, f"{what} axis", "axis",
+                                ("quantity",))
+        if ax["quantity"] == "two_theta":
+            if "lines" not in rad:
+                raise ValueError(f"{what}: a two_theta axis needs the "
+                                 f"wavelength, radiation.lines (spec § 5.17)")
+        elif "zero_shift_deg" in ax:
+            raise ValueError(f"{what}: zero_shift_deg belongs to a two_theta "
+                             f"axis (spec § 5.17)")
+        if "zero_shift_deg" in ax:
+            ax["zero_shift_deg"] = _real_number(ax["zero_shift_deg"],
+                                                f"{what} axis zero_shift_deg")
+        payload["axis"] = ax
+        inten = _diffraction_block(
+            {"convention": intensity} if isinstance(intensity, str)
+            else intensity, f"{what} intensity", "intensity", ("convention",))
+        normalized = inten["convention"] == "normalized"
+        if normalized and "normalization" not in inten:
+            raise ValueError(f"{what}: a normalized pattern names its "
+                             f"normalization, 'maximum' or 'area' (spec § 5.17)")
+        if not normalized and ("normalization" in inten
+                               or "normalization_value" in inten):
+            raise ValueError(f"{what}: normalization applies to the "
+                             f"'normalized' convention only (spec § 5.17)")
+        if "normalization_value" in inten:
+            inten["normalization_value"] = _real_number(
+                inten["normalization_value"],
+                f"{what} intensity normalization_value")
+            if inten["normalization_value"] <= 0.0:
+                raise ValueError(f"{what} intensity normalization_value must "
+                                 f"be positive")
+        if "background_subtracted" in inten and not isinstance(
+                inten["background_subtracted"], bool):
+            raise ValueError(f"{what} intensity background_subtracted must be "
+                             f"a boolean")
+        payload["intensity"] = inten
+        series = {"x": x, "intensities": intensities}
+        if uncertainties is not None:
+            series["uncertainties"] = uncertainties
+        for key, values in series.items():
+            if isinstance(values, (str, bytes, Mapping)) \
+                    or not hasattr(values, "__len__") or len(values) == 0:
+                raise ValueError(f"{what}: {key} must be a non-empty array")
+            payload[key] = [_real_number(
+                v, f"{what} {key}", 0.0 if key == "uncertainties" else None)
+                for v in values]
+        if processing is not None:
+            proc = _diffraction_block(
+                {"state": processing} if isinstance(processing, str)
+                else processing, f"{what} processing", "processing",
+                ("state",))
+            if (proc["state"] == "processed") != ("steps" in proc):
+                raise ValueError(f"{what}: a processed pattern lists its "
+                                 f"steps and a raw one has none (spec § 5.17)")
+            if "steps" in proc:
+                steps = proc["steps"]
+                if isinstance(steps, (str, bytes, Mapping)) \
+                        or not hasattr(steps, "__len__") or len(steps) == 0:
+                    raise ValueError(f"{what} processing steps must be a "
+                                     f"non-empty list")
+                checked = []
+                for n, step in enumerate(steps):
+                    sw = f"{what} processing steps[{n}]"
+                    entry = _diffraction_block(step, sw, "processing.steps",
+                                               ("type",))
+                    _diffraction_text(entry, ("description",), sw)
+                    checked.append(entry)
+                proc["steps"] = checked
+            if proc["state"] == "raw" and (
+                    normalized or inten.get("background_subtracted") is True):
+                raise ValueError(f"{what}: raw values are neither normalized "
+                                 f"nor background-subtracted (spec § 5.17)")
+            payload["processing"] = proc
+        if origin == "measured":
+            if source is None:
+                raise ValueError(f"{what}: a measured pattern needs its "
+                                 f"source (spec § 5.17)")
+            if calculation is not None:
+                raise ValueError(f"{what}: a measured pattern carries no "
+                                 f"calculation (spec § 5.17)")
+        if source is not None:
+            src = _diffraction_block(source, f"{what} source", "source")
+            if not any(k in src for k in ("doi", "dataset", "citation",
+                                          "description")):
+                raise ValueError(f"{what}: source needs at least one of doi, "
+                                 f"dataset, citation and description "
+                                 f"(spec § 5.17)")
+            _diffraction_text(src, ("locator", "dataset", "citation",
+                                    "description", "instrument", "sample"),
+                              f"{what} source")
+            if "doi" in src and not (isinstance(src["doi"], str)
+                                     and _DOI_RE.fullmatch(src["doi"])):
+                raise ValueError(f"{what} source: doi {src['doi']!r} must be "
+                                 f"a DOI without a resolver prefix")
+            if "measured_on" in src and not (
+                    isinstance(src["measured_on"], str)
+                    and _DATE_RE.fullmatch(src["measured_on"])):
+                raise ValueError(f"{what} source: measured_on must be "
+                                 f"YYYY-MM-DD")
+            if "digitized" in src and not isinstance(src["digitized"], bool):
+                raise ValueError(f"{what} source: digitized must be a boolean")
+            payload["source"] = src
+        if calculation is not None:
+            payload["calculation"] = _diffraction_calculation(
+                calculation, f"{what} calculation")
+        if temperature_k is not None:
+            t = _real_number(temperature_k, f"{what} temperature_k")
+            if t <= 0.0:
+                raise ValueError(f"{what} temperature_k must be positive")
+            payload["temperature_k"] = t
+        problems = _diffraction.powder_errors(section_id, payload)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems))
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what}
+        if structure_ref is not None:
+            section["structure_ref"] = structure_ref
+        section["members"] = {"pattern": self._json_member(
+            f"{sid}/pattern.json", payload)}
+        return self._push(section, label=label)
+
+    def add_reflections(self, reflections: Sequence[Mapping[str, Any]], *,
+                        structure_ref: str,
+                        radiation: Mapping[str, Any],
+                        basis: str | Mapping[str, Any] = "structure",
+                        calculation: Mapping[str, Any] | None = None,
+                        d_min_angstrom: float | None = None,
+                        d_max_angstrom: float | None = None,
+                        label: str | None = None,
+                        section_id: str = "diffraction_reflections") -> str:
+        """Add a ``diffraction.reflections`` section (spec § 5.17,
+        ``$defs/DiffractionReflectionsPayload``, strict): the reflection
+        table of a calculated pattern.
+
+        ``structure_ref`` (required) names the ``structure`` section, already
+        added, whose cell the Miller indices refer to. ``basis`` is
+        ``"structure"`` (the indices are in that cell's basis) or the mapping
+        ``{cell: "transformed", transformation, label?}`` whose 3 x 3
+        ``transformation`` P gives the table's cell as (a′, b′, c′) =
+        (a, b, c) P. ``radiation`` is as for :meth:`add_powder_pattern`.
+
+        Each reflection is a mapping with ``hkl`` (three integers) and
+        ``d_angstrom`` (> 0) required, and ``two_theta_deg`` (one angle per
+        radiation line, ``None`` where a line cannot reach the reflection),
+        ``multiplicity`` (>= 1), ``equivalents`` (hkl triples),
+        ``f_squared``, ``lp_factor``, ``intensity`` (each >= 0), ``group``
+        (id of a set of coincident reflections, >= 0) and ``extinct``
+        (boolean) optional, plus ``x_`` keys. ``calculation`` states the
+        assumptions; ``d_min_angstrom`` and ``d_max_angstrom`` the enumerated
+        range. Raises ``ValueError`` before anything is written.
+        """
+        from . import _diffraction
+
+        self._check_new_id(section_id)
+        what = "diffraction.reflections"
+        self._check_ref(f"{what} structure_ref", structure_ref, "structure")
+        b = _diffraction_block({"cell": basis} if isinstance(basis, str)
+                               else basis, f"{what} basis", "basis", ("cell",))
+        if (b["cell"] == "transformed") != ("transformation" in b):
+            raise ValueError(f"{what}: a transformed basis gives its "
+                             f"transformation and the structure's own basis "
+                             f"has none (spec § 5.17)")
+        if "transformation" in b:
+            b["transformation"] = _real_matrix(b["transformation"], 3, 3,
+                                               f"{what} basis transformation")
+            m = b["transformation"]
+            det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+                   - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                   + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
+            if det == 0.0:
+                raise ValueError(f"{what}: basis transformation must be "
+                                 f"invertible (spec § 5.17)")
+        _diffraction_text(b, ("label",), f"{what} basis")
+        payload: dict[str, Any] = {
+            "basis": b,
+            "radiation": _diffraction_radiation(radiation,
+                                                f"{what} radiation")}
+        if calculation is not None:
+            payload["calculation"] = _diffraction_calculation(
+                calculation, f"{what} calculation")
+        for key, value in (("d_min_angstrom", d_min_angstrom),
+                           ("d_max_angstrom", d_max_angstrom)):
+            if value is not None:
+                payload[key] = _real_number(value, f"{what} {key}")
+                if payload[key] <= 0.0:
+                    raise ValueError(f"{what} {key} must be positive")
+        if isinstance(reflections, (str, bytes, Mapping)) \
+                or not hasattr(reflections, "__len__") or len(reflections) == 0:
+            raise ValueError(f"{what}: reflections must be a non-empty list")
+        rows = []
+        for n, row in enumerate(reflections):
+            where = f"{what} reflections[{n}]"
+            entry = _diffraction_block(row, where, "reflections",
+                                       ("hkl", "d_angstrom"))
+            entry["hkl"] = _diffraction_hkl(entry["hkl"], f"{where} hkl")
+            entry["d_angstrom"] = _real_number(entry["d_angstrom"],
+                                               f"{where} d_angstrom")
+            if entry["d_angstrom"] <= 0.0:
+                raise ValueError(f"{where} d_angstrom must be positive")
+            if "two_theta_deg" in entry:
+                angles = entry["two_theta_deg"]
+                if isinstance(angles, (str, bytes, Mapping)) \
+                        or not hasattr(angles, "__len__") or len(angles) == 0:
+                    raise ValueError(f"{where} two_theta_deg must be a "
+                                     f"non-empty list")
+                checked = []
+                for a in angles:
+                    if a is not None:
+                        a = _real_number(a, f"{where} two_theta_deg", 0.0)
+                        if a > 180.0:
+                            raise ValueError(f"{where} two_theta_deg must be "
+                                             f"at most 180")
+                    checked.append(a)
+                entry["two_theta_deg"] = checked
+            if "multiplicity" in entry:
+                entry["multiplicity"] = _positive_int(
+                    entry["multiplicity"], f"{where} multiplicity", 1)
+            if "group" in entry:
+                entry["group"] = _positive_int(entry["group"],
+                                               f"{where} group", 0)
+            if "equivalents" in entry:
+                eq = entry["equivalents"]
+                if isinstance(eq, (str, bytes, Mapping)) \
+                        or not hasattr(eq, "__len__") or len(eq) == 0:
+                    raise ValueError(f"{where} equivalents must be a "
+                                     f"non-empty list of hkl triples")
+                entry["equivalents"] = [
+                    _diffraction_hkl(v, f"{where} equivalents[{k}]")
+                    for k, v in enumerate(eq)]
+            for key in ("f_squared", "lp_factor", "intensity"):
+                if key in entry:
+                    entry[key] = _real_number(entry[key], f"{where} {key}",
+                                              0.0)
+            if "extinct" in entry and not isinstance(entry["extinct"], bool):
+                raise ValueError(f"{where} extinct must be a boolean")
+            rows.append(entry)
+        payload["reflections"] = rows
+        problems = _diffraction.reflections_errors(section_id, payload)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems))
+        sid = self._reserve_id(section_id)
+        section: dict[str, Any] = {"id": sid, "kind": what,
+                                   "structure_ref": structure_ref}
+        section["members"] = {"reflections": self._json_member(
+            f"{sid}/reflections.json", payload)}
+        return self._push(section, label=label)
 
     # -- bands / dos ------------------------------------------------------
 

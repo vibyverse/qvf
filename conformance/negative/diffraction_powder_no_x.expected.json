@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_no_x.qvf",
+  "description": "A diffraction.powder pattern without x: a pattern states its x values (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

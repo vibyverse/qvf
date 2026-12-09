@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <limits>
 #include <set>
@@ -113,6 +114,59 @@ int main(int argc, char** argv) {
             cross.spectrum.y_units="dimensionless";
             refused=throws([&]{cw.add(cross);});
             check(refused || !Reader::from_bytes(cw.to_bytes()).validate().ok,"cross sections carry no y_units");
+        }
+        // Powder diffraction (QVF spec § 5.17) through the typed kinds.
+        {
+            Writer dw({"facade-test","1","diffraction"}); dw.set_auto_metadata(false); dw.add(structure());
+            kinds::DiffractionRadiationLine ka1; ka1.wavelength_angstrom=1.5406; ka1.label="Kα1";
+            kinds::DiffractionRadiationLine ka2; ka2.wavelength_angstrom=1.5444; ka2.relative_intensity=0.5;
+            kinds::DiffractionRadiation cu; cu.type="xray";
+            cu.lines=std::vector<kinds::DiffractionRadiationLine>{ka1,ka2};
+            kinds::DiffractionPowder powder; powder.structure_ref="structure";
+            powder.pattern.origin="measured"; powder.pattern.radiation=cu;
+            powder.pattern.axis.quantity="two_theta"; powder.pattern.intensity.convention="counts";
+            powder.pattern.x={38.4,38.5,38.6}; powder.pattern.intensities={120,960,150};
+            powder.pattern.uncertainties=std::vector<double>{11.0,31.0,12.2};
+            kinds::DiffractionSource source; source.description="synthetic test data";
+            powder.pattern.source=source; dw.add(powder);
+            kinds::DiffractionReflections table; table.structure_ref="structure";
+            table.reflections.basis.cell="structure"; table.reflections.radiation=cu;
+            kinds::DiffractionReflection row; row.hkl={1,1,1}; row.d_angstrom=2.33798;
+            row.two_theta_deg=std::vector<std::optional<double>>{38.4735,std::nullopt};
+            row.multiplicity=8; row.group=0; row.extinct=false;
+            table.reflections.reflections.push_back(row); dw.add(table);
+            auto dr=Reader::from_bytes(dw.to_bytes());
+            check(dr.validate().ok,"typed diffraction archive validates");
+            auto pback=dr.get<kinds::DiffractionPowder>("diffraction_powder");
+            check(pback.pattern.origin=="measured" && pback.pattern.radiation.lines &&
+                      (*pback.pattern.radiation.lines)[1].relative_intensity==0.5 &&
+                      pback.pattern.uncertainties && pback.pattern.uncertainties->size()==3 &&
+                      pback.pattern.source && pback.pattern.source->description=="synthetic test data",
+                  "typed powder pattern round-trips");
+            auto tback=dr.get<kinds::DiffractionReflections>("diffraction_reflections");
+            const auto& first=tback.reflections.reflections.at(0);
+            check(tback.structure_ref==std::string("structure") && tback.reflections.basis.cell=="structure" &&
+                      first.hkl[2]==1 && first.two_theta_deg && first.two_theta_deg->size()==2 &&
+                      (*first.two_theta_deg)[0]==38.4735 && !(*first.two_theta_deg)[1] && first.group==0,
+                  "typed reflection table round-trips, an unreachable line stays null");
+            // What the payload definitions and the two length rules refuse.
+            auto refused=[&](const char* what, const std::function<void(Writer&)>& add){
+                Writer bw({"facade-test","1","diffraction-bad"}); bw.set_auto_metadata(false); bw.add(structure());
+                bool thrown=throws([&]{add(bw);});
+                check(thrown || !Reader::from_bytes(bw.to_bytes()).validate().ok,what);
+            };
+            refused("a 2θ axis needs the wavelength",[&](Writer& bw){
+                auto bad=powder; bad.pattern.radiation.lines.reset(); bw.add(bad);});
+            refused("a measured pattern needs its source",[&](Writer& bw){
+                auto bad=powder; bad.pattern.source.reset(); bw.add(bad);});
+            refused("pattern arrays have one length",[&](Writer& bw){
+                auto bad=powder; bad.pattern.intensities.pop_back(); bw.add(bad);});
+            refused("a reflection table needs structure_ref",[&](Writer& bw){
+                auto bad=table; bad.structure_ref.reset(); bw.add(bad);});
+            refused("a transformed basis gives its matrix",[&](Writer& bw){
+                auto bad=table; bad.reflections.basis.cell="transformed"; bw.add(bad);});
+            refused("one angle per radiation line",[&](Writer& bw){
+                auto bad=table; bad.reflections.reflections[0].two_theta_deg->pop_back(); bw.add(bad);});
         }
         // Conversion is chunked, byte-order independent, exact for integer copies.
         auto expected=tensor_f64({1.25,-2.5,3.75},{3}); auto big=expected.bytes;

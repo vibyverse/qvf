@@ -5570,6 +5570,358 @@ def build_crystal_sites():
        "a special position (group -1, no assembly) (spec § 5.1, "
        "Crystallographic atom sites).")
 
+
+def build_diffraction():
+    """diffraction_powder_measured, diffraction_powder_comparison,
+    diffraction_neutron_transformed: the powder diffraction kinds (spec
+    § 5.17). Every number is synthetic and computed here from the geometry of
+    fcc aluminium in its conventional cell (a = 4.0495 Å): d spacings from
+    the cell, angles from Bragg's law, structure factors of point atoms. The
+    "measured" traces are that pattern with a background and deterministic
+    pseudo-noise; no instrument recorded them, as their source says."""
+    a = 4.0495
+    lam1, lam2, ratio = 1.5406, 1.5444, 0.5
+    sites = [(0.0, 0.0, 0.0), (0.0, 0.5, 0.5), (0.5, 0.0, 0.5), (0.5, 0.5, 0.0)]
+    atoms = [{"symbol": "Al", "position": [a * x, a * y, a * z],
+              "atomic_number": 13} for x, y, z in sites]
+    lattice = [[a, 0.0, 0.0], [0.0, a, 0.0], [0.0, 0.0, a]]
+
+    def structure(title):
+        w = QvfWriter(_PROGRAM, _VERSION, title)
+        w.add_structure(atoms, pbc=[True, True, True], lattice_vectors=lattice)
+        return w
+
+    def f2(hkl, f):
+        """|F|^2 of point atoms with scattering factor f on the fcc sites."""
+        re = sum(math.cos(2 * math.pi * (hkl[0] * x + hkl[1] * y + hkl[2] * z))
+                 for x, y, z in sites)
+        im = sum(math.sin(2 * math.pi * (hkl[0] * x + hkl[1] * y + hkl[2] * z))
+                 for x, y, z in sites)
+        value = f * f * (re * re + im * im)
+        return 0.0 if value < 1e-9 else value
+
+    def two_theta(d, lam):
+        s = lam / (2.0 * d)
+        return None if s > 1.0 else round(2.0 * math.degrees(math.asin(s)), 4)
+
+    def lp(tth):
+        """Lorentz-polarization factor of an unpolarized beam, no
+        monochromator: (1 + cos^2 2θ) / (sin^2 θ cos θ)."""
+        t = math.radians(tth) / 2.0
+        return (1.0 + math.cos(2 * t) ** 2) / (math.sin(t) ** 2 * math.cos(t))
+
+    # Families of the conventional cell down to d(511) = d(333): every one is
+    # listed, the extinct ones (mixed parity) with extinct: true.
+    families: dict[tuple, list] = {}
+    rng = range(-5, 6)
+    for hkl in itertools.product(rng, rng, rng):
+        n = sum(v * v for v in hkl)
+        if 0 < n <= 27:
+            families.setdefault(tuple(sorted(map(abs, hkl), reverse=True)),
+                                []).append(hkl)
+    order = sorted(families, key=lambda k: (sum(v * v for v in k),
+                                            tuple(-v for v in k)))
+    by_n: dict[int, list] = {}
+    for key in order:
+        by_n.setdefault(sum(v * v for v in key), []).append(key)
+    groups = {n: g for g, n in enumerate(n for n, keys in by_n.items()
+                                         if len(keys) > 1)}
+    z_al = 13.0
+    rows = []
+    for key in order:
+        n = sum(v * v for v in key)
+        d = a / math.sqrt(n)
+        fsq = f2(key, z_al)
+        m = len(families[key])
+        t1 = two_theta(d, lam1)
+        row = {"hkl": list(key), "d_angstrom": round(d, 6),
+               "two_theta_deg": [t1, two_theta(d, lam2)],
+               "multiplicity": m, "f_squared": round(fsq, 6)}
+        if fsq == 0.0:
+            row["extinct"] = True
+            row["intensity"] = 0.0
+        else:
+            row["lp_factor"] = round(lp(t1), 6)
+            row["intensity"] = round(m * fsq * lp(t1), 4)
+        if n in groups:
+            row["group"] = groups[n]
+        if key == (1, 1, 1):
+            row["equivalents"] = [list(v) for v in sorted(families[key],
+                                                          reverse=True)]
+        rows.append(row)
+
+    def pseudo_voigt(x, x0, fwhm, eta):
+        """Area-normalized pseudo-Voigt: eta L + (1 - eta) G."""
+        g = (2.0 / fwhm) * math.sqrt(math.log(2.0) / math.pi) * math.exp(
+            -4.0 * math.log(2.0) * ((x - x0) / fwhm) ** 2)
+        l = (2.0 / (math.pi * fwhm)) / (1.0 + 4.0 * ((x - x0) / fwhm) ** 2)
+        return eta * l + (1.0 - eta) * g
+
+    fwhm, eta = 0.1, 0.5
+    grid = [round(37.0 + 0.05 * k, 2) for k in range(181)]      # 37 to 46 deg
+
+    def profile(tth):
+        total = 0.0
+        for row in rows:
+            if row.get("extinct"):
+                continue
+            m_f2 = row["multiplicity"] * row["f_squared"]
+            for angle, weight in zip(row["two_theta_deg"], (1.0, ratio)):
+                if angle is not None and abs(angle - tth) < 3.0:
+                    total += weight * m_f2 * lp(angle) * pseudo_voigt(
+                        tth, angle, fwhm, eta)
+        return total
+
+    calc = [profile(t) for t in grid]
+    top = max(calc)
+    xray = {"type": "xray", "label": "Cu Kα",
+            "lines": [{"wavelength_angstrom": lam1, "label": "Kα1"},
+                      {"wavelength_angstrom": lam2, "relative_intensity": ratio,
+                       "label": "Kα2"}],
+            "polarization": "unpolarized"}
+    # Deterministic pseudo-noise: a fixed linear congruential sequence.
+    state = 20261209
+    counts = []
+    for value in calc:
+        state = (1103515245 * state + 12345) % 2 ** 31
+        noise = (state / 2 ** 31 - 0.5) * 12.0
+        counts.append(float(max(0, round(40.0 + 2400.0 * value / top + noise))))
+    sigma = [round(math.sqrt(c), 3) for c in counts]
+    source = {"description": "Synthetic conformance data computed from the "
+                             "structure; not a measurement.",
+              "doi": "10.5555/qvf.conformance.diffraction",
+              "locator": "Figure 2a",
+              "instrument": "Bragg-Brentano, reflection",
+              "sample": "Al powder", "measured_on": "2026-12-01"}
+
+    # 1) A measured Cu Kα1/Kα2 trace in raw counts against 2θ.
+    w = structure("Al powder pattern, measured")
+    w.add_powder_pattern(grid, counts, origin="measured", axis="two_theta",
+                         radiation=xray, intensity="counts",
+                         uncertainties=sigma, processing="raw", source=source,
+                         temperature_k=295.0, structure_ref="structure",
+                         label="Al, Cu Kα, raw counts",
+                         section_id="powder_measured")
+    sid = "powder_measured"
+    _write("diffraction_powder_measured", w, [
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["origin"], "equals": "measured"},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["axis", "quantity"], "equals": "two_theta"},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["radiation", "lines", 1, "wavelength_angstrom"],
+         "equals": lam2, "tol": 1e-12},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["radiation", "lines", 1, "relative_intensity"],
+         "equals": ratio, "tol": 1e-12},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["intensity", "convention"], "equals": "counts"},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["processing", "state"], "equals": "raw"},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["x", 180], "equals": 46.0, "tol": 1e-12},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["intensities", 30], "equals": counts[30],
+         "tol": 1e-12},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["uncertainties", 30], "equals": sigma[30],
+         "tol": 1e-12},
+        {"section": sid, "member": "pattern",
+         "json_pointer": ["source", "locator"], "equals": "Figure 2a"},
+    ], "A measured powder pattern of fcc aluminium with a Cu Kα1/Kα2 doublet: "
+       "raw counts against 2θ in degrees with per-point standard "
+       "uncertainties, the two wavelengths and their intensity ratio, and "
+       "the source of the measurement (spec § 5.17, diffraction.powder). The "
+       "values are synthetic, as the source says.")
+
+    # 2) The comparison a viewer draws: the measured trace after processing,
+    # the calculated pattern against q with its assumptions, and its
+    # reflection table with coincident groups and extinct reflections.
+    shift = 0.015
+    processed = [max(0.0, c - 40.0) for c in counts]
+    ptop = max(processed)
+    w = structure("Al powder pattern, measured and calculated")
+    w.add_powder_pattern(
+        [round(t + shift, 3) for t in grid],
+        [round(100.0 * v / ptop, 4) for v in processed],
+        origin="measured",
+        axis={"quantity": "two_theta", "zero_shift_deg": shift},
+        radiation=xray,
+        intensity={"convention": "normalized", "normalization": "maximum",
+                   "normalization_value": 100.0, "background_subtracted": True},
+        processing={"state": "processed", "steps": [
+            {"type": "zero_shift", "description": "+0.015 degrees 2θ"},
+            {"type": "background_subtraction",
+             "description": "constant background of 40 counts"},
+            {"type": "scaling", "description": "maximum scaled to 100"}]},
+        source=source, structure_ref="structure",
+        label="Al, Cu Kα, processed", section_id="powder_measured")
+    calculation = {
+        "theory": "kinematic",
+        "scattering_factors": {
+            "source": "point atoms, f = Z (synthetic conformance model)",
+            "charge_state": "neutral"},
+        "anomalous_dispersion": "none", "displacement": "none",
+        "occupancy": "recorded", "lorentz_polarization": "applied",
+        "profile": {"function": "pseudo_voigt", "eta": eta, "fwhm_deg": fwhm},
+        "corrections": {"absorption": "none", "preferred_orientation": "none",
+                        "extinction": "none"}}
+    q = [round(4.0 * math.pi * math.sin(math.radians(t) / 2.0) / lam1, 6)
+         for t in grid]
+    w.add_powder_pattern(
+        q, [round(100.0 * v / top, 4) for v in calc], origin="calculated",
+        axis="q", radiation=xray,
+        intensity={"convention": "normalized", "normalization": "maximum",
+                   "normalization_value": 100.0},
+        calculation=calculation, structure_ref="structure",
+        label="Al, calculated", section_id="powder_calculated")
+    table = dict(calculation)
+    del table["profile"]
+    w.add_reflections(rows, structure_ref="structure", radiation=xray,
+                      basis="structure", calculation=table,
+                      d_min_angstrom=round(a / math.sqrt(27.0), 6),
+                      label="Al reflections", section_id="reflections")
+    index = {tuple(r["hkl"]): k for k, r in enumerate(rows)}
+    i111, i100 = index[(1, 1, 1)], index[(1, 0, 0)]
+    i511, i333 = index[(5, 1, 1)], index[(3, 3, 3)]
+    _write("diffraction_powder_comparison", w, [
+        {"section": "powder_measured", "member": "pattern",
+         "json_pointer": ["processing", "steps", 1, "type"],
+         "equals": "background_subtraction"},
+        {"section": "powder_measured", "member": "pattern",
+         "json_pointer": ["axis", "zero_shift_deg"], "equals": shift,
+         "tol": 1e-12},
+        {"section": "powder_measured", "member": "pattern",
+         "json_pointer": ["intensity", "normalization"], "equals": "maximum"},
+        {"section": "powder_calculated", "member": "pattern",
+         "json_pointer": ["origin"], "equals": "calculated"},
+        {"section": "powder_calculated", "member": "pattern",
+         "json_pointer": ["axis", "quantity"], "equals": "q"},
+        {"section": "powder_calculated", "member": "pattern",
+         "json_pointer": ["x", 0], "equals": q[0], "tol": 1e-12},
+        {"section": "powder_calculated", "member": "pattern",
+         "json_pointer": ["calculation", "profile", "function"],
+         "equals": "pseudo_voigt"},
+        {"section": "powder_calculated", "member": "pattern",
+         "json_pointer": ["calculation", "displacement"], "equals": "none"},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["basis", "cell"], "equals": "structure"},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i111, "hkl"], "equals": [1, 1, 1]},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i111, "d_angstrom"],
+         "equals": rows[i111]["d_angstrom"], "tol": 1e-12},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i111, "two_theta_deg", 1],
+         "equals": rows[i111]["two_theta_deg"][1], "tol": 1e-12},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i111, "multiplicity"], "equals": 8},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i111, "f_squared"],
+         "equals": rows[i111]["f_squared"], "tol": 1e-9},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i100, "extinct"], "equals": True},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i511, "group"],
+         "equals": rows[i511]["group"]},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i333, "group"],
+         "equals": rows[i511]["group"]},
+        {"section": "reflections", "member": "reflections",
+         "json_pointer": ["reflections", i333, "multiplicity"], "equals": 8},
+    ], "A measured and a calculated powder pattern of fcc aluminium with the "
+       "reflection table of the calculation: the measured trace after a "
+       "zero shift, background subtraction and scaling, against 2θ; the "
+       "calculated pattern against q in 1/Å with its assumptions (point "
+       "atoms, B = 0, Lorentz-polarization factor, pseudo-Voigt profile); "
+       "and every reflection of the conventional cell down to d(511), in "
+       "the structure's own basis, with 2θ at Kα1 and Kα2, multiplicity, "
+       "|F|², the coincident (511)/(333) group and the extinct "
+       "mixed-parity reflections (spec § 5.17).")
+
+    # 3) Time-of-flight neutrons against d, and a table in the primitive
+    # basis: (a', b', c') = (a, b, c) P.
+    p = [[0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]]
+    b_al = 3.449                          # fm, coherent scattering length
+    prim: dict[int, list] = {}
+    rng = range(-3, 4)
+    for hp, kp, lp_ in itertools.product(rng, rng, rng):
+        conv = (-hp + kp + lp_, hp - kp + lp_, hp + kp - lp_)   # (h k l) P^-1
+        n = sum(v * v for v in conv)
+        if 0 < n <= 16:
+            prim.setdefault(n, []).append((hp, kp, lp_))
+    prows = []
+    for n in sorted(prim):
+        members = sorted(prim[n], reverse=True)
+        d = a / math.sqrt(n)
+        m = len(members)
+        prows.append({"hkl": list(members[0]), "d_angstrom": round(d, 6),
+                      "multiplicity": m, "f_squared": round(b_al * b_al, 6),
+                      "intensity": round(m * b_al * b_al, 4)})
+    neutron = {"type": "neutron", "label": "time-of-flight neutrons"}
+    ncalc = {"theory": "kinematic",
+             "scattering_factors": {
+                 "source": "coherent scattering lengths, Sears, Neutron News "
+                           "3, 26 (1992)"},
+             "displacement": "none", "occupancy": "full",
+             "lorentz_polarization": "none",
+             "profile": {"function": "gaussian"}}
+    dgrid = [round(1.0 + 0.005 * k, 3) for k in range(301)]     # 1.0 to 2.5 Å
+    trace = []
+    for x in dgrid:
+        total = 0.0
+        for row in prows:
+            width = 0.004 * row["d_angstrom"]
+            total += row["intensity"] * math.exp(
+                -4.0 * math.log(2.0) * ((x - row["d_angstrom"]) / width) ** 2)
+        trace.append(round(total, 4))
+    w = structure("Al neutron pattern, primitive-basis reflections")
+    w.add_powder_pattern(dgrid, trace, origin="calculated", axis="d",
+                         radiation=neutron, intensity="arbitrary",
+                         calculation=ncalc, structure_ref="structure",
+                         label="Al, neutrons against d",
+                         section_id="powder_neutron")
+    ntable = dict(ncalc)
+    del ntable["profile"]
+    w.add_reflections(prows, structure_ref="structure", radiation=neutron,
+                      basis={"cell": "transformed", "transformation": p,
+                             "label": "primitive"},
+                      calculation=ntable, d_min_angstrom=1.0,
+                      label="Al reflections, primitive basis",
+                      section_id="reflections_primitive")
+    _write("diffraction_neutron_transformed", w, [
+        {"section": "powder_neutron", "member": "pattern",
+         "json_pointer": ["radiation", "type"], "equals": "neutron"},
+        {"section": "powder_neutron", "member": "pattern",
+         "json_pointer": ["axis", "quantity"], "equals": "d"},
+        {"section": "powder_neutron", "member": "pattern",
+         "json_pointer": ["x", 300], "equals": 2.5, "tol": 1e-12},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["basis", "cell"], "equals": "transformed"},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["basis", "transformation", 0, 1],
+         "equals": 0.5, "tol": 1e-12},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["basis", "transformation", 0, 0],
+         "equals": 0.0, "tol": 1e-12},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["reflections", 0, "hkl"],
+         "equals": prows[0]["hkl"]},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["reflections", 0, "d_angstrom"],
+         "equals": prows[0]["d_angstrom"], "tol": 1e-12},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["reflections", 1, "multiplicity"], "equals": 6},
+        {"section": "reflections_primitive", "member": "reflections",
+         "json_pointer": ["reflections", 0, "f_squared"],
+         "equals": round(b_al * b_al, 6), "tol": 1e-9},
+    ], "A calculated time-of-flight neutron pattern of fcc aluminium against "
+       "the d spacing in Å, which has no wavelength, and its reflection "
+       "table in the primitive basis: the indices refer to the cell that the "
+       "3 x 3 transformation derives from the structure's conventional cell, "
+       "(a′, b′, c′) = (a, b, c) P, so (1 1 0) of this table is (2 0 0) of "
+       "the structure's cell (spec § 5.17, diffraction.reflections).")
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -5584,3 +5936,4 @@ if __name__ == "__main__":
     build_periodic_identity()
     build_crystal_sites()
     build_declared_conventions()
+    build_diffraction()

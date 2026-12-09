@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_source_empty.qvf",
+  "description": "A measured diffraction.powder pattern whose source gives a figure but no DOI, data set, citation or description (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_hkl_shape.qvf",
+  "description": "A diffraction.reflections row with two Miller indices; hkl is three integers (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

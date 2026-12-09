@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_no_radiation.qvf",
+  "description": "A diffraction.powder pattern without radiation: a pattern states its radiation (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

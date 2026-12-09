@@ -48,6 +48,7 @@ import zipfile
 from collections import Counter
 from typing import Any, Optional
 
+from . import _diffraction
 from . import _eda
 from . import _kinds as qvf_kinds
 
@@ -3099,6 +3100,13 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for msg in _spectrum_payload_errors(sid, docs.get("spectrum")):
                 out.error("E_PAYLOAD_SCHEMA",
                           _pointer("sections", i, "members", "spectrum"), msg)
+
+        # Powder diffraction: one array length; one angle per line (spec § 5.17).
+        for role in ("pattern", "reflections"):
+            if _PAYLOAD_DEFS.get((kind, role), "").startswith("Diffraction"):
+                for msg in _diffraction.payload_errors(kind, sid, docs.get(role)):
+                    out.error("E_PAYLOAD_SCHEMA",
+                              _pointer("sections", i, "members", role), msg)
 
         # Cross-references.
         if kind == "volume.difference":

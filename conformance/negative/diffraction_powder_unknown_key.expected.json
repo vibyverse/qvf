@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_unknown_key.qvf",
+  "description": "A diffraction.powder pattern with the wavelength in a root key 'wavelength'; the strict payload takes it in radiation.lines only (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

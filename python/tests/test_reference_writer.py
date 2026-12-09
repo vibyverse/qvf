@@ -1263,6 +1263,57 @@ def _every_option_writer() -> QvfWriter:
                                             "energy": -0.1, "density_ref": "nocv_a1"}]}},
               structure_ref=sid, wavefunction_ref="wf_rhf", label="decomposition",
               section_id="energy_decomposition")
+    # Powder diffraction (spec § 5.17).
+    cu = {"type": "xray", "label": "Cu Kα", "polarization": "unpolarized",
+          "monochromator_two_theta_deg": 26.6,
+          "lines": [{"wavelength_angstrom": 1.5406, "label": "Kα1"},
+                    {"wavelength_angstrom": 1.5444, "relative_intensity": 0.5,
+                     "label": "Kα2"}]}
+    assumptions = {
+        "theory": "kinematic",
+        "scattering_factors": {"source": "Waasmaier & Kirfel (1995)",
+                               "doi": "10.1107/S0108767394013292",
+                               "charge_state": "neutral"},
+        "anomalous_dispersion": "none", "displacement": "overall",
+        "b_overall_angstrom2": 0.5, "occupancy": "recorded",
+        "lorentz_polarization": "applied",
+        "profile": {"function": "pseudo_voigt", "eta": 0.5, "fwhm_deg": 0.1},
+        "corrections": {"absorption": "none", "preferred_orientation": "none",
+                        "extinction": "none", "description": "none applied"}}
+    w.add_powder_pattern(
+        [28.0, 28.1, 28.2], [10.0, 100.0, 12.0], origin="measured",
+        axis={"quantity": "two_theta", "zero_shift_deg": 0.01}, radiation=cu,
+        intensity={"convention": "normalized", "normalization": "maximum",
+                   "normalization_value": 100.0, "background_subtracted": True},
+        uncertainties=[1.0, 3.0, 1.1],
+        processing={"state": "processed", "steps": [
+            {"type": "background_subtraction", "description": "linear"}]},
+        source={"doi": "10.5555/example.1", "locator": "Figure 1",
+                "dataset": "example 1", "citation": "A. Researcher (2026)",
+                "description": "example", "digitized": False,
+                "instrument": "Bragg-Brentano", "sample": "powder",
+                "measured_on": "2026-12-01"},
+        temperature_k=295.0, structure_ref=sid, label="measured pattern",
+        section_id="powder_measured")
+    w.add_powder_pattern([28.0, 28.1, 28.2], [8.0, 100.0, 9.0],
+                         origin="calculated", axis="two_theta", radiation=cu,
+                         intensity="arbitrary", processing="raw",
+                         calculation=assumptions, structure_ref=sid,
+                         label="calculated pattern",
+                         section_id="powder_calculated")
+    w.add_reflections(
+        [{"hkl": [1, 1, 1], "d_angstrom": 3.1356,
+          "two_theta_deg": [28.4421, None], "multiplicity": 8,
+          "equivalents": [[1, 1, 1], [-1, -1, -1]], "f_squared": 3600.0,
+          "lp_factor": 30.2, "intensity": 869760.0, "group": 0,
+          "extinct": False}],
+        structure_ref=sid, radiation=cu,
+        basis={"cell": "transformed",
+               "transformation": [[0.0, 0.5, 0.5], [0.5, 0.0, 0.5],
+                                  [0.5, 0.5, 0.0]], "label": "primitive"},
+        calculation={k: v for k, v in assumptions.items() if k != "profile"},
+        d_min_angstrom=1.0, d_max_angstrom=5.0, label="reflections",
+        section_id="reflections")
     w.annotate_section("wf_rhf", structure_ref=sid, run_ref="run", group="orbitals")
     w.annotate_section("demo", structure_ref=sid, group="vendor")
     w.set_metadata(title="every option", description="writer coverage",

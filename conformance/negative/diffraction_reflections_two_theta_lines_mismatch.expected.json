@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_two_theta_lines_mismatch.qvf",
+  "description": "A diffraction.reflections row with two angles for a radiation of one line; there is one angle per line (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

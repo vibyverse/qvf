@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_raw_background_subtracted.qvf",
+  "description": "A diffraction.powder pattern declared raw whose background has been subtracted (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

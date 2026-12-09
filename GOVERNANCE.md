@@ -92,6 +92,179 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: Powder diffraction patterns and reflection tables
+
+**Status.** Proposed, for the maintainer's decision under "Change process"
+(vibyverse/qvf#38): two new canonical kinds, added directly because a
+reference consumer needs them (vibe-viewer compares a measured with a
+calculated powder pattern and links a reflection table to the crystal) and
+no carrier exists. Nothing here is accepted yet. The kinds are on `main` as
+provisional so that the decision has a concrete text, schema, corpus and
+implementation to judge; no release carries them, and producers write them
+only once the maintainer has accepted this record and a toolkit release
+includes it. The decisions below are the proposer's and each is open to
+change before acceptance.
+
+**Proposal.** Two kinds, each with one strict JSON member (spec § 5.17),
+appended to `registry.json` `canonical_kinds` so that no existing kind
+changes its position, with `"status": "provisional"` in `promotions`.
+
+1. **`diffraction.powder`**, member `pattern`
+   (`$defs/DiffractionPowderPayload`): one pattern as a series. Required:
+   `origin` (`measured` or `calculated`), `radiation`, `axis`, `intensity`,
+   `x` and `intensities`. Optional: `uncertainties`, `processing`, `source`
+   (required for `measured`), `calculation` (refused for `measured`) and
+   `temperature_k`.
+   - `axis.quantity` is `two_theta` (degrees), `q` (Å⁻¹, q = 4π sin θ / λ)
+     or `d` (Å). A `two_theta` axis requires `radiation.lines`.
+     `axis.zero_shift_deg` records a zero shift already applied, on a 2θ
+     axis only.
+   - `intensity.convention` is `counts`, `counts_per_second`, `normalized`
+     or `arbitrary`; a normalized pattern names `normalization` (`maximum`
+     or `area`) and may give `normalization_value` (1 when absent).
+     `background_subtracted` is a boolean.
+   - `processing.state` is `raw` or `processed`; a processed pattern lists
+     its `steps` (`type` from a closed list with `other`, and a
+     `description`), a raw one has none, is not normalized and has no
+     background subtracted.
+2. **`diffraction.reflections`**, member `reflections`
+   (`$defs/DiffractionReflectionsPayload`): the reflection table of a
+   calculated pattern. The section's `structure_ref` is required by the
+   schema. Required in the payload: `basis`, `radiation` and `reflections`
+   (at least one row). Optional: `calculation`, `d_min_angstrom`,
+   `d_max_angstrom`.
+   - `basis.cell` is `structure` (indices in the basis of the structure's
+     `lattice_vectors`) or `transformed`, which requires the 3 × 3
+     `transformation` P with (a′, b′, c′) = (a, b, c) P and
+     (h′ k′ l′) = (h k l) P, the convention of *International Tables for
+     Crystallography* A, ch. 1.5. A consumer must not read a transformed
+     table in the structure's basis.
+   - Each row (`$defs/DiffractionReflection`): `hkl` (three integers) and
+     `d_angstrom` required; `two_theta_deg` (one entry per radiation line,
+     `null` for a line that cannot reach the reflection), `multiplicity`,
+     `equivalents`, `f_squared`, `lp_factor`, `intensity`, `group` (id of a
+     set of coincident reflections) and `extinct` optional.
+3. Shared definitions: `$defs/DiffractionRadiation` (`type` `xray`,
+   `neutron` or `electron`; `lines` with `wavelength_angstrom`,
+   `relative_intensity` and `label`; `polarization`;
+   `monochromator_two_theta_deg`; `label`), `$defs/DiffractionSource`
+   (`doi`, `locator`, `dataset`, `citation`, `description`, `digitized`,
+   `instrument`, `sample`, `measured_on`; at least one of the first, third,
+   fourth and fifth) and `$defs/DiffractionCalculation` (`theory`,
+   `scattering_factors`, `anomalous_dispersion`, `displacement`,
+   `b_overall_angstrom2`, `occupancy`, `lorentz_polarization`, `profile`
+   with `function`, `eta` and `fwhm_deg` or `caglioti` `u`, `v`, `w`, and
+   `corrections`). An absent calculation field means "not stated".
+4. Two rules that JSON Schema cannot express are checked by the four
+   reference validators and reported as `E_PAYLOAD_SCHEMA`, as the length
+   rule of one-dimensional spectra is: `x`, `intensities` and
+   `uncertainties` have one length, and a row's `two_theta_deg` has one
+   entry per line of `radiation.lines`. No finding code is added. A missing
+   `structure_ref` is `E_SCHEMA`, an unresolved one `E_REF_UNRESOLVED`
+   (spec § 4.1), both by existing rules. **No `qvf_version` bump.**
+
+**Decisions made in the proposal, and why.**
+
+* *Two kinds under a new `diffraction.` prefix, not `spectra.*`.* A pattern
+  is not a spectrum of the shared `SpectrumPayload`: its x axis has three
+  quantities, the wavelength is part of its meaning, and it needs identity
+  (`origin`), provenance and processing. The typed-open `SpectrumPayload`
+  could not make any of that required.
+* *Units fixed by the axis quantity and the field names.* The vocabulary of
+  § 4.3 already names `degree`, `angstrom` and `angstrom-1`, so no name was
+  added. One quantity has one unit, so the payloads have no `units` object
+  and no `x_units`, as `spectra.mossbauer` and `spectra.epr` have none.
+  Field names carry `_angstrom`, `_deg` and `_k`.
+* *JSON, not binary members.* Spectra are JSON arrays today, and a
+  laboratory pattern has 10³ to 10⁴ points. Rows of the reflection table are
+  objects, so the strict payload definition checks every row and only one
+  length rule is left to validators.
+* *`radiation` is required in both kinds, its `lines` only with a 2θ axis.*
+  Time-of-flight neutrons have no discrete wavelength; a pattern against q
+  or d is complete without one.
+* *`basis` is required even for the structure's own cell.* A table then
+  cannot be silent about its basis, which is what the consumer's refusal
+  rule needs.
+* *`structure_ref` is required on a reflection table and only recommended
+  on a pattern.* A measured pattern may stand alone; a calculated one may
+  come from a model the archive does not hold.
+* *Per-row `two_theta_deg` is per line; `lp_factor` and `intensity` refer to
+  the first line.* The other lines follow from their angle and
+  `relative_intensity`.
+* *`extinct` is a property of the model.* It is true when |F|² vanishes,
+  by symmetry or by accident, and is not a space-group assignment. A
+  reflection outside the enumerated range is simply not listed.
+* *Calculation assumptions are enumerations, with the tabulation as free
+  text.* They describe what vibe-viewer's calculation does (Waasmaier-Kirfel
+  neutral-atom factors, recorded occupancies and displacement parameters,
+  Lorentz-polarization factor, pseudo-Voigt with constant or Caglioti
+  width, Kα1/Kα2) without making that calculation the only one possible.
+* *No refinement.* Nothing in the kinds claims indexing, phase
+  identification or a Rietveld, Pawley or Le Bail fit (issue item 4).
+
+**Sources.** Bragg's law and q = 4π sin θ / λ = 2π / d. Lorentz and
+polarization factors: *International Tables for Crystallography*, vol. C,
+ch. 6.2. Basis transformations: *International Tables for Crystallography*,
+vol. A, ch. 1.5. Peak width: G. Caglioti, A. Paoletti, F. P. Ricci,
+*Nucl. Instrum.* **3**, 223 (1958), doi:10.1016/0369-643X(58)90029-X.
+X-ray form factors named in the example: D. Waasmaier, A. Kirfel,
+*Acta Cryst.* A**51**, 416 (1995), doi:10.1107/S0108767394013292. Neutron
+scattering lengths named in the corpus: V. F. Sears, *Neutron News* **3**,
+26 (1992). The calculation fields follow the description of vibe-viewer's
+pattern calculation (its manual, "Powder diffraction comparison").
+
+**Open questions for the maintainer.**
+
+(a) *Names.* `diffraction.powder` and `diffraction.reflections` as proposed
+in #38, or under `spectra.`? The member roles `pattern` and `reflections`?
+(b) *Provisional.* The kinds are entered as provisional (one producer,
+vibe-viewer). Confirm, or hold them out of `canonical_kinds` until accepted.
+(c) *Linking a table to its pattern.* Both name the structure, and `group`
+(§ 4.1) can show them together, but no field says "this table belongs to
+that pattern". An optional `pattern_ref` on the table would need a
+reference rule in every validator; it is additive later.
+(d) *Per-line intensities.* Should `intensity` and `lp_factor` be arrays per
+radiation line like `two_theta_deg`? The proposal keeps them scalar, for
+the first line.
+(e) *`x_units` is not refused.* Strict payloads accept every key beginning
+with `x_`, so a producer that writes `x_units` by analogy with spectra gets
+a silent vendor key. The spec says the payload has no declared units; a
+schema rule that refuses `x_units` and `y_units` here would be the first of
+its kind.
+(f) *Polarization.* `polarization` has `partial` without a fraction, and
+the monochromator is one angle. Is a polarization fraction wanted now?
+(g) *|F|² units.* Electrons² for X-rays and fm² for neutrons are fixed by
+`radiation.type`, not declared; electrons have no stated unit.
+(h) *Not checked by a validator:* that P is invertible, that the structure
+is periodic in three dimensions, that d spacings, angles and multiplicities
+follow from the cell, that `x` is ascending, that rows sharing a `group`
+share a d spacing, that `equivalents` has `multiplicity` entries, and that
+a normalized pattern has the stated maximum or area.
+(i) *Sample provenance.* `source` has free-text `instrument` and `sample`.
+A typed instrument geometry (Bragg-Brentano, Debye-Scherrer, transmission)
+and sample displacement are left out.
+(j) *Long patterns.* A synchrotron or two-dimensional data set would want
+binary members; the kinds carry JSON only.
+(k) *Measured reflection lists.* The table is that of a calculated pattern,
+as #38 asks. Observed peak lists and indexed patterns have no carrier.
+(l) *Electron diffraction.* `electron` is a radiation type, and `theory`
+has `dynamical`, but nothing else is specific to it.
+
+**Compatibility.** Additive: every archive that was valid stays valid with
+the same meaning, and every frozen positive, negative and legacy archive
+keeps its verdict. Readers that do not know the kinds treat them by the
+unsupported-kind rules. Producers: Python `add_powder_pattern(x,
+intensities, origin=, axis=, radiation=, intensity=, …)` and
+`add_reflections(rows, structure_ref=, radiation=, basis=, …)`; the
+generated typed kinds `DiffractionPowder` and `DiffractionReflections` in
+C++ and Rust; the generated C entry points
+`qvf_writer_add_diffraction_powder` and `_reflections` with their Fortran
+bindings; the JavaScript writer through `addSection` and `addJson`, which
+check the payload definitions. Validators: Python, C++, JavaScript and Rust
+check the payload definitions and the two length rules. The corpus gains
+`diffraction_powder_measured.qvf`, `diffraction_powder_comparison.qvf` and
+`diffraction_neutron_transformed.qvf`, and the negative corpus 32 archives
+named `diffraction_powder_*` and `diffraction_reflections_*`, one per rule.
 ### 2026-12-09: VASP and CP2K result importers (#37)
 
 The Unreleased Python converter gains importers for VASP LOCPOT, ELFCAR,

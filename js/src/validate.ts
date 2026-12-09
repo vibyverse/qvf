@@ -340,6 +340,46 @@ function spectrumPayloadErrors(sid: string, payload: unknown): string[] {
 }
 
 /**
+ * The rules of the powder diffraction payloads that their definitions cannot
+ * express (spec § 5.17), as `[role, message]`: `x`, `intensities` and, when
+ * present, `uncertainties` of a `diffraction.powder` pattern have one shared
+ * length, and a `diffraction.reflections` row's `two_theta_deg` has one entry
+ * per line of `radiation.lines`.
+ */
+function diffractionPayloadErrors(sid: string, kind: string, docs: Map<string, unknown>): Array<[string, string]> {
+  const errors: Array<[string, string]> = [];
+  if (kind === "diffraction.powder") {
+    const p = docs.get("pattern");
+    if (!isObject(p) || !Array.isArray(p.x)) return errors;
+    const n = p.x.length;
+    for (const key of ["intensities", "uncertainties"]) {
+      const other = p[key];
+      if (Array.isArray(other) && other.length !== n) {
+        errors.push([
+          "pattern",
+          `section ${quote(sid)}: pattern ${key} has ${other.length} entries but x has ${n}; they must have the same length (spec § 5.17)`,
+        ]);
+      }
+    }
+  } else if (kind === "diffraction.reflections") {
+    const p = docs.get("reflections");
+    if (!isObject(p) || !Array.isArray(p.reflections) || !isObject(p.radiation)) return errors;
+    const lines = p.radiation.lines;
+    const n = Array.isArray(lines) ? lines.length : 0;
+    p.reflections.forEach((row: unknown, k: number) => {
+      const angles = isObject(row) ? row.two_theta_deg : undefined;
+      if (Array.isArray(angles) && angles.length !== n) {
+        errors.push([
+          "reflections",
+          `section ${quote(sid)}: reflections[${k}].two_theta_deg has ${angles.length} entries but radiation.lines has ${n}; there is one angle per line (spec § 5.17)`,
+        ]);
+      }
+    });
+  }
+  return errors;
+}
+
+/**
  * Every declared unit of a member payload (spec § 4.3, "Declared units") as
  * `[location inside the payload, value]`: each value of its `units` object,
  * for a one-dimensional spectrum `x_units`, `y_units` and
@@ -2582,6 +2622,13 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
     if (rank >= AT_SEMANTICS && isSpectrum1d(kind)) {
       for (const msg of spectrumPayloadErrors(sid, docs.get("spectrum"))) {
         out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "spectrum"), msg);
+      }
+    }
+
+    // Powder diffraction: one array length; one angle per line (spec § 5.17).
+    if (rank >= AT_SEMANTICS) {
+      for (const [role, msg] of diffractionPayloadErrors(sid, kind, docs)) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, role), msg);
       }
     }
 

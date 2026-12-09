@@ -465,6 +465,53 @@ fn spectrum_payload_errors(sid: &str, payload: Option<&Value>) -> Vec<String> {
     errors
 }
 
+/// The rules of the powder diffraction payloads that their definitions cannot express
+/// (spec § 5.17), as `(role, message)`: `x`, `intensities` and, when present, `uncertainties`
+/// of a `diffraction.powder` pattern have one shared length, and a `diffraction.reflections`
+/// row's `two_theta_deg` has one entry per line of `radiation.lines`.
+fn diffraction_payload_errors(sid: &str, kind: &str, docs: &Docs) -> Vec<(&'static str, String)> {
+    let mut errors = Vec::new();
+    if kind == "diffraction.powder" {
+        let Some(p) = as_obj(docs.get("pattern")) else { return errors };
+        let Some(x) = p.get("x").and_then(Value::as_array) else { return errors };
+        let n = x.len();
+        for key in ["intensities", "uncertainties"] {
+            if let Some(other) = p.get(key).and_then(Value::as_array) {
+                if other.len() != n {
+                    errors.push((
+                        "pattern",
+                        format!(
+                            "section {}: pattern {key} has {} entries but x has {n}; they must have the same length (spec § 5.17)",
+                            quote(sid),
+                            other.len()
+                        ),
+                    ));
+                }
+            }
+        }
+    } else if kind == "diffraction.reflections" {
+        let Some(p) = as_obj(docs.get("reflections")) else { return errors };
+        let Some(rows) = p.get("reflections").and_then(Value::as_array) else { return errors };
+        let Some(radiation) = p.get("radiation").and_then(Value::as_object) else { return errors };
+        let n = radiation.get("lines").and_then(Value::as_array).map_or(0, Vec::len);
+        for (k, row) in rows.iter().enumerate() {
+            if let Some(angles) = row.get("two_theta_deg").and_then(Value::as_array) {
+                if angles.len() != n {
+                    errors.push((
+                        "reflections",
+                        format!(
+                            "section {}: reflections[{k}].two_theta_deg has {} entries but radiation.lines has {n}; there is one angle per line (spec § 5.17)",
+                            quote(sid),
+                            angles.len()
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    errors
+}
+
 fn declared_units<'a>(kind: &str, role: &str, payload: &'a Value) -> Vec<(String, &'a Value)> {
     let Some(p) = payload.as_object() else { return vec![] };
     let mut out = Vec::new();
@@ -3101,6 +3148,11 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         if level >= Level::Semantics && is_spectrum_1d(kind) {
             for msg in spectrum_payload_errors(sid, docs.get("spectrum")) {
                 out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "spectrum"), msg);
+            }
+        }
+        if level >= Level::Semantics {
+            for (role, msg) in diffraction_payload_errors(sid, kind, &docs) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, role), msg);
             }
         }
         if level >= Level::Semantics && kind == "bands" {

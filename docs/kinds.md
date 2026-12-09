@@ -82,6 +82,8 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`spectra.xes`](#kind-spectra-xes)
 - [`spectra.mossbauer`](#kind-spectra-mossbauer)
 - [`energy_decomposition`](#kind-energy-decomposition)
+- [`diffraction.powder`](#kind-diffraction-powder)
+- [`diffraction.reflections`](#kind-diffraction-reflections)
 
 <a id="kind-structure"></a>
 
@@ -3823,6 +3825,157 @@ Manifest section:
 … 3 more lines
 ```
 
+<a id="kind-diffraction-powder"></a>
+
+## `diffraction.powder`
+
+Schema definition: `$defs/SectionDiffractionPowder`.
+
+One powder diffraction pattern, measured or calculated: intensities against the scattering angle 2θ, the scattering vector q or the d spacing, with its radiation, intensity convention, processing and source in the JSON member `pattern`, whose payload is `#/$defs/DiffractionPowderPayload`. A calculated pattern SHOULD name the structure it was calculated from with the section's `structure_ref`. See QVF spec § 5.17 (Powder diffraction).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `pattern` | yes | json |  |  | [`DiffractionPowderPayload`](#def-diffractionpowderpayload) |
+
+**Example** (from `conformance/corpus/diffraction_powder_measured.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "powder_measured",
+  "kind": "diffraction.powder",
+  "label": "Al, Cu Kα, raw counts",
+  "structure_ref": "structure",
+  "members": {
+    "pattern": {
+      "path": "powder_measured/pattern.json",
+      "format": "json",
+      "sha256": "5d4449873e8cf53c6b00e07f0a6d092467cbe75126a7f456c5d04d535bca2733",
+      "size": 6588
+    }
+  }
+}
+```
+
+`pattern` payload (`powder_measured/pattern.json`):
+
+```json
+{
+  "origin": "measured",
+  "radiation": {
+    "type": "xray",
+    "label": "Cu Kα",
+    "lines": [
+      {"wavelength_angstrom": 1.5406, "label": "Kα1"},
+      {"wavelength_angstrom": 1.5444, "relative_intensity": 0.5, "label": "Kα2"}
+    ],
+    "polarization": "unpolarized"
+  },
+  "axis": {"quantity": "two_theta"},
+  "intensity": {"convention": "counts"},
+  "x": [37.0, 37.05, 37.1, "… 178 more"],
+  "intensities": [43.0, 46.0, 42.0, "… 178 more"],
+  "uncertainties": [6.557, 6.782, 6.481, "… 178 more"],
+  "processing": {"state": "raw"},
+  "source": {
+    "description": "Synthetic conformance data computed from the structure; not a measurement.",
+    "doi": "10.5555/qvf.conformance.diffraction",
+    "locator": "Figure 2a",
+    "instrument": "Bragg-Brentano, reflection",
+    "sample": "Al powder",
+    "measured_on": "2026-12-01"
+  },
+  "temperature_k": 295.0
+}
+```
+
+<a id="kind-diffraction-reflections"></a>
+
+## `diffraction.reflections`
+
+Schema definition: `$defs/SectionDiffractionReflections`.
+
+The reflection table of a calculated diffraction pattern: Miller indices with the cell basis they refer to, d spacings, scattering angles, multiplicities, structure-factor moduli and intensities, in the JSON member `reflections`, whose payload is `#/$defs/DiffractionReflectionsPayload`. The section's `structure_ref` is REQUIRED: it names the structure whose cell the indices refer to, directly or through the payload's `basis.transformation`. See QVF spec § 5.17 (Powder diffraction).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `reflections` | yes | json |  |  | [`DiffractionReflectionsPayload`](#def-diffractionreflectionspayload) |
+
+**Example** (from `conformance/corpus/diffraction_neutron_transformed.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "reflections_primitive",
+  "kind": "diffraction.reflections",
+  "label": "Al reflections, primitive basis",
+  "structure_ref": "structure",
+  "members": {
+    "reflections": {
+      "path": "reflections_primitive/reflections.json",
+      "format": "json",
+      "sha256": "39fc2dad87d31e79a197344fffde554aeb69e21b6e295e50bf1b78b2cc886039",
+      "size": 1739
+    }
+  }
+}
+```
+
+`reflections` payload (`reflections_primitive/reflections.json`):
+
+```json
+{
+  "basis": {
+    "cell": "transformed",
+    "transformation": [
+      [0.0, 0.5, 0.5],
+      [0.5, 0.0, 0.5],
+      [0.5, 0.5, 0.0]
+    ],
+    "label": "primitive"
+  },
+  "radiation": {"type": "neutron", "label": "time-of-flight neutrons"},
+  "calculation": {
+    "theory": "kinematic",
+    "scattering_factors": {"source": "coherent scattering lengths, Sears, Neutron News 3, 26 (1992)"},
+    "displacement": "none",
+    "occupancy": "full",
+    "lorentz_polarization": "none"
+  },
+  "d_min_angstrom": 1.0,
+  "reflections": [
+    {
+      "hkl": [1, 1, 1],
+      "d_angstrom": 2.33798,
+      "multiplicity": 8,
+      "f_squared": 11.895601,
+      "intensity": 95.1648
+    },
+    {
+      "hkl": [1, 1, 0],
+      "d_angstrom": 2.02475,
+      "multiplicity": 6,
+      "f_squared": 11.895601,
+      "intensity": 71.3736
+    },
+    {
+      "hkl": [2, 1, 1],
+      "d_angstrom": 1.431714,
+      "multiplicity": 12,
+      "f_squared": 11.895601,
+      "intensity": 142.7472
+    },
+    "… 3 more"
+  ]
+}
+```
+
 ## Payload definitions
 
 The JSON payload definitions named in the member tables, in alphabetical order.
@@ -3938,6 +4091,45 @@ The JSON payload named by a `properties.dielectric` section's `properties` membe
 | `units` |  | object | Declared units, field name to unit name (QVF spec § 4.3 (Units and numeric conventions)): the three dielectric tensors are dimensionless, `born_charges` is e and `piezoelectric` is c_per_m2. v1 fixes them, so a declaration only restates them; see QVF spec § 5.13 (Property kinds). |
 
 Fixed units: `electronic` = `dimensionless`, `ionic` = `dimensionless`, `static` = `dimensionless`, `born_charges` = `e`, `piezoelectric` = `c_per_m2`.
+
+<a id="def-diffractionpowderpayload"></a>
+
+### `DiffractionPowderPayload`
+
+Used by: [`diffraction.powder`](#kind-diffraction-powder).
+
+The JSON payload named by a `diffraction.powder` section's `pattern` member: one powder pattern as a series. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `x`, `intensities` and, when present, `uncertainties` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.17 (Powder diffraction) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `origin` | yes | one of `"measured"` \| `"calculated"` | Whether the pattern was measured on a sample or calculated from a structure model. A measured pattern carries `source`; a calculated one SHOULD carry `calculation` and the section's `structure_ref`. |
+| `radiation` | yes | [`DiffractionRadiation`](#def-diffractionradiation) | The radiation of the experiment or of the calculation. |
+| `axis` | yes | object | What `x` holds. The quantity fixes the unit. |
+| `intensity` | yes | object | What `intensities` holds. |
+| `x` | yes | array[1..] of number | The x values in the unit `axis.quantity` fixes, one per point. Producers SHOULD write them in ascending order. |
+| `intensities` | yes | array[1..] of number | The intensity at each `x` value, as `intensity.convention` says. |
+| `uncertainties` |  | array[1..] of number | Standard uncertainty (one estimated standard deviation) of each intensity, on the scale of `intensities`. |
+| `processing` |  | object | Whether the values are as recorded or have been processed, and by which steps. |
+| `source` |  | [`DiffractionSource`](#def-diffractionsource) | Where a measured pattern comes from. REQUIRED when `origin` is `measured`. |
+| `calculation` |  | [`DiffractionCalculation`](#def-diffractioncalculation) | The assumptions of a calculated pattern. Not allowed when `origin` is `measured`. |
+| `temperature_k` |  | number | Temperature of the sample during the measurement, or the temperature the calculation refers to, in kelvin. |
+
+<a id="def-diffractionreflectionspayload"></a>
+
+### `DiffractionReflectionsPayload`
+
+Used by: [`diffraction.reflections`](#kind-diffraction-reflections).
+
+The JSON payload named by a `diffraction.reflections` section's `reflections` member. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. A row's `two_theta_deg` has one entry per line of `radiation.lines`. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.17 (Powder diffraction) and § 6 (Validation semantics).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `basis` | yes | object | The cell basis the Miller indices refer to. A consumer MUST NOT read the indices of a `transformed` table in the basis of the structure's own cell. |
+| `radiation` | yes | [`DiffractionRadiation`](#def-diffractionradiation) | The radiation the structure factors and angles were calculated for. |
+| `calculation` |  | [`DiffractionCalculation`](#def-diffractioncalculation) | The assumptions of the calculation. |
+| `d_min_angstrom` |  | number | Smallest d spacing the producer enumerated, in Å. A reflection with a smaller d is absent because it is outside the range, not because it is extinct. |
+| `d_max_angstrom` |  | number | Largest d spacing the producer enumerated, in Å. |
+| `reflections` | yes | array[1..] of [`DiffractionReflection`](#def-diffractionreflection) | One entry per listed reflection. Producers SHOULD order them by descending `d_angstrom`. |
 
 <a id="def-dosmetapayload"></a>
 
@@ -4788,6 +4980,87 @@ Declared units of an energy-derivative payload (forces, hessian): `energy` and `
 |---|---|---|---|
 | `energy` |  | const `"hartree"` | Energy unit of the derivatives: hartree. |
 | `length` |  | const `"bohr"` | Length unit of the derivatives: bohr. |
+
+<a id="def-diffractioncalculation"></a>
+
+### `DiffractionCalculation`
+
+The assumptions of a calculated diffraction pattern or reflection table. Every key is optional and an absent key means not stated, never 'none'. Strict: only these keys and keys that begin with `x_`, here and in every listed object. See QVF spec § 5.17 (Powder diffraction).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `theory` |  | one of `"kinematic"` \| `"dynamical"` | Kinematic (single-scattering) or dynamical diffraction theory. |
+| `scattering_factors` |  | object | The atomic scattering factors or scattering lengths used. |
+| `anomalous_dispersion` |  | one of `"none"` \| `"applied"` | Whether anomalous-dispersion terms f′ and f″ were added to the scattering factors. |
+| `displacement` |  | one of `"none"` \| `"recorded"` \| `"overall"` | Atomic displacement treatment: `none` (B = 0 for every atom), `recorded` (the displacement parameters the structure records, B = 0 for atoms without), or `overall` (one isotropic B for every atom, `b_overall_angstrom2`). |
+| `b_overall_angstrom2` |  | number | The overall isotropic displacement parameter B = 8π²U of `displacement: overall`, in Å². |
+| `occupancy` |  | one of `"recorded"` \| `"full"` | Site occupancies: `recorded` (those the structure records, 1 for atoms without) or `full` (1 for every atom). |
+| `lorentz_polarization` |  | one of `"none"` \| `"applied"` | Whether the intensities include a Lorentz-polarization factor. The polarization part follows `radiation.polarization` and `radiation.monochromator_two_theta_deg`. |
+| `profile` |  | object | The peak profile of a calculated pattern. Widths are full widths at half maximum in degrees 2θ. |
+| `corrections` |  | object | Further intensity corrections: each one is stated as applied or as not applied. |
+
+<a id="def-diffractionradiation"></a>
+
+### `DiffractionRadiation`
+
+The radiation of a diffraction pattern or reflection table: its kind and, when it has discrete wavelengths, its spectral lines. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.17 (Powder diffraction).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `type` | yes | one of `"xray"` \| `"neutron"` \| `"electron"` | The kind of radiation. |
+| `lines` |  | array[1..] of [`DiffractionRadiationLine`](#def-diffractionradiationline) | The wavelengths present, the principal line first: one entry for monochromatic radiation, two for a Kα1/Kα2 doublet. Absent for radiation without discrete wavelengths, such as time-of-flight neutrons. REQUIRED with a `two_theta` axis. |
+| `polarization` |  | one of `"unpolarized"` \| `"linear"` \| `"partial"` | Polarization state of the incident beam, when known: `unpolarized` (a sealed tube without monochromator), `linear` (fully linearly polarized) or `partial`. |
+| `monochromator_two_theta_deg` |  | number | Scattering angle 2θ_M of the monochromator crystal in degrees, which enters the polarization factor as (1 + cos² 2θ_M cos² 2θ). Absent means no monochromator, or not stated. |
+| `label` |  | string | The radiation as the producer names it, e.g. 'Cu Kα', 'Mo Kα1', 'synchrotron' or 'time-of-flight neutrons'. |
+
+<a id="def-diffractionradiationline"></a>
+
+### `DiffractionRadiationLine`
+
+One spectral line of a `DiffractionRadiation`; see QVF spec § 5.17 (Powder diffraction).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `wavelength_angstrom` | yes | number | Wavelength of the line, in Å. |
+| `relative_intensity` |  | number | Intensity of the line relative to the first line, whose value is 1 when absent: e.g. 0.5 for the customary Kα2/Kα1 ratio. Absent on a later line means not stated. |
+| `label` |  | string | Name of the line, e.g. 'Kα1'. |
+
+<a id="def-diffractionreflection"></a>
+
+### `DiffractionReflection`
+
+One row of a `DiffractionReflectionsPayload`: a reflection, or the representative of a set of reflections that the model makes equivalent. See QVF spec § 5.17 (Powder diffraction).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `hkl` | yes | array[3] of integer | Miller indices h, k, l in the basis `basis` names. |
+| `d_angstrom` | yes | number | d spacing, in Å. |
+| `two_theta_deg` |  | array[1..] of number or null | Scattering angle 2θ in degrees at each line of `radiation.lines`, in their order, from Bragg's law λ = 2 d sin θ; `null` for a line that cannot reach the reflection (λ > 2d). |
+| `multiplicity` |  | integer | Number of reflections this row stands for: those of the same d spacing and the same \|F\|² in the model, Friedel mates included. |
+| `equivalents` |  | array[1..] of array[3] of integer | The Miller indices of the reflections this row stands for, `hkl` included, in the same basis; `multiplicity` entries when both are given. |
+| `f_squared` |  | number | Squared modulus of the structure factor \|F\|² of one reflection of the row, per cell of the basis: in electrons² for X-rays, in fm² for neutrons, and in the square of the unit of the scattering factors otherwise. |
+| `lp_factor` |  | number | The Lorentz-polarization factor used, at the first line of `radiation.lines`. |
+| `intensity` |  | number | Integrated intensity of the row at the first line, multiplicity × \|F\|² × the factors `calculation` states, on one arbitrary scale for the whole table. |
+| `group` |  | integer | Id of a set of coincident reflections: rows with equal `group` share one d spacing, so they fall on one peak and none of them is uniquely assigned to it. A row without `group` shares its d spacing with no other row. |
+| `extinct` |  | boolean | True when the structure factor vanishes in the model, by symmetry or by accident, so the reflection is inside the enumerated range but carries no intensity. Absent means false. |
+
+<a id="def-diffractionsource"></a>
+
+### `DiffractionSource`
+
+Where a measured diffraction pattern comes from: a publication (DOI or citation, with the figure or table), a deposited data set, or a description of the producer's own measurement, with at least one of `doi`, `dataset`, `citation` and `description`. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.17 (Powder diffraction).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `doi` |  | string | DOI of the publication or data set, without a resolver prefix, e.g. '10.5555/example.2026.1'. |
+| `locator` |  | string | Where in the publication the pattern stands, e.g. 'Figure 2a' or 'Table S3'. |
+| `dataset` |  | string | Identifier of a deposited data set in its repository, e.g. a database code with the database's name. |
+| `citation` |  | string | Bibliographic reference in free text. |
+| `description` |  | string | Free-text account of the source, e.g. of a measurement not yet published. |
+| `digitized` |  | boolean | True when the values were read off a published figure rather than taken from numerical data. |
+| `instrument` |  | string | Diffractometer or beamline, and its geometry, e.g. 'Bragg-Brentano, reflection'. |
+| `sample` |  | string | The sample measured, as the source names it. |
+| `measured_on` |  | string | Date of the measurement, YYYY-MM-DD. |
 
 <a id="def-doschannel"></a>
 

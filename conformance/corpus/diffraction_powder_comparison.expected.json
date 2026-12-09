@@ -1,0 +1,195 @@
+{
+  "archive": "diffraction_powder_comparison.qvf",
+  "description": "A measured and a calculated powder pattern of fcc aluminium with the reflection table of the calculation: the measured trace after a zero shift, background subtraction and scaling, against 2\u03b8; the calculated pattern against q in 1/\u00c5 with its assumptions (point atoms, B = 0, Lorentz-polarization factor, pseudo-Voigt profile); and every reflection of the conventional cell down to d(511), in the structure's own basis, with 2\u03b8 at K\u03b11 and K\u03b12, multiplicity, |F|\u00b2, the coincident (511)/(333) group and the extinct mixed-parity reflections (spec \u00a7 5.17).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "diffraction.powder",
+    "diffraction.reflections",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "processing",
+        "steps",
+        1,
+        "type"
+      ],
+      "equals": "background_subtraction"
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "axis",
+        "zero_shift_deg"
+      ],
+      "equals": 0.015,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "intensity",
+        "normalization"
+      ],
+      "equals": "maximum"
+    },
+    {
+      "section": "powder_calculated",
+      "member": "pattern",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "calculated"
+    },
+    {
+      "section": "powder_calculated",
+      "member": "pattern",
+      "json_pointer": [
+        "axis",
+        "quantity"
+      ],
+      "equals": "q"
+    },
+    {
+      "section": "powder_calculated",
+      "member": "pattern",
+      "json_pointer": [
+        "x",
+        0
+      ],
+      "equals": 2.588192,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_calculated",
+      "member": "pattern",
+      "json_pointer": [
+        "calculation",
+        "profile",
+        "function"
+      ],
+      "equals": "pseudo_voigt"
+    },
+    {
+      "section": "powder_calculated",
+      "member": "pattern",
+      "json_pointer": [
+        "calculation",
+        "displacement"
+      ],
+      "equals": "none"
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "basis",
+        "cell"
+      ],
+      "equals": "structure"
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        2,
+        "hkl"
+      ],
+      "equals": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        2,
+        "d_angstrom"
+      ],
+      "equals": 2.33798,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        2,
+        "two_theta_deg",
+        1
+      ],
+      "equals": 38.5722,
+      "tol": 1e-12
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        2,
+        "multiplicity"
+      ],
+      "equals": 8
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        2,
+        "f_squared"
+      ],
+      "equals": 2704.0,
+      "tol": 1e-09
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        0,
+        "extinct"
+      ],
+      "equals": true
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        28,
+        "group"
+      ],
+      "equals": 5
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        29,
+        "group"
+      ],
+      "equals": 5
+    },
+    {
+      "section": "reflections",
+      "member": "reflections",
+      "json_pointer": [
+        "reflections",
+        29,
+        "multiplicity"
+      ],
+      "equals": 8
+    }
+  ]
+}

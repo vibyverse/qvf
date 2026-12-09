@@ -4924,6 +4924,550 @@ struct EnergyDecompositionPayload {
     }
 };
 
+struct DiffractionRadiationLine {
+    double wavelength_angstrom{};
+    std::optional<double> relative_intensity{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("wavelength_angstrom")) throw std::invalid_argument("use the typed field, not extra: wavelength_angstrom");
+        codec::put(out, "wavelength_angstrom", wavelength_angstrom);
+        if (out.has("relative_intensity")) throw std::invalid_argument("use the typed field, not extra: relative_intensity");
+        if (relative_intensity) codec::put(out, "relative_intensity", *relative_intensity);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static DiffractionRadiationLine from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionRadiationLine out;
+        out.wavelength_angstrom = codec::get<double>(j, "wavelength_angstrom");
+        if (j.has("relative_intensity")) out.relative_intensity.emplace(codec::get<double>(j, "relative_intensity"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "wavelength_angstrom" && kv.first != "relative_intensity" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionRadiation {
+    std::string type{};
+    std::optional<std::vector<DiffractionRadiationLine>> lines{};
+    std::optional<std::string> polarization{};
+    std::optional<double> monochromator_two_theta_deg{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("lines")) throw std::invalid_argument("use the typed field, not extra: lines");
+        if (lines) codec::put(out, "lines", *lines);
+        if (out.has("polarization")) throw std::invalid_argument("use the typed field, not extra: polarization");
+        if (polarization) codec::put(out, "polarization", *polarization);
+        if (out.has("monochromator_two_theta_deg")) throw std::invalid_argument("use the typed field, not extra: monochromator_two_theta_deg");
+        if (monochromator_two_theta_deg) codec::put(out, "monochromator_two_theta_deg", *monochromator_two_theta_deg);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static DiffractionRadiation from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionRadiation out;
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("lines")) out.lines.emplace(codec::get<std::vector<DiffractionRadiationLine>>(j, "lines"));
+        if (j.has("polarization")) out.polarization.emplace(codec::get<std::string>(j, "polarization"));
+        if (j.has("monochromator_two_theta_deg")) out.monochromator_two_theta_deg.emplace(codec::get<double>(j, "monochromator_two_theta_deg"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "lines" && kv.first != "polarization" && kv.first != "monochromator_two_theta_deg" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionPowderPayloadAxis {
+    std::string quantity{};
+    std::optional<double> zero_shift_deg{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("zero_shift_deg")) throw std::invalid_argument("use the typed field, not extra: zero_shift_deg");
+        if (zero_shift_deg) codec::put(out, "zero_shift_deg", *zero_shift_deg);
+        return out;
+    }
+    static DiffractionPowderPayloadAxis from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionPowderPayloadAxis out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        if (j.has("zero_shift_deg")) out.zero_shift_deg.emplace(codec::get<double>(j, "zero_shift_deg"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "zero_shift_deg") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionPowderPayloadIntensity {
+    std::string convention{};
+    std::optional<std::string> normalization{};
+    std::optional<double> normalization_value{};
+    std::optional<bool> background_subtracted{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("convention")) throw std::invalid_argument("use the typed field, not extra: convention");
+        codec::put(out, "convention", convention);
+        if (out.has("normalization")) throw std::invalid_argument("use the typed field, not extra: normalization");
+        if (normalization) codec::put(out, "normalization", *normalization);
+        if (out.has("normalization_value")) throw std::invalid_argument("use the typed field, not extra: normalization_value");
+        if (normalization_value) codec::put(out, "normalization_value", *normalization_value);
+        if (out.has("background_subtracted")) throw std::invalid_argument("use the typed field, not extra: background_subtracted");
+        if (background_subtracted) codec::put(out, "background_subtracted", *background_subtracted);
+        return out;
+    }
+    static DiffractionPowderPayloadIntensity from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionPowderPayloadIntensity out;
+        out.convention = codec::get<std::string>(j, "convention");
+        if (j.has("normalization")) out.normalization.emplace(codec::get<std::string>(j, "normalization"));
+        if (j.has("normalization_value")) out.normalization_value.emplace(codec::get<double>(j, "normalization_value"));
+        if (j.has("background_subtracted")) out.background_subtracted.emplace(codec::get<bool>(j, "background_subtracted"));
+        for (const auto& kv : j.items()) if (kv.first != "convention" && kv.first != "normalization" && kv.first != "normalization_value" && kv.first != "background_subtracted") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionPowderPayloadProcessingStepsItem {
+    std::string type{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static DiffractionPowderPayloadProcessingStepsItem from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionPowderPayloadProcessingStepsItem out;
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionPowderPayloadProcessing {
+    std::string state{};
+    std::optional<std::vector<DiffractionPowderPayloadProcessingStepsItem>> steps{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("state")) throw std::invalid_argument("use the typed field, not extra: state");
+        codec::put(out, "state", state);
+        if (out.has("steps")) throw std::invalid_argument("use the typed field, not extra: steps");
+        if (steps) codec::put(out, "steps", *steps);
+        return out;
+    }
+    static DiffractionPowderPayloadProcessing from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionPowderPayloadProcessing out;
+        out.state = codec::get<std::string>(j, "state");
+        if (j.has("steps")) out.steps.emplace(codec::get<std::vector<DiffractionPowderPayloadProcessingStepsItem>>(j, "steps"));
+        for (const auto& kv : j.items()) if (kv.first != "state" && kv.first != "steps") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionSource {
+    std::optional<std::string> doi{};
+    std::optional<std::string> locator{};
+    std::optional<std::string> dataset{};
+    std::optional<std::string> citation{};
+    std::optional<std::string> description{};
+    std::optional<bool> digitized{};
+    std::optional<std::string> instrument{};
+    std::optional<std::string> sample{};
+    std::optional<std::string> measured_on{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("doi")) throw std::invalid_argument("use the typed field, not extra: doi");
+        if (doi) codec::put(out, "doi", *doi);
+        if (out.has("locator")) throw std::invalid_argument("use the typed field, not extra: locator");
+        if (locator) codec::put(out, "locator", *locator);
+        if (out.has("dataset")) throw std::invalid_argument("use the typed field, not extra: dataset");
+        if (dataset) codec::put(out, "dataset", *dataset);
+        if (out.has("citation")) throw std::invalid_argument("use the typed field, not extra: citation");
+        if (citation) codec::put(out, "citation", *citation);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        if (out.has("digitized")) throw std::invalid_argument("use the typed field, not extra: digitized");
+        if (digitized) codec::put(out, "digitized", *digitized);
+        if (out.has("instrument")) throw std::invalid_argument("use the typed field, not extra: instrument");
+        if (instrument) codec::put(out, "instrument", *instrument);
+        if (out.has("sample")) throw std::invalid_argument("use the typed field, not extra: sample");
+        if (sample) codec::put(out, "sample", *sample);
+        if (out.has("measured_on")) throw std::invalid_argument("use the typed field, not extra: measured_on");
+        if (measured_on) codec::put(out, "measured_on", *measured_on);
+        return out;
+    }
+    static DiffractionSource from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionSource out;
+        if (j.has("doi")) out.doi.emplace(codec::get<std::string>(j, "doi"));
+        if (j.has("locator")) out.locator.emplace(codec::get<std::string>(j, "locator"));
+        if (j.has("dataset")) out.dataset.emplace(codec::get<std::string>(j, "dataset"));
+        if (j.has("citation")) out.citation.emplace(codec::get<std::string>(j, "citation"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        if (j.has("digitized")) out.digitized.emplace(codec::get<bool>(j, "digitized"));
+        if (j.has("instrument")) out.instrument.emplace(codec::get<std::string>(j, "instrument"));
+        if (j.has("sample")) out.sample.emplace(codec::get<std::string>(j, "sample"));
+        if (j.has("measured_on")) out.measured_on.emplace(codec::get<std::string>(j, "measured_on"));
+        for (const auto& kv : j.items()) if (kv.first != "doi" && kv.first != "locator" && kv.first != "dataset" && kv.first != "citation" && kv.first != "description" && kv.first != "digitized" && kv.first != "instrument" && kv.first != "sample" && kv.first != "measured_on") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionCalculationScatteringFactors {
+    std::string source{};
+    std::optional<std::string> doi{};
+    std::optional<std::string> charge_state{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        codec::put(out, "source", source);
+        if (out.has("doi")) throw std::invalid_argument("use the typed field, not extra: doi");
+        if (doi) codec::put(out, "doi", *doi);
+        if (out.has("charge_state")) throw std::invalid_argument("use the typed field, not extra: charge_state");
+        if (charge_state) codec::put(out, "charge_state", *charge_state);
+        return out;
+    }
+    static DiffractionCalculationScatteringFactors from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionCalculationScatteringFactors out;
+        out.source = codec::get<std::string>(j, "source");
+        if (j.has("doi")) out.doi.emplace(codec::get<std::string>(j, "doi"));
+        if (j.has("charge_state")) out.charge_state.emplace(codec::get<std::string>(j, "charge_state"));
+        for (const auto& kv : j.items()) if (kv.first != "source" && kv.first != "doi" && kv.first != "charge_state") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionCalculationProfileCaglioti {
+    double u{};
+    double v{};
+    double w{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("u")) throw std::invalid_argument("use the typed field, not extra: u");
+        codec::put(out, "u", u);
+        if (out.has("v")) throw std::invalid_argument("use the typed field, not extra: v");
+        codec::put(out, "v", v);
+        if (out.has("w")) throw std::invalid_argument("use the typed field, not extra: w");
+        codec::put(out, "w", w);
+        return out;
+    }
+    static DiffractionCalculationProfileCaglioti from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionCalculationProfileCaglioti out;
+        out.u = codec::get<double>(j, "u");
+        out.v = codec::get<double>(j, "v");
+        out.w = codec::get<double>(j, "w");
+        for (const auto& kv : j.items()) if (kv.first != "u" && kv.first != "v" && kv.first != "w") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionCalculationProfile {
+    std::string function{};
+    std::optional<double> eta{};
+    std::optional<double> fwhm_deg{};
+    std::optional<DiffractionCalculationProfileCaglioti> caglioti{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("function")) throw std::invalid_argument("use the typed field, not extra: function");
+        codec::put(out, "function", function);
+        if (out.has("eta")) throw std::invalid_argument("use the typed field, not extra: eta");
+        if (eta) codec::put(out, "eta", *eta);
+        if (out.has("fwhm_deg")) throw std::invalid_argument("use the typed field, not extra: fwhm_deg");
+        if (fwhm_deg) codec::put(out, "fwhm_deg", *fwhm_deg);
+        if (out.has("caglioti")) throw std::invalid_argument("use the typed field, not extra: caglioti");
+        if (caglioti) codec::put(out, "caglioti", *caglioti);
+        return out;
+    }
+    static DiffractionCalculationProfile from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionCalculationProfile out;
+        out.function = codec::get<std::string>(j, "function");
+        if (j.has("eta")) out.eta.emplace(codec::get<double>(j, "eta"));
+        if (j.has("fwhm_deg")) out.fwhm_deg.emplace(codec::get<double>(j, "fwhm_deg"));
+        if (j.has("caglioti")) out.caglioti.emplace(codec::get<DiffractionCalculationProfileCaglioti>(j, "caglioti"));
+        for (const auto& kv : j.items()) if (kv.first != "function" && kv.first != "eta" && kv.first != "fwhm_deg" && kv.first != "caglioti") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionCalculationCorrections {
+    std::optional<std::string> absorption{};
+    std::optional<std::string> preferred_orientation{};
+    std::optional<std::string> extinction{};
+    std::optional<std::string> description{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("absorption")) throw std::invalid_argument("use the typed field, not extra: absorption");
+        if (absorption) codec::put(out, "absorption", *absorption);
+        if (out.has("preferred_orientation")) throw std::invalid_argument("use the typed field, not extra: preferred_orientation");
+        if (preferred_orientation) codec::put(out, "preferred_orientation", *preferred_orientation);
+        if (out.has("extinction")) throw std::invalid_argument("use the typed field, not extra: extinction");
+        if (extinction) codec::put(out, "extinction", *extinction);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        return out;
+    }
+    static DiffractionCalculationCorrections from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionCalculationCorrections out;
+        if (j.has("absorption")) out.absorption.emplace(codec::get<std::string>(j, "absorption"));
+        if (j.has("preferred_orientation")) out.preferred_orientation.emplace(codec::get<std::string>(j, "preferred_orientation"));
+        if (j.has("extinction")) out.extinction.emplace(codec::get<std::string>(j, "extinction"));
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        for (const auto& kv : j.items()) if (kv.first != "absorption" && kv.first != "preferred_orientation" && kv.first != "extinction" && kv.first != "description") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionCalculation {
+    std::optional<std::string> theory{};
+    std::optional<DiffractionCalculationScatteringFactors> scattering_factors{};
+    std::optional<std::string> anomalous_dispersion{};
+    std::optional<std::string> displacement{};
+    std::optional<double> b_overall_angstrom2{};
+    std::optional<std::string> occupancy{};
+    std::optional<std::string> lorentz_polarization{};
+    std::optional<DiffractionCalculationProfile> profile{};
+    std::optional<DiffractionCalculationCorrections> corrections{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("theory")) throw std::invalid_argument("use the typed field, not extra: theory");
+        if (theory) codec::put(out, "theory", *theory);
+        if (out.has("scattering_factors")) throw std::invalid_argument("use the typed field, not extra: scattering_factors");
+        if (scattering_factors) codec::put(out, "scattering_factors", *scattering_factors);
+        if (out.has("anomalous_dispersion")) throw std::invalid_argument("use the typed field, not extra: anomalous_dispersion");
+        if (anomalous_dispersion) codec::put(out, "anomalous_dispersion", *anomalous_dispersion);
+        if (out.has("displacement")) throw std::invalid_argument("use the typed field, not extra: displacement");
+        if (displacement) codec::put(out, "displacement", *displacement);
+        if (out.has("b_overall_angstrom2")) throw std::invalid_argument("use the typed field, not extra: b_overall_angstrom2");
+        if (b_overall_angstrom2) codec::put(out, "b_overall_angstrom2", *b_overall_angstrom2);
+        if (out.has("occupancy")) throw std::invalid_argument("use the typed field, not extra: occupancy");
+        if (occupancy) codec::put(out, "occupancy", *occupancy);
+        if (out.has("lorentz_polarization")) throw std::invalid_argument("use the typed field, not extra: lorentz_polarization");
+        if (lorentz_polarization) codec::put(out, "lorentz_polarization", *lorentz_polarization);
+        if (out.has("profile")) throw std::invalid_argument("use the typed field, not extra: profile");
+        if (profile) codec::put(out, "profile", *profile);
+        if (out.has("corrections")) throw std::invalid_argument("use the typed field, not extra: corrections");
+        if (corrections) codec::put(out, "corrections", *corrections);
+        return out;
+    }
+    static DiffractionCalculation from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionCalculation out;
+        if (j.has("theory")) out.theory.emplace(codec::get<std::string>(j, "theory"));
+        if (j.has("scattering_factors")) out.scattering_factors.emplace(codec::get<DiffractionCalculationScatteringFactors>(j, "scattering_factors"));
+        if (j.has("anomalous_dispersion")) out.anomalous_dispersion.emplace(codec::get<std::string>(j, "anomalous_dispersion"));
+        if (j.has("displacement")) out.displacement.emplace(codec::get<std::string>(j, "displacement"));
+        if (j.has("b_overall_angstrom2")) out.b_overall_angstrom2.emplace(codec::get<double>(j, "b_overall_angstrom2"));
+        if (j.has("occupancy")) out.occupancy.emplace(codec::get<std::string>(j, "occupancy"));
+        if (j.has("lorentz_polarization")) out.lorentz_polarization.emplace(codec::get<std::string>(j, "lorentz_polarization"));
+        if (j.has("profile")) out.profile.emplace(codec::get<DiffractionCalculationProfile>(j, "profile"));
+        if (j.has("corrections")) out.corrections.emplace(codec::get<DiffractionCalculationCorrections>(j, "corrections"));
+        for (const auto& kv : j.items()) if (kv.first != "theory" && kv.first != "scattering_factors" && kv.first != "anomalous_dispersion" && kv.first != "displacement" && kv.first != "b_overall_angstrom2" && kv.first != "occupancy" && kv.first != "lorentz_polarization" && kv.first != "profile" && kv.first != "corrections") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionPowderPayload {
+    std::string origin{};
+    DiffractionRadiation radiation{};
+    DiffractionPowderPayloadAxis axis{};
+    DiffractionPowderPayloadIntensity intensity{};
+    std::vector<double> x{};
+    std::vector<double> intensities{};
+    std::optional<std::vector<double>> uncertainties{};
+    std::optional<DiffractionPowderPayloadProcessing> processing{};
+    std::optional<DiffractionSource> source{};
+    std::optional<DiffractionCalculation> calculation{};
+    std::optional<double> temperature_k{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        codec::put(out, "origin", origin);
+        if (out.has("radiation")) throw std::invalid_argument("use the typed field, not extra: radiation");
+        codec::put(out, "radiation", radiation);
+        if (out.has("axis")) throw std::invalid_argument("use the typed field, not extra: axis");
+        codec::put(out, "axis", axis);
+        if (out.has("intensity")) throw std::invalid_argument("use the typed field, not extra: intensity");
+        codec::put(out, "intensity", intensity);
+        if (out.has("x")) throw std::invalid_argument("use the typed field, not extra: x");
+        codec::put(out, "x", x);
+        if (out.has("intensities")) throw std::invalid_argument("use the typed field, not extra: intensities");
+        codec::put(out, "intensities", intensities);
+        if (out.has("uncertainties")) throw std::invalid_argument("use the typed field, not extra: uncertainties");
+        if (uncertainties) codec::put(out, "uncertainties", *uncertainties);
+        if (out.has("processing")) throw std::invalid_argument("use the typed field, not extra: processing");
+        if (processing) codec::put(out, "processing", *processing);
+        if (out.has("source")) throw std::invalid_argument("use the typed field, not extra: source");
+        if (source) codec::put(out, "source", *source);
+        if (out.has("calculation")) throw std::invalid_argument("use the typed field, not extra: calculation");
+        if (calculation) codec::put(out, "calculation", *calculation);
+        if (out.has("temperature_k")) throw std::invalid_argument("use the typed field, not extra: temperature_k");
+        if (temperature_k) codec::put(out, "temperature_k", *temperature_k);
+        return out;
+    }
+    static DiffractionPowderPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionPowderPayload out;
+        out.origin = codec::get<std::string>(j, "origin");
+        out.radiation = codec::get<DiffractionRadiation>(j, "radiation");
+        out.axis = codec::get<DiffractionPowderPayloadAxis>(j, "axis");
+        out.intensity = codec::get<DiffractionPowderPayloadIntensity>(j, "intensity");
+        out.x = codec::get<std::vector<double>>(j, "x");
+        out.intensities = codec::get<std::vector<double>>(j, "intensities");
+        if (j.has("uncertainties")) out.uncertainties.emplace(codec::get<std::vector<double>>(j, "uncertainties"));
+        if (j.has("processing")) out.processing.emplace(codec::get<DiffractionPowderPayloadProcessing>(j, "processing"));
+        if (j.has("source")) out.source.emplace(codec::get<DiffractionSource>(j, "source"));
+        if (j.has("calculation")) out.calculation.emplace(codec::get<DiffractionCalculation>(j, "calculation"));
+        if (j.has("temperature_k")) out.temperature_k.emplace(codec::get<double>(j, "temperature_k"));
+        for (const auto& kv : j.items()) if (kv.first != "origin" && kv.first != "radiation" && kv.first != "axis" && kv.first != "intensity" && kv.first != "x" && kv.first != "intensities" && kv.first != "uncertainties" && kv.first != "processing" && kv.first != "source" && kv.first != "calculation" && kv.first != "temperature_k") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionReflectionsPayloadBasis {
+    std::string cell{};
+    std::optional<std::array<std::array<double, 3>, 3>> transformation{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("cell")) throw std::invalid_argument("use the typed field, not extra: cell");
+        codec::put(out, "cell", cell);
+        if (out.has("transformation")) throw std::invalid_argument("use the typed field, not extra: transformation");
+        if (transformation) codec::put(out, "transformation", *transformation);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static DiffractionReflectionsPayloadBasis from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionReflectionsPayloadBasis out;
+        out.cell = codec::get<std::string>(j, "cell");
+        if (j.has("transformation")) out.transformation.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "transformation"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "cell" && kv.first != "transformation" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionReflection {
+    std::array<int64_t, 3> hkl{};
+    double d_angstrom{};
+    std::optional<std::vector<std::optional<double>>> two_theta_deg{};
+    std::optional<int64_t> multiplicity{};
+    std::optional<std::vector<std::array<int64_t, 3>>> equivalents{};
+    std::optional<double> f_squared{};
+    std::optional<double> lp_factor{};
+    std::optional<double> intensity{};
+    std::optional<int64_t> group{};
+    std::optional<bool> extinct{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("hkl")) throw std::invalid_argument("use the typed field, not extra: hkl");
+        codec::put(out, "hkl", hkl);
+        if (out.has("d_angstrom")) throw std::invalid_argument("use the typed field, not extra: d_angstrom");
+        codec::put(out, "d_angstrom", d_angstrom);
+        if (out.has("two_theta_deg")) throw std::invalid_argument("use the typed field, not extra: two_theta_deg");
+        if (two_theta_deg) codec::put(out, "two_theta_deg", *two_theta_deg);
+        if (out.has("multiplicity")) throw std::invalid_argument("use the typed field, not extra: multiplicity");
+        if (multiplicity) codec::put(out, "multiplicity", *multiplicity);
+        if (out.has("equivalents")) throw std::invalid_argument("use the typed field, not extra: equivalents");
+        if (equivalents) codec::put(out, "equivalents", *equivalents);
+        if (out.has("f_squared")) throw std::invalid_argument("use the typed field, not extra: f_squared");
+        if (f_squared) codec::put(out, "f_squared", *f_squared);
+        if (out.has("lp_factor")) throw std::invalid_argument("use the typed field, not extra: lp_factor");
+        if (lp_factor) codec::put(out, "lp_factor", *lp_factor);
+        if (out.has("intensity")) throw std::invalid_argument("use the typed field, not extra: intensity");
+        if (intensity) codec::put(out, "intensity", *intensity);
+        if (out.has("group")) throw std::invalid_argument("use the typed field, not extra: group");
+        if (group) codec::put(out, "group", *group);
+        if (out.has("extinct")) throw std::invalid_argument("use the typed field, not extra: extinct");
+        if (extinct) codec::put(out, "extinct", *extinct);
+        return out;
+    }
+    static DiffractionReflection from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionReflection out;
+        out.hkl = codec::get<std::array<int64_t, 3>>(j, "hkl");
+        out.d_angstrom = codec::get<double>(j, "d_angstrom");
+        if (j.has("two_theta_deg")) out.two_theta_deg.emplace(codec::get<std::vector<std::optional<double>>>(j, "two_theta_deg"));
+        if (j.has("multiplicity")) out.multiplicity.emplace(codec::get<int64_t>(j, "multiplicity"));
+        if (j.has("equivalents")) out.equivalents.emplace(codec::get<std::vector<std::array<int64_t, 3>>>(j, "equivalents"));
+        if (j.has("f_squared")) out.f_squared.emplace(codec::get<double>(j, "f_squared"));
+        if (j.has("lp_factor")) out.lp_factor.emplace(codec::get<double>(j, "lp_factor"));
+        if (j.has("intensity")) out.intensity.emplace(codec::get<double>(j, "intensity"));
+        if (j.has("group")) out.group.emplace(codec::get<int64_t>(j, "group"));
+        if (j.has("extinct")) out.extinct.emplace(codec::get<bool>(j, "extinct"));
+        for (const auto& kv : j.items()) if (kv.first != "hkl" && kv.first != "d_angstrom" && kv.first != "two_theta_deg" && kv.first != "multiplicity" && kv.first != "equivalents" && kv.first != "f_squared" && kv.first != "lp_factor" && kv.first != "intensity" && kv.first != "group" && kv.first != "extinct") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct DiffractionReflectionsPayload {
+    DiffractionReflectionsPayloadBasis basis{};
+    DiffractionRadiation radiation{};
+    std::optional<DiffractionCalculation> calculation{};
+    std::optional<double> d_min_angstrom{};
+    std::optional<double> d_max_angstrom{};
+    std::vector<DiffractionReflection> reflections{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("basis")) throw std::invalid_argument("use the typed field, not extra: basis");
+        codec::put(out, "basis", basis);
+        if (out.has("radiation")) throw std::invalid_argument("use the typed field, not extra: radiation");
+        codec::put(out, "radiation", radiation);
+        if (out.has("calculation")) throw std::invalid_argument("use the typed field, not extra: calculation");
+        if (calculation) codec::put(out, "calculation", *calculation);
+        if (out.has("d_min_angstrom")) throw std::invalid_argument("use the typed field, not extra: d_min_angstrom");
+        if (d_min_angstrom) codec::put(out, "d_min_angstrom", *d_min_angstrom);
+        if (out.has("d_max_angstrom")) throw std::invalid_argument("use the typed field, not extra: d_max_angstrom");
+        if (d_max_angstrom) codec::put(out, "d_max_angstrom", *d_max_angstrom);
+        if (out.has("reflections")) throw std::invalid_argument("use the typed field, not extra: reflections");
+        codec::put(out, "reflections", reflections);
+        return out;
+    }
+    static DiffractionReflectionsPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        DiffractionReflectionsPayload out;
+        out.basis = codec::get<DiffractionReflectionsPayloadBasis>(j, "basis");
+        out.radiation = codec::get<DiffractionRadiation>(j, "radiation");
+        if (j.has("calculation")) out.calculation.emplace(codec::get<DiffractionCalculation>(j, "calculation"));
+        if (j.has("d_min_angstrom")) out.d_min_angstrom.emplace(codec::get<double>(j, "d_min_angstrom"));
+        if (j.has("d_max_angstrom")) out.d_max_angstrom.emplace(codec::get<double>(j, "d_max_angstrom"));
+        out.reflections = codec::get<std::vector<DiffractionReflection>>(j, "reflections");
+        for (const auto& kv : j.items()) if (kv.first != "basis" && kv.first != "radiation" && kv.first != "calculation" && kv.first != "d_min_angstrom" && kv.first != "d_max_angstrom" && kv.first != "reflections") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -6405,6 +6949,42 @@ struct EnergyDecomposition : SectionFields {
     }
 };
 
+struct DiffractionPowder : SectionFields {
+    static constexpr std::string_view kind = "diffraction.powder";
+    DiffractionPowder() { id = "diffraction_powder"; }
+    DiffractionPowderPayload pattern{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"pattern", codec::Value<DiffractionPowderPayload>::encode(pattern)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static DiffractionPowder from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        DiffractionPowder out; out.load(section);
+        out.pattern = codec::Value<DiffractionPowderPayload>::decode(reader.json(section, "pattern"));
+        return out;
+    }
+};
+
+struct DiffractionReflections : SectionFields {
+    static constexpr std::string_view kind = "diffraction.reflections";
+    DiffractionReflections() { id = "diffraction_reflections"; }
+    DiffractionReflectionsPayload reflections{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"reflections", codec::Value<DiffractionReflectionsPayload>::encode(reflections)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static DiffractionReflections from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        DiffractionReflections out; out.load(section);
+        out.reflections = codec::Value<DiffractionReflectionsPayload>::decode(reader.json(section, "reflections"));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -6467,6 +7047,8 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "spectra.xes") return writer.add(SpectraXES::from_section(reader, section));
     if (*section.kind == "spectra.mossbauer") return writer.add(SpectraMossbauer::from_section(reader, section));
     if (*section.kind == "energy_decomposition") return writer.add(EnergyDecomposition::from_section(reader, section));
+    if (*section.kind == "diffraction.powder") return writer.add(DiffractionPowder::from_section(reader, section));
+    if (*section.kind == "diffraction.reflections") return writer.add(DiffractionReflections::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

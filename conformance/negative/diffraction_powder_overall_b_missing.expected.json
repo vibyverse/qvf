@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_overall_b_missing.qvf",
+  "description": "A diffraction.powder calculation with an overall displacement parameter that it does not give (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

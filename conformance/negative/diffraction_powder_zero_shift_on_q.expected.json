@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_zero_shift_on_q.qvf",
+  "description": "A diffraction.powder q axis with a zero shift in degrees; the shift belongs to a 2\u03b8 axis (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

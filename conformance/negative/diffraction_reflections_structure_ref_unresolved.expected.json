@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_structure_ref_unresolved.qvf",
+  "description": "A diffraction.reflections section whose structure_ref names a section that does not exist (spec \u00a7 4.1, \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_REF_UNRESOLVED",
+      "severity": "error"
+    }
+  ]
+}

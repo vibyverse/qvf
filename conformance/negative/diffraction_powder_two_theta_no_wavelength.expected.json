@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_two_theta_no_wavelength.qvf",
+  "description": "A diffraction.powder pattern against 2\u03b8 whose radiation has no lines: a scattering angle means nothing without the wavelength (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

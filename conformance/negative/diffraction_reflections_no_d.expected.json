@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_no_d.qvf",
+  "description": "A diffraction.reflections row without its d spacing (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

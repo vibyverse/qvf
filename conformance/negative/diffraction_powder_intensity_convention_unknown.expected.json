@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_intensity_convention_unknown.qvf",
+  "description": "A diffraction.powder intensity convention 'cps'; the convention is one of counts, counts_per_second, normalized and arbitrary (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

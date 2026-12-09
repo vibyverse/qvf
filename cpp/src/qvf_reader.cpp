@@ -333,6 +333,51 @@ inline std::vector<std::string> spectrum_payload_errors(const std::string& sid,
     return errs;
 }
 
+// The rules of the powder diffraction payloads that their definitions cannot
+// express (spec § 5.17), as (role, message): `x`, `intensities` and, when
+// present, `uncertainties` of a diffraction.powder pattern have one shared
+// length, and a diffraction.reflections row's `two_theta_deg` has one entry
+// per line of `radiation.lines`. Mirrors python/qvf/_diffraction.py.
+inline std::vector<std::pair<std::string, std::string>> diffraction_payload_errors(
+    const std::string& sid, const std::string& kind, const std::map<std::string, Json>& docs) {
+    std::vector<std::pair<std::string, std::string>> errs;
+    if (kind == "diffraction.powder") {
+        auto it = docs.find("pattern");
+        if (it == docs.end() || !it->second.is_object()) return errs;
+        const Json* x = schema::find_last(it->second, "x");
+        if (!x || !x->is_array()) return errs;
+        for (const char* key : {"intensities", "uncertainties"}) {
+            const Json* other = schema::find_last(it->second, key);
+            if (other && other->is_array() && other->size() != x->size())
+                errs.emplace_back("pattern",
+                                  "section " + quote_str(sid) + ": pattern " + key + " has " +
+                                      std::to_string(other->size()) + " entries but x has " +
+                                      std::to_string(x->size()) +
+                                      "; they must have the same length (spec § 5.17)");
+        }
+    } else if (kind == "diffraction.reflections") {
+        auto it = docs.find("reflections");
+        if (it == docs.end() || !it->second.is_object()) return errs;
+        const Json* rows = schema::find_last(it->second, "reflections");
+        const Json* radiation = schema::find_last(it->second, "radiation");
+        if (!rows || !rows->is_array() || !radiation || !radiation->is_object()) return errs;
+        const Json* lines = schema::find_last(*radiation, "lines");
+        const size_t n = lines && lines->is_array() ? lines->size() : 0;
+        size_t k = 0;
+        for (const Json& row : rows->elements()) {
+            const Json* angles = row.is_object() ? schema::find_last(row, "two_theta_deg") : nullptr;
+            if (angles && angles->is_array() && angles->size() != n)
+                errs.emplace_back("reflections",
+                                  "section " + quote_str(sid) + ": reflections[" + std::to_string(k) +
+                                      "].two_theta_deg has " + std::to_string(angles->size()) +
+                                      " entries but radiation.lines has " + std::to_string(n) +
+                                      "; there is one angle per line (spec § 5.17)");
+            ++k;
+        }
+    }
+    return errs;
+}
+
 // A member spec's `shape` when it is an array of non-negative integers.
 inline bool shape_of(const Json* member, std::vector<int64_t>& out) {
     out.clear();
@@ -3683,6 +3728,10 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                  spectrum_payload_errors(sid, it != docs.end() ? &it->second : nullptr))
                 f.error("E_PAYLOAD_SCHEMA", member_pointer(i, "spectrum"), msg);
         }
+
+        // Powder diffraction: one array length; one angle per line (spec § 5.17).
+        for (const auto& err : diffraction_payload_errors(sid, kind, docs))
+            f.error("E_PAYLOAD_SCHEMA", member_pointer(i, err.first), err.second);
 
         // Cross-references.
         if (kind == "volume.difference") {

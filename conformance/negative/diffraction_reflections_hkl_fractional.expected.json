@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_hkl_fractional.qvf",
+  "description": "A diffraction.reflections row with a fractional Miller index; hkl is three integers (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

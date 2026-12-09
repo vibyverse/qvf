@@ -162,6 +162,29 @@ convention of spec § 5.5, with its masses, and Raman, ECD, VCD and UV-Vis spect
 declare `y_units` (`angstrom4_per_amu`, `esu2_cm2_e-40`, `l_per_mol_cm`). Its negative
 counterparts are the three `displacement_convention_*` archives.
 
+The powder diffraction kinds of spec § 5.17 (provisional, proposed) have three
+archives, all computed from the geometry of fcc aluminium, with synthetic
+"measured" values that their source marks as such:
+
+| Archive | Kinds | What its checks touch |
+|---|---|---|
+| `diffraction_powder_measured.qvf` | `diffraction.powder` | a measured Cu Kα1/Kα2 trace in raw counts against 2θ: both wavelengths and the line ratio, per-point uncertainties, the `raw` processing state and the source |
+| `diffraction_powder_comparison.qvf` | `diffraction.powder`, `diffraction.reflections` | the same trace after a zero shift, background subtraction and scaling; the calculated pattern against q with its assumptions; and its reflection table in the structure's basis, with 2θ per line, the coincident (5 1 1)/(3 3 3) group and extinct reflections |
+| `diffraction_neutron_transformed.qvf` | `diffraction.powder`, `diffraction.reflections` | time-of-flight neutrons against d, a radiation without wavelengths, and a table whose indices refer to the primitive cell through `basis.transformation` |
+
+Their negative counterparts are the `diffraction_powder_*` and
+`diffraction_reflections_*` archives, one per rule: each required field left
+out, a 2θ axis without a wavelength, an unknown axis quantity or intensity
+convention, a normalized pattern without its rule, a measured pattern without
+its source, a processed one without steps, an unknown key, a table without
+`structure_ref` (`E_SCHEMA`) or with one that does not resolve
+(`E_REF_UNRESOLVED`), a transformed basis without its matrix and a malformed
+`hkl`, all `E_PAYLOAD_SCHEMA` otherwise. Three of them break a rule that JSON
+Schema cannot express, so every validator reports them with or without a
+schema engine: `diffraction_powder_length_mismatch.qvf`,
+`diffraction_powder_uncertainties_length_mismatch.qvf` and
+`diffraction_reflections_two_theta_lines_mismatch.qvf`.
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and

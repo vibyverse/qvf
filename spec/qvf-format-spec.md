@@ -911,6 +911,8 @@ units as the contract (they may convert for display).
 | `spectra.uvvis.frequencies` / `energies_ev` | eV |
 | `spectra.xas.frequencies`, `spectra.xes.frequencies` | eV; `intensities` as `xray.intensity` says: dimensionless, or megabarn (1 Mb = 10⁻²² m²) for cross sections (§ 5.4) |
 | `spectra.mossbauer` isomer shift, quadrupole splitting, linewidth / hyperfine field | mm/s / tesla, fixed by the field names; EFG tensor and contact density in atomic units (§ 5.4) |
+| `diffraction.powder.x` | degrees (`axis.quantity: two_theta`), Å⁻¹ (`q`) or Å (`d`), fixed by the axis quantity (§ 5.17) |
+| `diffraction.*` wavelengths, d spacings / angles and profile widths | Å / degrees, fixed by the field names; \|F\|² in electrons² (X-rays) or fm² (neutrons) (§ 5.17) |
 | `vibrations.metadata.frequencies` | cm⁻¹ |
 | `wavefunction.gto.basis.shells[].exponents` | bohr⁻² |
 | `wavefunction.gto.mo_metadata.energies` | Hartree |
@@ -1213,6 +1215,8 @@ subsections give the payload shapes that matter for interoperability.
 | `properties.dielectric` | `properties` (JSON, `$defs/DielectricPropertiesPayload`) |
 | `preview` | `thumbnail` (opaque binary, `image/png` or `image/jpeg`); optional `image` (opaque binary, `image/svg+xml`, `image/png` or `image/jpeg`); both with `media_type` (§ 5.15) |
 | `energy_decomposition` | `decomposition` (JSON, `$defs/EnergyDecompositionPayload`); optional section field `wavefunction_ref` (§ 5.16) |
+| `diffraction.powder` (provisional) | `pattern` (JSON, `$defs/DiffractionPowderPayload`) (§ 5.17) |
+| `diffraction.reflections` (provisional) | `reflections` (JSON, `$defs/DiffractionReflectionsPayload`); the section field `structure_ref` is required (§ 5.17) |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -4423,6 +4427,206 @@ A local energy decomposition of three fragments lists pair terms
 (`"fragments": [0]`, …), with a sum rule from those terms to the
 interaction.
 
+### 5.17 Powder diffraction
+
+Two kinds carry powder diffraction: `diffraction.powder`, one pattern as a
+series, and `diffraction.reflections`, the reflection table of a calculated
+pattern. Both are **provisional** (§ 7.5) and, beyond that, still
+**proposed**: the maintainer has not yet decided on them (GOVERNANCE.md,
+record of 2026-12-09), no release carries them, and producers write them
+only once both have happened. Each has one JSON member with a **strict** payload
+(§ 5.4): only the listed keys and keys that begin with `x_`, at the root and
+in every listed object.
+
+The kinds record what a pattern is, not what it means. They carry no peak
+search, indexing, phase identification or refinement result: a producer that
+has one keeps it in its vendor namespace until a kind exists for it.
+
+**Units.** Lengths are in Å, angles in degrees, and scattering vectors in
+Å⁻¹. The x unit of a pattern follows from `axis.quantity`, and every other
+unit from the field name (`_angstrom`, `_deg`, `_k`), so neither payload has
+a `units` object. The vocabulary of § 4.3 names all three units (`angstrom`,
+`degree`, `angstrom-1`), but one quantity has one unit here, so there is
+nothing to declare.
+
+#### `diffraction.powder`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `pattern` | JSON | **yes** | `$defs/DiffractionPowderPayload`, **strict**. |
+
+The section's `structure_ref` (§ 4.1) names the structure a calculated
+pattern was calculated from, or the structure a measured pattern is compared
+with. A calculated pattern **SHOULD** carry it. Several patterns of one
+structure, such as a measured and a calculated one, are several sections.
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `origin` | string | **yes** | `measured` (recorded on a sample) or `calculated` (from a structure model). | — |
+| `radiation` | object | **yes** | The radiation, `$defs/DiffractionRadiation` (below). | — |
+| `axis` | object | **yes** | What `x` holds: `quantity` (**required**: `two_theta`, `q` or `d`) and `zero_shift_deg` (number, 2θ axis only): the constant zero-shift correction already added to every `x` value; absent means not stated, 0 uncorrected. | `zero_shift_deg` in degrees |
+| `intensity` | object | **yes** | What `intensities` holds: `convention` (**required**: `counts`, `counts_per_second`, `normalized` or `arbitrary`); `normalization` (`maximum` or `area`, **required** for `normalized` and absent otherwise): the largest intensity, or the integral over `x`, equals `normalization_value` (number > 0, 1 when absent); `background_subtracted` (boolean; absent means not stated). | — |
+| `x` | number[] | **yes** | The x values, at least one, in ascending order by preference. | `two_theta`: degrees; `q`: Å⁻¹; `d`: Å |
+| `intensities` | number[] | **yes** | The intensity at each x value. | as `intensity.convention` |
+| `uncertainties` | number[] ≥ 0 | no | Standard uncertainty (one estimated standard deviation) of each intensity. | as `intensities` |
+| `processing` | object | no | `state` (**required**: `raw` or `processed`) and `steps`, **required** for `processed` and absent for `raw`: the steps in the order applied, each `type` (**required**: `background_subtraction`, `smoothing`, `kalpha2_stripping`, `scaling`, `zero_shift`, `rebinning`, `axis_conversion`, `absorption_correction`, `lorentz_polarization_correction` or `other`) and `description`. | — |
+| `source` | object | for `measured` | Where a measured pattern comes from, `$defs/DiffractionSource` (below). | — |
+| `calculation` | object | no | The assumptions of a calculated pattern, `$defs/DiffractionCalculation` (below). Not allowed in a measured pattern. | — |
+| `temperature_k` | number > 0 | no | Temperature of the sample, or the temperature the calculation refers to. | K |
+
+`x`, `intensities` and, when present, `uncertainties` **MUST** have the same
+length. JSON Schema cannot express this rule, so a validator checks it
+separately (§ 6).
+
+**The x axis.** `two_theta` is the scattering angle 2θ, `q` the magnitude of
+the scattering vector, q = 4π sin θ / λ = 2π / d, and `d` the d spacing of
+Bragg's law, λ = 2 d sin θ. A scattering angle means nothing without the
+wavelength, so a `two_theta` axis **requires** `radiation.lines`. A pattern
+of radiation with several lines against `q` or `d` was converted with the
+first line, so the other lines appear displaced, as they do against 2θ.
+
+**Raw and processed values.** `processing.state: raw` says the values are as
+the instrument recorded them or as the calculation produced them: raw values
+are not `normalized` and their background is not subtracted, and the payload
+definition refuses the contradiction. A processed pattern lists its steps. A
+producer that holds both writes two sections. Without `processing`, the state
+is not stated.
+
+`$defs/DiffractionRadiation`, **strict**, in both kinds:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `type` | string | **yes** | `xray`, `neutron` or `electron`. | — |
+| `lines` | object[] | with a 2θ axis | The wavelengths present, the principal line first, at least one: `wavelength_angstrom` (**required**, number > 0), `relative_intensity` (number > 0: the intensity relative to the first line, which is 1) and `label` (e.g. `Kα1`). Absent for radiation without discrete wavelengths, such as time-of-flight neutrons. | Å; dimensionless |
+| `polarization` | string | no | Polarization of the incident beam: `unpolarized`, `linear` or `partial`. | — |
+| `monochromator_two_theta_deg` | number in [0, 180] | no | Scattering angle 2θ_M of the monochromator crystal, which enters the polarization factor as 1 + cos² 2θ_M cos² 2θ. Absent means no monochromator, or not stated. | degrees |
+| `label` | string | no | The radiation as the producer names it, e.g. `Cu Kα`. | — |
+
+`$defs/DiffractionSource`, **strict**. A source gives at least one of `doi`,
+`dataset`, `citation` and `description`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `doi` | string | DOI of the publication or data set, without a resolver prefix. |
+| `locator` | string | Where in the publication the pattern stands, e.g. `Figure 2a`. |
+| `dataset` | string | Identifier of a deposited data set in its repository. |
+| `citation` | string | Bibliographic reference in free text. |
+| `description` | string | Free-text account of the source, e.g. of an unpublished measurement. |
+| `digitized` | boolean | True when the values were read off a published figure. |
+| `instrument` | string | Diffractometer or beamline, and its geometry. |
+| `sample` | string | The sample measured. |
+| `measured_on` | string | Date of the measurement, `YYYY-MM-DD`. |
+
+`$defs/DiffractionCalculation`, **strict**, in both kinds. Every field is
+optional, and an absent field means *not stated*, never "none":
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `theory` | string | `kinematic` or `dynamical`. | — |
+| `scattering_factors` | object | The atomic scattering factors or scattering lengths: `source` (**required**, the tabulation), `doi`, `charge_state` (`neutral`, `ionic` or `mixed`). | — |
+| `anomalous_dispersion` | string | `none` or `applied`: whether f′ and f″ were added. | — |
+| `displacement` | string | `none` (B = 0 for every atom), `recorded` (the displacement parameters the structure records, § 5.1; B = 0 for atoms without) or `overall` (one isotropic B for every atom). | — |
+| `b_overall_angstrom2` | number ≥ 0 | The overall B = 8π²U; given exactly when `displacement` is `overall`. | Å² |
+| `occupancy` | string | `recorded` (the occupancies the structure records, 1 for atoms without) or `full`. | — |
+| `lorentz_polarization` | string | `none` or `applied`: whether the intensities include a Lorentz-polarization factor. Its polarization part follows `radiation`. | — |
+| `profile` | object | The peak profile of a pattern: `function` (**required**: `none`, `gaussian`, `lorentzian`, `pseudo_voigt`, `voigt` or `other`), `eta` (in [0, 1], the Lorentzian fraction of η L + (1 − η) G), and either `fwhm_deg` (> 0, one constant full width at half maximum) or `caglioti` (`u`, `v`, `w`, all required: FWHM² = u tan² θ + v tan θ + w), not both. | `fwhm_deg` in degrees 2θ; `u`, `v`, `w` in degrees² 2θ |
+| `corrections` | object | `absorption`, `preferred_orientation` and `extinction`, each `none` or `applied`, and a free-text `description` of the models applied. | — |
+
+The width formula is that of Caglioti, Paoletti and Ricci, *Nucl. Instrum.*
+**3**, 223 (1958). A producer that calculates a kinematic X-ray pattern from
+neutral-atom form factors, with recorded occupancies and displacement
+parameters and a pseudo-Voigt profile of Caglioti width, writes:
+
+```json
+"calculation": {
+  "theory": "kinematic",
+  "scattering_factors": {"source": "Waasmaier & Kirfel, Acta Cryst. A51, 416 (1995)",
+                         "doi": "10.1107/S0108767394013292", "charge_state": "neutral"},
+  "anomalous_dispersion": "none",
+  "displacement": "recorded",
+  "occupancy": "recorded",
+  "lorentz_polarization": "applied",
+  "profile": {"function": "pseudo_voigt", "eta": 0.5,
+              "caglioti": {"u": 0.01, "v": -0.005, "w": 0.005}},
+  "corrections": {"absorption": "none", "preferred_orientation": "none", "extinction": "none"}
+}
+```
+
+#### `diffraction.reflections`
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `reflections` | JSON | **yes** | `$defs/DiffractionReflectionsPayload`, **strict**. |
+
+The section's `structure_ref` is **REQUIRED**: Miller indices mean nothing
+without the cell they refer to. It names the `structure` section whose
+`lattice_vectors` (§ 5.1) are that cell, directly or through
+`basis.transformation`.
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `basis` | object | **yes** | The cell basis of the indices: `cell` (**required**: `structure` or `transformed`), `transformation` (3 × 3, **required** for `transformed` and absent for `structure`) and `label` (e.g. `primitive`). | — |
+| `radiation` | object | **yes** | The radiation the structure factors and angles were calculated for, `$defs/DiffractionRadiation`. | — |
+| `calculation` | object | no | The assumptions, `$defs/DiffractionCalculation`. | — |
+| `d_min_angstrom`, `d_max_angstrom` | number > 0 | no | The smallest and the largest d spacing the producer enumerated. | Å |
+| `reflections` | object[] | **yes** | The rows, at least one, by descending `d_angstrom` by preference (below). | — |
+
+Each row, `$defs/DiffractionReflection`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `hkl` | integer[3] | **yes** | Miller indices h, k, l in the basis `basis` names. | — |
+| `d_angstrom` | number > 0 | **yes** | d spacing. | Å |
+| `two_theta_deg` | (number \| null)[] | no | 2θ at each line of `radiation.lines`, in their order; `null` for a line that cannot reach the reflection (λ > 2d). | degrees |
+| `multiplicity` | integer ≥ 1 | no | Number of reflections the row stands for: those of the same d spacing and the same \|F\|² in the model, Friedel mates included. | — |
+| `equivalents` | integer[3][] | no | Their indices, `hkl` included, in the same basis. | — |
+| `f_squared` | number ≥ 0 | no | \|F\|² of one reflection of the row, per cell of the basis. | electrons² for X-rays, fm² for neutrons |
+| `lp_factor` | number ≥ 0 | no | The Lorentz-polarization factor used, at the first line. | — |
+| `intensity` | number ≥ 0 | no | Integrated intensity of the row at the first line: multiplicity × \|F\|² × the factors `calculation` states. | arbitrary, one scale per table |
+| `group` | integer ≥ 0 | no | Id of a set of coincident reflections (below). | — |
+| `extinct` | boolean | no | True when the structure factor vanishes in the model. Absent means false. | — |
+
+A row's `two_theta_deg` **MUST** have one entry per line of
+`radiation.lines`, and none when the radiation has no lines. JSON Schema
+cannot express this rule, so a validator checks it separately (§ 6). The
+intensity of a row at a later line follows from its angle there and the
+line's `relative_intensity`.
+
+**The cell basis.** With `cell: structure`, the indices refer to the
+`lattice_vectors` a, b, c of the structure that `structure_ref` names. With
+`cell: transformed`, they refer to the cell
+
+(a′, b′, c′) = (a, b, c) P,
+
+where P is `transformation`, written as three rows: column j of P holds the
+components of the j-th new cell vector on a, b, c, and the indices transform
+as (h′ k′ l′) = (h k l) P (*International Tables for Crystallography*, vol. A,
+ch. 1.5). P **MUST** be invertible. The primitive cell of a face-centred
+structure, for example, has P = [[0, ½, ½], [½, 0, ½], [½, ½, 0]], and the
+(2 0 0) reflection of the conventional cell is (0 1 1) in that basis. A
+consumer **MUST NOT** read the indices of a `transformed` table as indices
+of the structure's own cell: it converts them with P⁻¹, or shows them as
+indices of the named basis, or declines to index the structure with them. A
+consumer that does not handle `basis` at all treats the table as unsupported.
+
+**Coincident reflections.** Reflections that the model does not make
+equivalent can still share a d spacing, as (5 1 1) and (3 3 3) of a cubic
+cell do. They stay separate rows and carry the same `group` id, unique
+within the table, so that a consumer does not assign the peak to one of
+them. A row without `group` shares its d spacing with no other row.
+
+**Extinct and absent reflections.** `extinct: true` says the reflection is
+inside the enumerated range and its structure factor vanishes in the model,
+by symmetry or by accident; it is a property of the model, not a space-group
+assignment. A reflection that is not listed at all is outside
+`d_min_angstrom` to `d_max_angstrom`, or the producer left it out; absence
+states nothing about its intensity.
+
+A validator checks the two payload definitions, the two length rules above
+and the section's `structure_ref`. It does not recompute d spacings, angles,
+multiplicities or structure factors from the structure, and does not check
+that P is invertible or that the structure is periodic.
+
 ---
 
 ## 6. Validation semantics
@@ -4657,6 +4861,11 @@ Members and kind-specific rules:
 * A one-dimensional spectrum's `frequencies`, `intensities` and, when
   present, `x` have the same length — a part of `SpectrumPayload` that JSON
   Schema cannot express (§ 5.4).
+* A `diffraction.powder` pattern's `x`, `intensities` and, when present,
+  `uncertainties` have the same length, and every `two_theta_deg` of a
+  `diffraction.reflections` row has one entry per line of the payload's
+  `radiation.lines`, none without lines: two rules their payload definitions
+  cannot express (§ 5.17). A violation is `E_PAYLOAD_SCHEMA`.
 * `energy_decomposition` (§ 5.16): there are at least two interacting fragments (no
   `parent`), their atom sets are disjoint, every atom index addresses an atom
   of the section's structure when that resolves (the section-level
@@ -4953,6 +5162,13 @@ These are acknowledged limitations of v1, not defects:
    section through `xray.intensity` without `y_units`, and `spectra.mossbauer`
    fixes its units by field name, as `spectra.epr` does with MHz (§ 5.4). A
    later revision may add names, which is an additive change.
+11. **Powder diffraction.** `diffraction.powder` and
+   `diffraction.reflections` (§ 5.17) are provisional and proposed for the
+   maintainer's decision. They carry series and tables as JSON; a binary
+   member for very long patterns, a reference from a table to its pattern,
+   intensities per radiation line, single-crystal and two-dimensional data,
+   and the results of indexing or refinement are left to later, additive
+   revisions.
 
 ---
 
@@ -5255,7 +5471,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), or a one-dimensional spectrum's arrays differ in length (§ 5.4). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), or a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge` is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
 | `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, or an orbital pair's `density_ref` a `volume.difference` section; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |

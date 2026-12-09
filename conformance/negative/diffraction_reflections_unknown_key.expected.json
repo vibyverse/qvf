@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_reflections_unknown_key.qvf",
+  "description": "A diffraction.reflections row that names its angle 'two_theta' without the unit; the strict row takes two_theta_deg only (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_no_intensities.qvf",
+  "description": "A diffraction.powder pattern without intensities: a pattern states its intensities (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

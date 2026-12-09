@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_normalized_no_rule.qvf",
+  "description": "A normalized diffraction.powder pattern that does not name its normalization, maximum or area (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

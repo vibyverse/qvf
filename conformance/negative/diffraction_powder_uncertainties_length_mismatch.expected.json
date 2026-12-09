@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_uncertainties_length_mismatch.qvf",
+  "description": "A diffraction.powder pattern with three points but four uncertainties; the arrays have one length (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

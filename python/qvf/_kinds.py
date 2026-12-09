@@ -376,6 +376,12 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
     "energy_decomposition": KindInfo("energy_decomposition", (
         RoleInfo("decomposition", True, "json", (), None, None, "EnergyDecompositionPayload", False),
     ), False),
+    "diffraction.powder": KindInfo("diffraction.powder", (
+        RoleInfo("pattern", True, "json", (), None, None, "DiffractionPowderPayload", False),
+    ), False),
+    "diffraction.reflections": KindInfo("diffraction.reflections", (
+        RoleInfo("reflections", True, "json", (), None, None, "DiffractionReflectionsPayload", False),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -451,6 +457,8 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("properties.dielectric", "properties"): "DielectricPropertiesPayload",
     ("excited_states", "states"): "ExcitedStatesPayload",
     ("energy_decomposition", "decomposition"): "EnergyDecompositionPayload",
+    ("diffraction.powder", "pattern"): "DiffractionPowderPayload",
+    ("diffraction.reflections", "reflections"): "DiffractionReflectionsPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -539,7 +547,11 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "PreviewImage", "SectionEnergyDecomposition", "EnergyDecompositionPayload",
     "DecompositionMethod", "DecompositionFragment", "DecompositionTerm",
     "DecompositionSumRule", "DecompositionOrbitalPairs",
-    "DecompositionOrbitalPair", "DecompositionPeriodic", "SectionVendor",
+    "DecompositionOrbitalPair", "DecompositionPeriodic",
+    "SectionDiffractionPowder", "DiffractionPowderPayload",
+    "DiffractionRadiation", "DiffractionRadiationLine", "DiffractionSource",
+    "DiffractionCalculation", "SectionDiffractionReflections",
+    "DiffractionReflectionsPayload", "DiffractionReflection", "SectionVendor",
     "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
     "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
     "EnergyByMethod", "Extensions",

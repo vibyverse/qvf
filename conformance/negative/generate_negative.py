@@ -2749,6 +2749,201 @@ def _():
         "A normalization outside the vocabulary of spec § 5.5.")
 
 
+# Powder diffraction (spec § 5.17). Each case changes one thing in a valid
+# diffraction.powder pattern or diffraction.reflections table.
+
+def _powder_ok() -> dict:
+    return {"origin": "calculated",
+            "radiation": {"type": "xray",
+                          "lines": [{"wavelength_angstrom": 1.5406}]},
+            "axis": {"quantity": "two_theta"},
+            "intensity": {"convention": "arbitrary"},
+            "x": [38.4, 38.5, 38.6],
+            "intensities": [12.0, 96.0, 15.0]}
+
+
+def _reflections_ok() -> dict:
+    return {"basis": {"cell": "structure"},
+            "radiation": {"type": "xray",
+                          "lines": [{"wavelength_angstrom": 1.5406}]},
+            "reflections": [{"hkl": [1, 1, 1], "d_angstrom": 2.33798,
+                             "two_theta_deg": [38.4735], "multiplicity": 8}]}
+
+
+def _diffraction_case(name: str, kind: str, edit: Callable[[dict], None],
+                      description: str, code: str = "E_PAYLOAD_SCHEMA",
+                      section: Optional[Callable[[dict], None]] = None) -> None:
+    """Register the case ``name``: the valid payload of ``kind`` after
+    ``edit``, in a section that ``section`` may change."""
+    def build_case():
+        powder = kind == "diffraction.powder"
+        payload = _powder_ok() if powder else _reflections_ok()
+        edit(payload)
+        sid = "powder" if powder else "reflections"
+        role = "pattern" if powder else "reflections"
+        a = _payload_case(kind, sid, role, payload)
+        sec = a.manifest["sections"][-1]
+        sec["structure_ref"] = "structure"
+        if section is not None:
+            section(sec)
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+def _measured(p: dict) -> None:
+    p["origin"] = "measured"
+    p["source"] = {"description": "synthetic conformance data"}
+
+
+def _edit(*steps: Callable[[dict], Any]) -> Callable[[dict], None]:
+    def run(p: dict) -> None:
+        for step in steps:
+            step(p)
+    return run
+
+
+_P, _R = "diffraction.powder", "diffraction.reflections"
+for _key, _why in (
+        ("origin", "whether it was measured or calculated"),
+        ("radiation", "its radiation"),
+        ("axis", "what its x values are"),
+        ("intensity", "its intensity convention"),
+        ("x", "its x values"),
+        ("intensities", "its intensities")):
+    _diffraction_case(
+        f"diffraction_powder_no_{_key}", _P,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"A diffraction.powder pattern without {_key}: a pattern states "
+        f"{_why} (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_two_theta_no_wavelength", _P,
+    lambda p: p["radiation"].pop("lines"),
+    "A diffraction.powder pattern against 2θ whose radiation has no lines: "
+    "a scattering angle means nothing without the wavelength (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_axis_unknown", _P,
+    lambda p: p["axis"].update(quantity="theta"),
+    "A diffraction.powder axis quantity 'theta'; the quantity is one of "
+    "two_theta, q and d (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_zero_shift_on_q", _P,
+    lambda p: p.update(axis={"quantity": "q", "zero_shift_deg": 0.02}),
+    "A diffraction.powder q axis with a zero shift in degrees; the shift "
+    "belongs to a 2θ axis (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_intensity_convention_unknown", _P,
+    lambda p: p["intensity"].update(convention="cps"),
+    "A diffraction.powder intensity convention 'cps'; the convention is one "
+    "of counts, counts_per_second, normalized and arbitrary (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_normalized_no_rule", _P,
+    lambda p: p["intensity"].update(convention="normalized"),
+    "A normalized diffraction.powder pattern that does not name its "
+    "normalization, maximum or area (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_length_mismatch", _P,
+    lambda p: p.update(intensities=[12.0, 96.0]),
+    "A diffraction.powder pattern with three x values but two intensities; "
+    "the arrays have one length (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_uncertainties_length_mismatch", _P,
+    lambda p: p.update(uncertainties=[3.5, 9.8, 3.9, 4.0]),
+    "A diffraction.powder pattern with three points but four uncertainties; "
+    "the arrays have one length (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_measured_no_source", _P,
+    lambda p: p.update(origin="measured"),
+    "A measured diffraction.powder pattern without its source (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_source_empty", _P,
+    _edit(_measured, lambda p: p.update(source={"locator": "Figure 2a"})),
+    "A measured diffraction.powder pattern whose source gives a figure but "
+    "no DOI, data set, citation or description (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_measured_with_calculation", _P,
+    _edit(_measured, lambda p: p.update(calculation={"theory": "kinematic"})),
+    "A measured diffraction.powder pattern that carries calculation "
+    "assumptions (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_processed_no_steps", _P,
+    lambda p: p.update(processing={"state": "processed"}),
+    "A processed diffraction.powder pattern that does not list its "
+    "processing steps (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_raw_background_subtracted", _P,
+    _edit(lambda p: p.update(processing={"state": "raw"}),
+          lambda p: p["intensity"].update(background_subtracted=True)),
+    "A diffraction.powder pattern declared raw whose background has been "
+    "subtracted (spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_unknown_key", _P,
+    lambda p: p.update(wavelength=1.5406),
+    "A diffraction.powder pattern with the wavelength in a root key "
+    "'wavelength'; the strict payload takes it in radiation.lines only "
+    "(spec § 5.17).")
+_diffraction_case(
+    "diffraction_powder_overall_b_missing", _P,
+    lambda p: p.update(calculation={"displacement": "overall"}),
+    "A diffraction.powder calculation with an overall displacement "
+    "parameter that it does not give (spec § 5.17).")
+
+_diffraction_case(
+    "diffraction_reflections_no_structure_ref", _R, lambda p: None,
+    "A diffraction.reflections section without structure_ref: Miller "
+    "indices mean nothing without the cell they refer to (spec § 5.17).",
+    "E_SCHEMA", lambda s: s.pop("structure_ref"))
+_diffraction_case(
+    "diffraction_reflections_structure_ref_unresolved", _R, lambda p: None,
+    "A diffraction.reflections section whose structure_ref names a section "
+    "that does not exist (spec § 4.1, § 5.17).",
+    "E_REF_UNRESOLVED", lambda s: s.update(structure_ref="crystal"))
+for _key, _why in (
+        ("basis", "the cell basis of its indices"),
+        ("radiation", "its radiation"),
+        ("reflections", "its rows")):
+    _diffraction_case(
+        f"diffraction_reflections_no_{_key}", _R,
+        (lambda key: lambda p: p.pop(key))(_key),
+        f"A diffraction.reflections table without {_key}: a table states "
+        f"{_why} (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_transformed_no_matrix", _R,
+    lambda p: p.update(basis={"cell": "transformed"}),
+    "A diffraction.reflections table in a transformed basis that does not "
+    "give the transformation (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_structure_basis_with_matrix", _R,
+    lambda p: p["basis"].update(
+        transformation=[[0.0, 0.5, 0.5], [0.5, 0.0, 0.5], [0.5, 0.5, 0.0]]),
+    "A diffraction.reflections table that says its indices are in the "
+    "structure's basis and gives a transformation (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_hkl_shape", _R,
+    lambda p: p["reflections"][0].update(hkl=[1, 1]),
+    "A diffraction.reflections row with two Miller indices; hkl is three "
+    "integers (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_hkl_fractional", _R,
+    lambda p: p["reflections"][0].update(hkl=[0.5, 1, 1]),
+    "A diffraction.reflections row with a fractional Miller index; hkl is "
+    "three integers (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_no_d", _R,
+    lambda p: p["reflections"][0].pop("d_angstrom"),
+    "A diffraction.reflections row without its d spacing (spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_unknown_key", _R,
+    lambda p: p["reflections"][0].update(two_theta=38.4735),
+    "A diffraction.reflections row that names its angle 'two_theta' "
+    "without the unit; the strict row takes two_theta_deg only "
+    "(spec § 5.17).")
+_diffraction_case(
+    "diffraction_reflections_two_theta_lines_mismatch", _R,
+    lambda p: p["reflections"][0].update(two_theta_deg=[38.4735, 38.5722]),
+    "A diffraction.reflections row with two angles for a radiation of one "
+    "line; there is one angle per line (spec § 5.17).")
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

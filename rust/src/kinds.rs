@@ -3448,6 +3448,296 @@ pub struct EnergyDecompositionPayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionRadiationLine {
+    pub wavelength_angstrom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative_intensity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionRadiation {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Vec<DiffractionRadiationLine>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polarization: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monochromator_two_theta_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderPayloadAxis {
+    pub quantity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_shift_deg: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderPayloadIntensity {
+    pub convention: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalization: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalization_value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_subtracted: Option<bool>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderPayloadProcessingStepsItem {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderPayloadProcessing {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<Vec<DiffractionPowderPayloadProcessingStepsItem>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionSource {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doi: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locator: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dataset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub citation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digitized: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instrument: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_on: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionCalculationScatteringFactors {
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doi: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charge_state: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionCalculationProfileCaglioti {
+    pub u: f64,
+    pub v: f64,
+    pub w: f64,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionCalculationProfile {
+    pub function: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caglioti: Option<DiffractionCalculationProfileCaglioti>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionCalculationCorrections {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub absorption: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_orientation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extinction: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionCalculation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theory: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scattering_factors: Option<DiffractionCalculationScatteringFactors>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anomalous_dispersion: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displacement: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub b_overall_angstrom2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occupancy: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lorentz_polarization: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<DiffractionCalculationProfile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrections: Option<DiffractionCalculationCorrections>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionPowderPayload {
+    pub origin: String,
+    pub radiation: DiffractionRadiation,
+    pub axis: DiffractionPowderPayloadAxis,
+    pub intensity: DiffractionPowderPayloadIntensity,
+    pub x: Vec<f64>,
+    pub intensities: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertainties: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing: Option<DiffractionPowderPayloadProcessing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<DiffractionSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculation: Option<DiffractionCalculation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_k: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionReflectionsFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    pub structure_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionReflectionsPayloadBasis {
+    pub cell: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transformation: Option<[[f64; 3]; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionReflection {
+    pub hkl: [i64; 3],
+    pub d_angstrom: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_theta_deg: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multiplicity: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equivalents: Option<Vec<[i64; 3]>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub f_squared: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lp_factor: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intensity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extinct: Option<bool>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiffractionReflectionsPayload {
+    pub basis: DiffractionReflectionsPayloadBasis,
+    pub radiation: DiffractionRadiation,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calculation: Option<DiffractionCalculation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d_min_angstrom: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub d_max_angstrom: Option<f64>,
+    pub reflections: Vec<DiffractionReflection>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -5555,6 +5845,62 @@ impl TypedKind for EnergyDecomposition {
     }
 }
 
+/// A `diffraction.powder` section with typed members (`SectionDiffractionPowder`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiffractionPowder {
+    /// The section fields other than `kind` and `members`.
+    pub fields: DiffractionPowderFields,
+    pub pattern: DiffractionPowderPayload,
+}
+
+impl TypedKind for DiffractionPowder {
+    const KIND: &'static str = "diffraction.powder";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let pattern = json_member(reader, section, "pattern")?;
+        Ok(Self { fields: section_fields(section)?, pattern, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "pattern", &self.pattern)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
+/// A `diffraction.reflections` section with typed members (`SectionDiffractionReflections`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiffractionReflections {
+    /// The section fields other than `kind` and `members`.
+    pub fields: DiffractionReflectionsFields,
+    pub reflections: DiffractionReflectionsPayload,
+}
+
+impl TypedKind for DiffractionReflections {
+    const KIND: &'static str = "diffraction.reflections";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let reflections = json_member(reader, section, "reflections")?;
+        Ok(Self { fields: section_fields(section)?, reflections, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "reflections", &self.reflections)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -5619,6 +5965,8 @@ pub enum AnyKind {
     SpectraXES(SpectraXES),
     SpectraMossbauer(SpectraMossbauer),
     EnergyDecomposition(EnergyDecomposition),
+    DiffractionPowder(DiffractionPowder),
+    DiffractionReflections(DiffractionReflections),
 }
 
 impl AnyKind {
@@ -5685,6 +6033,8 @@ impl AnyKind {
             SpectraXES::KIND => AnyKind::SpectraXES(SpectraXES::from_section(reader, section)?),
             SpectraMossbauer::KIND => AnyKind::SpectraMossbauer(SpectraMossbauer::from_section(reader, section)?),
             EnergyDecomposition::KIND => AnyKind::EnergyDecomposition(EnergyDecomposition::from_section(reader, section)?),
+            DiffractionPowder::KIND => AnyKind::DiffractionPowder(DiffractionPowder::from_section(reader, section)?),
+            DiffractionReflections::KIND => AnyKind::DiffractionReflections(DiffractionReflections::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -5752,6 +6102,8 @@ impl AnyKind {
             AnyKind::SpectraXES(_) => SpectraXES::KIND,
             AnyKind::SpectraMossbauer(_) => SpectraMossbauer::KIND,
             AnyKind::EnergyDecomposition(_) => EnergyDecomposition::KIND,
+            AnyKind::DiffractionPowder(_) => DiffractionPowder::KIND,
+            AnyKind::DiffractionReflections(_) => DiffractionReflections::KIND,
         }
     }
 
@@ -5818,6 +6170,8 @@ impl AnyKind {
             AnyKind::SpectraXES(v) => v.id(),
             AnyKind::SpectraMossbauer(v) => v.id(),
             AnyKind::EnergyDecomposition(v) => v.id(),
+            AnyKind::DiffractionPowder(v) => v.id(),
+            AnyKind::DiffractionReflections(v) => v.id(),
         }
     }
 
@@ -5884,6 +6238,8 @@ impl AnyKind {
             AnyKind::SpectraXES(v) => v.to_writer(writer),
             AnyKind::SpectraMossbauer(v) => v.to_writer(writer),
             AnyKind::EnergyDecomposition(v) => v.to_writer(writer),
+            AnyKind::DiffractionPowder(v) => v.to_writer(writer),
+            AnyKind::DiffractionReflections(v) => v.to_writer(writer),
         }
     }
 }

@@ -64,6 +64,8 @@ export const CANONICAL_KINDS: readonly string[] = [
   "spectra.xes",
   "spectra.mossbauer",
   "energy_decomposition",
+  "diffraction.powder",
+  "diffraction.reflections",
 ];
 
 /** The `qvf_version` values a consumer opens (registry `readable_versions`). */

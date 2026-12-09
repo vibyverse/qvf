@@ -160,6 +160,9 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     ("excited_states", "states"): "ExcitedStatesPayload",
     # Energy decomposition analysis (spec § 5.16)
     ("energy_decomposition", "decomposition"): "EnergyDecompositionPayload",
+    # Powder diffraction (spec § 5.17)
+    ("diffraction.powder", "pattern"): "DiffractionPowderPayload",
+    ("diffraction.reflections", "reflections"): "DiffractionReflectionsPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 

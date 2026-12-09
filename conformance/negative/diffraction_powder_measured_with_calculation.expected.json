@@ -1,0 +1,10 @@
+{
+  "archive": "diffraction_powder_measured_with_calculation.qvf",
+  "description": "A measured diffraction.powder pattern that carries calculation assumptions (spec \u00a7 5.17).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

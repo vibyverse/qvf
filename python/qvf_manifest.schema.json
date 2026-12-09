@@ -405,6 +405,8 @@
         { "$ref": "#/$defs/SectionVolumeTransitionDensity" },
         { "$ref": "#/$defs/SectionPreview" },
         { "$ref": "#/$defs/SectionEnergyDecomposition" },
+        { "$ref": "#/$defs/SectionDiffractionPowder" },
+        { "$ref": "#/$defs/SectionDiffractionReflections" },
         { "$ref": "#/$defs/SectionPropertiesElectric" },
         { "$ref": "#/$defs/SectionPropertiesElastic" },
         { "$ref": "#/$defs/SectionPropertiesDielectric" },
@@ -5584,6 +5586,554 @@
         "orbital_pairs_gamma_only": {
           "type": "boolean",
           "description": "True when the orbital pairs were computed at the Gamma point only, while the energies use the full k-point set (as BAND's PEDA-NOCV does)."
+        }
+      }
+    },
+    "SectionDiffractionPowder": {
+      "description": "One powder diffraction pattern, measured or calculated: intensities against the scattering angle 2θ, the scattering vector q or the d spacing, with its radiation, intensity convention, processing and source in the JSON member `pattern`, whose payload is `#/$defs/DiffractionPowderPayload`. A calculated pattern SHOULD name the structure it was calculated from with the section's `structure_ref`. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "kind": { "const": "diffraction.powder" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pattern"],
+          "properties": {
+            "pattern": { "$ref": "#/$defs/JsonMember" }
+          }
+        }
+      }
+    },
+    "DiffractionPowderPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["origin", "radiation", "axis", "intensity", "x", "intensities"],
+      "description": "The JSON payload named by a `diffraction.powder` section's `pattern` member: one powder pattern as a series. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. `x`, `intensities` and, when present, `uncertainties` MUST have the same length. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.17 (Powder diffraction) and § 6 (Validation semantics).",
+      "properties": {
+        "origin": {
+          "enum": ["measured", "calculated"],
+          "description": "Whether the pattern was measured on a sample or calculated from a structure model. A measured pattern carries `source`; a calculated one SHOULD carry `calculation` and the section's `structure_ref`."
+        },
+        "radiation": {
+          "$ref": "#/$defs/DiffractionRadiation",
+          "description": "The radiation of the experiment or of the calculation."
+        },
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity"],
+          "description": "What `x` holds. The quantity fixes the unit.",
+          "properties": {
+            "quantity": {
+              "enum": ["two_theta", "q", "d"],
+              "description": "`two_theta`: the scattering angle 2θ in degrees, which requires `radiation.lines`; `q`: the magnitude of the scattering vector, q = 4π sin θ / λ = 2π / d, in Å⁻¹; `d`: the d spacing in Å."
+            },
+            "zero_shift_deg": {
+              "type": "number",
+              "description": "Constant zero-shift correction in degrees 2θ that has already been added to every `x` value of a `two_theta` axis. Absent means not stated; 0 means uncorrected."
+            }
+          }
+        },
+        "intensity": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["convention"],
+          "description": "What `intensities` holds.",
+          "properties": {
+            "convention": {
+              "enum": ["counts", "counts_per_second", "normalized", "arbitrary"],
+              "description": "`counts`: detector counts per point; `counts_per_second`: count rate; `normalized`: scaled by the rule `normalization` names; `arbitrary`: an arbitrary linear scale."
+            },
+            "normalization": {
+              "enum": ["maximum", "area"],
+              "description": "The rule of a `normalized` pattern, where it is REQUIRED: the largest intensity, or the integral over `x`, equals `normalization_value`."
+            },
+            "normalization_value": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The value the maximum or the area was scaled to, e.g. 1 or 100. Absent means 1."
+            },
+            "background_subtracted": {
+              "type": "boolean",
+              "description": "True when a background has been subtracted from the intensities, false when it has not. Absent means not stated."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["convention"], "properties": { "convention": { "const": "normalized" } } },
+              "then": { "required": ["normalization"] },
+              "else": { "not": { "anyOf": [{ "required": ["normalization"] }, { "required": ["normalization_value"] }] } },
+              "description": "A normalized pattern names its rule, and no other convention carries one."
+            }
+          ]
+        },
+        "x": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "The x values in the unit `axis.quantity` fixes, one per point. Producers SHOULD write them in ascending order."
+        },
+        "intensities": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" },
+          "description": "The intensity at each `x` value, as `intensity.convention` says."
+        },
+        "uncertainties": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "minimum": 0 },
+          "description": "Standard uncertainty (one estimated standard deviation) of each intensity, on the scale of `intensities`."
+        },
+        "processing": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["state"],
+          "description": "Whether the values are as recorded or have been processed, and by which steps.",
+          "properties": {
+            "state": {
+              "enum": ["raw", "processed"],
+              "description": "`raw`: the values as the instrument recorded them or as the calculation produced them; `processed`: changed by the steps `steps` lists."
+            },
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The processing steps in the order they were applied. REQUIRED for a `processed` pattern and absent for a `raw` one.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "patternProperties": { "^x_": {} },
+                "required": ["type"],
+                "properties": {
+                  "type": {
+                    "enum": ["background_subtraction", "smoothing", "kalpha2_stripping", "scaling", "zero_shift", "rebinning", "axis_conversion", "absorption_correction", "lorentz_polarization_correction", "other"],
+                    "description": "The kind of step."
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "How the step was done, e.g. the method, program and parameters."
+                  }
+                }
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["state"], "properties": { "state": { "const": "processed" } } },
+              "then": { "required": ["steps"] },
+              "else": { "not": { "required": ["steps"] } },
+              "description": "A processed pattern names its steps, and a raw one has none."
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/DiffractionSource",
+          "description": "Where a measured pattern comes from. REQUIRED when `origin` is `measured`."
+        },
+        "calculation": {
+          "$ref": "#/$defs/DiffractionCalculation",
+          "description": "The assumptions of a calculated pattern. Not allowed when `origin` is `measured`."
+        },
+        "temperature_k": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Temperature of the sample during the measurement, or the temperature the calculation refers to, in kelvin."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["axis"], "properties": { "axis": { "required": ["quantity"], "properties": { "quantity": { "const": "two_theta" } } } } },
+          "then": { "properties": { "radiation": { "required": ["lines"] } } },
+          "else": { "properties": { "axis": { "not": { "required": ["zero_shift_deg"] } } } },
+          "description": "A 2θ axis is meaningless without the wavelength, so it requires `radiation.lines`; a zero shift in degrees belongs to a 2θ axis only."
+        },
+        {
+          "if": { "required": ["origin"], "properties": { "origin": { "const": "measured" } } },
+          "then": { "required": ["source"], "not": { "required": ["calculation"] } },
+          "description": "A measured pattern names its source and carries no calculation assumptions."
+        },
+        {
+          "if": { "required": ["processing"], "properties": { "processing": { "required": ["state"], "properties": { "state": { "const": "raw" } } } } },
+          "then": { "properties": { "intensity": { "properties": { "background_subtracted": { "const": false }, "convention": { "enum": ["counts", "counts_per_second", "arbitrary"] } } } } },
+          "description": "Raw values have no background subtracted and are not normalized."
+        }
+      ]
+    },
+    "DiffractionRadiation": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["type"],
+      "description": "The radiation of a diffraction pattern or reflection table: its kind and, when it has discrete wavelengths, its spectral lines. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "type": {
+          "enum": ["xray", "neutron", "electron"],
+          "description": "The kind of radiation."
+        },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/DiffractionRadiationLine" },
+          "description": "The wavelengths present, the principal line first: one entry for monochromatic radiation, two for a Kα1/Kα2 doublet. Absent for radiation without discrete wavelengths, such as time-of-flight neutrons. REQUIRED with a `two_theta` axis."
+        },
+        "polarization": {
+          "enum": ["unpolarized", "linear", "partial"],
+          "description": "Polarization state of the incident beam, when known: `unpolarized` (a sealed tube without monochromator), `linear` (fully linearly polarized) or `partial`."
+        },
+        "monochromator_two_theta_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 180,
+          "description": "Scattering angle 2θ_M of the monochromator crystal in degrees, which enters the polarization factor as (1 + cos² 2θ_M cos² 2θ). Absent means no monochromator, or not stated."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The radiation as the producer names it, e.g. 'Cu Kα', 'Mo Kα1', 'synchrotron' or 'time-of-flight neutrons'."
+        }
+      }
+    },
+    "DiffractionRadiationLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["wavelength_angstrom"],
+      "description": "One spectral line of a `DiffractionRadiation`; see QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "wavelength_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Wavelength of the line, in Å."
+        },
+        "relative_intensity": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Intensity of the line relative to the first line, whose value is 1 when absent: e.g. 0.5 for the customary Kα2/Kα1 ratio. Absent on a later line means not stated."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name of the line, e.g. 'Kα1'."
+        }
+      }
+    },
+    "DiffractionSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "anyOf": [
+        { "required": ["doi"] },
+        { "required": ["dataset"] },
+        { "required": ["citation"] },
+        { "required": ["description"] }
+      ],
+      "description": "Where a measured diffraction pattern comes from: a publication (DOI or citation, with the figure or table), a deposited data set, or a description of the producer's own measurement, with at least one of `doi`, `dataset`, `citation` and `description`. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "doi": {
+          "type": "string",
+          "pattern": "^10\\.[0-9]{4,9}/[^\\s]+$",
+          "description": "DOI of the publication or data set, without a resolver prefix, e.g. '10.5555/example.2026.1'."
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where in the publication the pattern stands, e.g. 'Figure 2a' or 'Table S3'."
+        },
+        "dataset": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of a deposited data set in its repository, e.g. a database code with the database's name."
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bibliographic reference in free text."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Free-text account of the source, e.g. of a measurement not yet published."
+        },
+        "digitized": {
+          "type": "boolean",
+          "description": "True when the values were read off a published figure rather than taken from numerical data."
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Diffractometer or beamline, and its geometry, e.g. 'Bragg-Brentano, reflection'."
+        },
+        "sample": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The sample measured, as the source names it."
+        },
+        "measured_on": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "Date of the measurement, YYYY-MM-DD."
+        }
+      }
+    },
+    "DiffractionCalculation": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "description": "The assumptions of a calculated diffraction pattern or reflection table. Every key is optional and an absent key means not stated, never 'none'. Strict: only these keys and keys that begin with `x_`, here and in every listed object. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "theory": {
+          "enum": ["kinematic", "dynamical"],
+          "description": "Kinematic (single-scattering) or dynamical diffraction theory."
+        },
+        "scattering_factors": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["source"],
+          "description": "The atomic scattering factors or scattering lengths used.",
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The tabulation, e.g. 'Waasmaier & Kirfel (1995)' for X-ray form factors or 'Sears (1992)' for neutron scattering lengths."
+            },
+            "doi": {
+              "type": "string",
+              "pattern": "^10\\.[0-9]{4,9}/[^\\s]+$",
+              "description": "DOI of the tabulation, without a resolver prefix."
+            },
+            "charge_state": {
+              "enum": ["neutral", "ionic", "mixed"],
+              "description": "Whether neutral-atom factors, ionic factors or both were used."
+            }
+          }
+        },
+        "anomalous_dispersion": {
+          "enum": ["none", "applied"],
+          "description": "Whether anomalous-dispersion terms f′ and f″ were added to the scattering factors."
+        },
+        "displacement": {
+          "enum": ["none", "recorded", "overall"],
+          "description": "Atomic displacement treatment: `none` (B = 0 for every atom), `recorded` (the displacement parameters the structure records, B = 0 for atoms without), or `overall` (one isotropic B for every atom, `b_overall_angstrom2`)."
+        },
+        "b_overall_angstrom2": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The overall isotropic displacement parameter B = 8π²U of `displacement: overall`, in Å²."
+        },
+        "occupancy": {
+          "enum": ["recorded", "full"],
+          "description": "Site occupancies: `recorded` (those the structure records, 1 for atoms without) or `full` (1 for every atom)."
+        },
+        "lorentz_polarization": {
+          "enum": ["none", "applied"],
+          "description": "Whether the intensities include a Lorentz-polarization factor. The polarization part follows `radiation.polarization` and `radiation.monochromator_two_theta_deg`."
+        },
+        "profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["function"],
+          "description": "The peak profile of a calculated pattern. Widths are full widths at half maximum in degrees 2θ.",
+          "properties": {
+            "function": {
+              "enum": ["none", "gaussian", "lorentzian", "pseudo_voigt", "voigt", "other"],
+              "description": "The profile function; `none` for unbroadened sticks."
+            },
+            "eta": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Lorentzian fraction η of a pseudo-Voigt profile: η L + (1 − η) G."
+            },
+            "fwhm_deg": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "One constant full width at half maximum for every peak, in degrees 2θ."
+            },
+            "caglioti": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": { "^x_": {} },
+              "required": ["u", "v", "w"],
+              "description": "Angle-dependent width FWHM² = u tan² θ + v tan θ + w, in degrees² 2θ (Caglioti, Paoletti & Ricci, Nucl. Instrum. 3, 223 (1958)).",
+              "properties": {
+                "u": { "type": "number", "description": "U, in degrees² 2θ." },
+                "v": { "type": "number", "description": "V, in degrees² 2θ." },
+                "w": { "type": "number", "description": "W, in degrees² 2θ." }
+              }
+            }
+          },
+          "not": { "required": ["fwhm_deg", "caglioti"] }
+        },
+        "corrections": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "description": "Further intensity corrections: each one is stated as applied or as not applied.",
+          "properties": {
+            "absorption": { "enum": ["none", "applied"], "description": "Absorption correction." },
+            "preferred_orientation": { "enum": ["none", "applied"], "description": "Preferred-orientation (texture) correction." },
+            "extinction": { "enum": ["none", "applied"], "description": "Primary or secondary extinction correction." },
+            "description": { "type": "string", "minLength": 1, "description": "The models and parameters of the corrections applied." }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["displacement"], "properties": { "displacement": { "const": "overall" } } },
+          "then": { "required": ["b_overall_angstrom2"] },
+          "else": { "not": { "required": ["b_overall_angstrom2"] } },
+          "description": "An overall displacement parameter is given exactly when the treatment is `overall`."
+        }
+      ]
+    },
+    "SectionDiffractionReflections": {
+      "description": "The reflection table of a calculated diffraction pattern: Miller indices with the cell basis they refer to, d spacings, scattering angles, multiplicities, structure-factor moduli and intensities, in the JSON member `reflections`, whose payload is `#/$defs/DiffractionReflectionsPayload`. The section's `structure_ref` is REQUIRED: it names the structure whose cell the indices refer to, directly or through the payload's `basis.transformation`. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "kind": { "const": "diffraction.reflections" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reflections"],
+          "properties": {
+            "reflections": { "$ref": "#/$defs/JsonMember" }
+          }
+        }
+      },
+      "required": ["id", "kind", "members", "structure_ref"]
+    },
+    "DiffractionReflectionsPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["basis", "radiation", "reflections"],
+      "description": "The JSON payload named by a `diffraction.reflections` section's `reflections` member. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. A row's `two_theta_deg` has one entry per line of `radiation.lines`. JSON Schema cannot express that rule, so a validator checks it separately; see QVF spec § 5.17 (Powder diffraction) and § 6 (Validation semantics).",
+      "properties": {
+        "basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["cell"],
+          "description": "The cell basis the Miller indices refer to. A consumer MUST NOT read the indices of a `transformed` table in the basis of the structure's own cell.",
+          "properties": {
+            "cell": {
+              "enum": ["structure", "transformed"],
+              "description": "`structure`: the indices refer to the `lattice_vectors` of the structure the section's `structure_ref` names; `transformed`: they refer to the cell `transformation` derives from it."
+            },
+            "transformation": {
+              "$ref": "#/$defs/Matrix3x3",
+              "description": "The matrix P of a `transformed` basis, where it is REQUIRED, as three rows: the table's cell vectors are (a′, b′, c′) = (a, b, c) P, a, b, c being the structure's lattice vectors, so column j of P holds the components of the j-th new vector on the structure's vectors, and indices transform as (h′ k′ l′) = (h k l) P (International Tables for Crystallography, vol. A, ch. 1.5). P MUST be invertible."
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of the basis for display, e.g. 'primitive' or 'conventional'."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["cell"], "properties": { "cell": { "const": "transformed" } } },
+              "then": { "required": ["transformation"] },
+              "else": { "not": { "required": ["transformation"] } },
+              "description": "A transformed basis gives its matrix, and the structure's own basis has none."
+            }
+          ]
+        },
+        "radiation": {
+          "$ref": "#/$defs/DiffractionRadiation",
+          "description": "The radiation the structure factors and angles were calculated for."
+        },
+        "calculation": {
+          "$ref": "#/$defs/DiffractionCalculation",
+          "description": "The assumptions of the calculation."
+        },
+        "d_min_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Smallest d spacing the producer enumerated, in Å. A reflection with a smaller d is absent because it is outside the range, not because it is extinct."
+        },
+        "d_max_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Largest d spacing the producer enumerated, in Å."
+        },
+        "reflections": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/DiffractionReflection" },
+          "description": "One entry per listed reflection. Producers SHOULD order them by descending `d_angstrom`."
+        }
+      }
+    },
+    "DiffractionReflection": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["hkl", "d_angstrom"],
+      "description": "One row of a `DiffractionReflectionsPayload`: a reflection, or the representative of a set of reflections that the model makes equivalent. See QVF spec § 5.17 (Powder diffraction).",
+      "properties": {
+        "hkl": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "integer" },
+          "description": "Miller indices h, k, l in the basis `basis` names."
+        },
+        "d_angstrom": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "d spacing, in Å."
+        },
+        "two_theta_deg": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": ["number", "null"], "minimum": 0, "maximum": 180 },
+          "description": "Scattering angle 2θ in degrees at each line of `radiation.lines`, in their order, from Bragg's law λ = 2 d sin θ; `null` for a line that cannot reach the reflection (λ > 2d)."
+        },
+        "multiplicity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of reflections this row stands for: those of the same d spacing and the same |F|² in the model, Friedel mates included."
+        },
+        "equivalents": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "integer" }
+          },
+          "description": "The Miller indices of the reflections this row stands for, `hkl` included, in the same basis; `multiplicity` entries when both are given."
+        },
+        "f_squared": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Squared modulus of the structure factor |F|² of one reflection of the row, per cell of the basis: in electrons² for X-rays, in fm² for neutrons, and in the square of the unit of the scattering factors otherwise."
+        },
+        "lp_factor": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The Lorentz-polarization factor used, at the first line of `radiation.lines`."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Integrated intensity of the row at the first line, multiplicity × |F|² × the factors `calculation` states, on one arbitrary scale for the whole table."
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Id of a set of coincident reflections: rows with equal `group` share one d spacing, so they fall on one peak and none of them is uniquely assigned to it. A row without `group` shares its d spacing with no other row."
+        },
+        "extinct": {
+          "type": "boolean",
+          "description": "True when the structure factor vanishes in the model, by symmetry or by accident, so the reflection is inside the enumerated range but carries no intensity. Absent means false."
         }
       }
     },

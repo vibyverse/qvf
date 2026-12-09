@@ -1,0 +1,109 @@
+{
+  "archive": "diffraction_powder_measured.qvf",
+  "description": "A measured powder pattern of fcc aluminium with a Cu K\u03b11/K\u03b12 doublet: raw counts against 2\u03b8 in degrees with per-point standard uncertainties, the two wavelengths and their intensity ratio, and the source of the measurement (spec \u00a7 5.17, diffraction.powder). The values are synthetic, as the source says.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "diffraction.powder",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "origin"
+      ],
+      "equals": "measured"
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "axis",
+        "quantity"
+      ],
+      "equals": "two_theta"
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "radiation",
+        "lines",
+        1,
+        "wavelength_angstrom"
+      ],
+      "equals": 1.5444,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "radiation",
+        "lines",
+        1,
+        "relative_intensity"
+      ],
+      "equals": 0.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "intensity",
+        "convention"
+      ],
+      "equals": "counts"
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "processing",
+        "state"
+      ],
+      "equals": "raw"
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "x",
+        180
+      ],
+      "equals": 46.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "intensities",
+        30
+      ],
+      "equals": 2440.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "uncertainties",
+        30
+      ],
+      "equals": 49.396,
+      "tol": 1e-12
+    },
+    {
+      "section": "powder_measured",
+      "member": "pattern",
+      "json_pointer": [
+        "source",
+        "locator"
+      ],
+      "equals": "Figure 2a"
+    }
+  ]
+}

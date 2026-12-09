@@ -6,7 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
-use qvf::kinds::{AnyKind, ExcitedStates, SpectraIR, SpectraNMR, Structure, Trajectory, VolumeDensity, WavefunctionGTO};
+use qvf::kinds::{
+    AnyKind, DiffractionPowder, DiffractionReflections, ExcitedStates, SpectraIR, SpectraNMR, Structure, Trajectory,
+    VolumeDensity, WavefunctionGTO,
+};
 use qvf::{validate_bytes, Code, Reader, Section, Severity, Source, TypedKind, ValidateOptions, Writer, WriterOptions};
 use serde_json::{Map, Value};
 
@@ -216,4 +219,39 @@ fn volumes_spectra_and_trajectory() {
     let t: Trajectory = r.get(r.sections_of("trajectory")[0].id).unwrap();
     assert_eq!(t.coords.shape.len(), 3);
     assert_eq!(t.coords.shape[2], 3);
+}
+
+/// Powder diffraction (spec § 5.17): the typed pattern and reflection table.
+#[test]
+fn diffraction_patterns_and_reflections() {
+    let r = archive("diffraction_powder_comparison.qvf");
+    let measured: DiffractionPowder = r.get("powder_measured").unwrap();
+    assert_eq!(measured.pattern.origin, "measured");
+    assert_eq!(measured.pattern.axis.quantity, "two_theta");
+    assert_eq!(measured.pattern.x.len(), measured.pattern.intensities.len());
+    let lines = measured.pattern.radiation.lines.as_ref().unwrap();
+    assert_eq!((lines[0].wavelength_angstrom, lines[1].relative_intensity), (1.5406, Some(0.5)));
+    assert!(measured.pattern.source.is_some() && measured.pattern.calculation.is_none());
+    let calculated: DiffractionPowder = r.get("powder_calculated").unwrap();
+    assert_eq!((calculated.pattern.origin.as_str(), calculated.pattern.axis.quantity.as_str()), ("calculated", "q"));
+    let profile = calculated.pattern.calculation.unwrap().profile.unwrap();
+    assert_eq!((profile.function.as_str(), profile.eta, profile.fwhm_deg), ("pseudo_voigt", Some(0.5), Some(0.1)));
+
+    let table: DiffractionReflections = r.get("reflections").unwrap();
+    assert_eq!(DiffractionReflections::KIND, "diffraction.reflections");
+    assert_eq!(table.fields.structure_ref, "structure");
+    assert_eq!(table.reflections.basis.cell, "structure");
+    let rows = &table.reflections.reflections;
+    let row = |hkl: [i64; 3]| rows.iter().find(|x| x.hkl == hkl).unwrap();
+    assert_eq!(row([1, 0, 0]).extinct, Some(true));
+    assert_eq!(row([1, 1, 1]).two_theta_deg.as_ref().unwrap().len(), 2);
+    assert!(row([5, 1, 1]).group.is_some() && row([5, 1, 1]).group == row([3, 3, 3]).group);
+    assert_eq!(row([2, 0, 0]).group, None);
+
+    let r = archive("diffraction_neutron_transformed.qvf");
+    let table: DiffractionReflections = r.get("reflections_primitive").unwrap();
+    assert_eq!(table.reflections.basis.cell, "transformed");
+    assert_eq!(table.reflections.basis.transformation.unwrap()[0], [0.0, 0.5, 0.5]);
+    assert!(table.reflections.radiation.lines.is_none());
+    assert!(table.reflections.reflections.iter().all(|x| x.two_theta_deg.is_none()));
 }
