@@ -26,7 +26,9 @@ __all__ = ["import_xyz", "export_xyz", "import_cube", "export_cube", "import_xsf
            "export_cif", "import_poscar", "export_poscar", "import_chgcar", "export_chgcar",
            "import_mmcif", "export_mmcif", "import_espresso_in", "export_espresso_in",
            "import_espresso_xml", "import_espresso_cube", "import_espresso_filplot",
-           "import_aims", "export_aims", "import_fchk", "export_fchk"]
+           "import_aims", "export_aims", "import_fchk", "export_fchk",
+           "import_locpot", "import_elfcar", "import_outcar", "import_vasprun",
+           "import_cp2k_cube", "import_cp2k_xyz", "import_cp2k_out"]
 _MAX_TEXT = 64 * 1024 * 1024
 _MAX_VALUES = 5_000_000
 _SCALAR_KINDS = {"volume." + name for name in (
@@ -144,6 +146,86 @@ def export_chgcar(source, destination, *, section=None):
     """Export one periodic ``volume.density`` (and a magnetization on its grid) as CHGCAR."""
     from ._chgcar import export_chgcar as convert
     return convert(source, destination, section=section)
+
+
+def import_locpot(source, destination, *, species=None):
+    """Import a VASP LOCPOT local potential.
+
+    The POSCAR head becomes the periodic structure (as in import_poscar);
+    each grid is stored as written, in eV and not divided by the cell
+    volume, as ``volume.generic`` on a periodic grid without the endpoint:
+    one grid, or spin up and spin down. See docs/converters.md.
+    """
+    from ._vasp import import_locpot as convert
+    return convert(source, destination, species=species)
+
+
+def import_elfcar(source, destination, *, species=None):
+    """Import a VASP ELFCAR electron localization function as ``volume.elf``.
+
+    Values are dimensionless and stored as written; a spin-polarized file
+    gives ELF-up and ELF-down. See docs/converters.md.
+    """
+    from ._vasp import import_elfcar as convert
+    return convert(source, destination, species=species)
+
+
+def import_outcar(source, destination, *, embed_source=False):
+    """Import the ionic steps and vibrational modes of a VASP OUTCAR.
+
+    The last completed ionic step becomes the structure with its free energy
+    TOTEN (eV to hartree), its forces (eV/angstrom to the gradient in
+    hartree/bohr) and its stress (kB, sign flipped, to hartree/bohr^3);
+    several steps also become a trajectory. Modes of the dynamical matrix
+    become ``vibrations`` in cm-1. ``embed_source`` stores the file verbatim
+    in a ``run.record``. See docs/converters.md.
+    """
+    from ._vasp import import_outcar as convert
+    return convert(source, destination, embed_source=embed_source)
+
+
+def import_vasprun(source, destination, *, embed_source=False):
+    """Import the ionic steps, eigenvalues and DOS of a VASP vasprun.xml.
+
+    Structure, free energy, forces, stress and trajectory as in
+    import_outcar; the eigenvalues at the k-points become ``bands`` (eV, with
+    occupations when their scale can be checked against NELECT) and the DOS
+    ``dos.total`` and ``dos.projected`` (states/eV, energies relative to the
+    Fermi energy). See docs/converters.md.
+    """
+    from ._vasp import import_vasprun as convert
+    return convert(source, destination, embed_source=embed_source)
+
+
+def import_cp2k_cube(source, destination, *, kind="volume.generic", periodic=True):
+    """Import a CP2K cube file, keeping the cell its grid spans.
+
+    The cell is each voxel vector times its point count, without a repeated
+    end plane; ``periodic=False`` stores a finite box without a cell. Values
+    are stored as written under the asserted ``kind``. See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_cube as convert
+    return convert(source, destination, kind=kind, periodic=periodic)
+
+
+def import_cp2k_xyz(source, destination):
+    """Import a CP2K XMOL trajectory (``*-pos-1.xyz``) with its energies.
+
+    Positions are angstrom (the default UNIT) and the comment-line energy is
+    hartree; a time is fs. The file has no cell. See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_xyz as convert
+    return convert(source, destination)
+
+
+def import_cp2k_out(source, destination, *, embed_source=False):
+    """Import the geometry, cell, total energy and forces of a CP2K output log.
+
+    Energy and forces are stored for RUN_TYPE ENERGY and ENERGY_FORCE only;
+    other run types give the input geometry. See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_out as convert
+    return convert(source, destination, embed_source=embed_source)
 
 
 def import_espresso_in(source, destination):

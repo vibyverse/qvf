@@ -1,0 +1,35 @@
+ SYNTHETIC FIXTURE written by hand for the qvf converter tests; not CP2K output.
+
+ CP2K| version string:                                          CP2K version 2023.1
+ CP2K| source code revision number:                                  synthetic
+
+ GLOBAL| Force Environment number                                              1
+ GLOBAL| Run type                                                   ENERGY_FORCE
+
+ CELL| Volume [angstrom^3]:                                              120.000
+ CELL| Vector a [angstrom]:       4.000     0.000     0.000   |a| =        4.000
+ CELL| Vector b [angstrom]:       0.000     5.000     0.000   |b| =        5.000
+ CELL| Vector c [angstrom]:       0.000     0.000     6.000   |c| =        6.000
+ CELL| Angle (b,c), alpha [degree]:                                       90.000
+ CELL| Periodicity                                                           XYZ
+
+ MODULE QUICKSTEP:  ATOMIC COORDINATES IN angstrom
+
+  Atom  Kind  Element       X           Y           Z          Z(eff)       Mass
+
+       1     1 H    1    0.000000    0.000000    0.000000      1.00       1.0079
+       2     1 H    1    0.000000    0.000000    0.740000      1.00       1.0079
+
+
+  *** SCF run converged in     7 steps ***
+
+ ENERGY| Total FORCE_EVAL ( QS ) energy [a.u.]:               -1.160000000000000
+
+ ATOMIC FORCES in [a.u.]
+
+ # Atom   Kind   Element          X              Y              Z
+      1      1      H           0.00000000     0.00100000    -0.02000000
+      2      1      H           0.00000000    -0.00100000     0.02000000
+ SUM OF ATOMIC FORCES           0.00000000     0.00000000     0.00000000     0.00000000
+
+ STRESS| Analytical stress tensor [GPa]

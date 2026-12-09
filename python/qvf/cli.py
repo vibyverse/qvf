@@ -14,7 +14,10 @@ from . import operations
 
 _CONVERT_FORMATS = ("qvf", "xyz", "extxyz", "cube", "xsf", "pdb", "cif", "mmcif", "poscar",
                     "chgcar", "espresso-in", "espresso-xml", "espresso-cube", "espresso-filplot", "aims",
-                    "molden", "fchk")
+                    "molden", "fchk", "vasp-locpot", "vasp-elfcar", "vasp-outcar", "vasprun",
+                    "cp2k-cube", "cp2k-xyz", "cp2k-out")
+_IMPORT_ONLY = ("espresso-xml", "espresso-cube", "espresso-filplot", "vasp-locpot",
+                "vasp-elfcar", "vasp-outcar", "vasprun", "cp2k-cube", "cp2k-xyz", "cp2k-out")
 
 
 def _json(value):
@@ -76,7 +79,11 @@ def _parser():
     command.add_argument("--section", help="QVF section to export")
     command.add_argument("--block", help="CIF/mmCIF import: data block name (without data_)")
     command.add_argument("--species", nargs="+", metavar="ELEMENT",
-                         help="POSCAR/CHGCAR import: elements of a VASP 4 file, one per count")
+                         help="POSCAR/CHGCAR/LOCPOT/ELFCAR import: elements of a VASP 4 file, "
+                         "one per count")
+    command.add_argument("--embed-source", action="store_true",
+                         help="OUTCAR/vasprun.xml/CP2K output import: also store the source file "
+                         "verbatim in a run.record section")
     command.add_argument("--expand-ncs", action="store_true",
                          help="PDB import: also generate MTRIX copies the file does not give")
     command.add_argument("--expand-symmetry", action="store_true",
@@ -193,24 +200,31 @@ def _execute(args):
     elif args.command == "convert":
         from . import convert
         grid_options = args.kind is not None or args.periodic is not None
-        if args.input_format not in ("cube", "xsf", "espresso-cube") and grid_options:
+        if args.input_format not in ("cube", "xsf", "espresso-cube", "cp2k-cube") and grid_options:
             raise ValueError("--kind and --periodic apply only to cube/XSF import")
+        if args.input_format == "cp2k-cube" and args.periodic is not None \
+                and len(set(args.periodic)) != 1:
+            raise ValueError("--periodic for cp2k-cube import is all true or all false")
+        if args.embed_source and args.input_format not in ("vasp-outcar", "vasprun", "cp2k-out"):
+            raise ValueError("--embed-source applies only to OUTCAR, vasprun.xml and CP2K "
+                             "output import")
         if args.input_format == "espresso-cube" and args.periodic is not None:
             raise ValueError("--periodic does not apply to espresso-cube import (always periodic)")
         if args.input_format != "cube" and args.no_endpoint:
             raise ValueError("--no-endpoint applies only to cube import")
         if args.input_format not in ("cif", "mmcif") and args.block is not None:
             raise ValueError("--block applies only to CIF/mmCIF import")
-        if args.input_format not in ("poscar", "chgcar") and args.species is not None:
-            raise ValueError("--species applies only to POSCAR/CHGCAR import")
+        if args.input_format not in ("poscar", "chgcar", "vasp-locpot", "vasp-elfcar") \
+                and args.species is not None:
+            raise ValueError("--species applies only to POSCAR/CHGCAR import (LOCPOT and "
+                             "ELFCAR included)")
         if args.input_format != "pdb" and (args.expand_symmetry or args.expand_ncs):
             raise ValueError("--expand-symmetry and --expand-ncs apply only to PDB import")
         if args.input_format != "molden" and args.spin is not None:
             raise ValueError("--spin applies only to Molden import")
         if args.input_format != "molden" and args.molden_dialect is not None:
             raise ValueError("--molden-dialect applies only to Molden import")
-        if args.input_format == "qvf" and args.output_format in ("espresso-xml", "espresso-cube",
-                                                                 "espresso-filplot"):
+        if args.input_format == "qvf" and args.output_format in _IMPORT_ONLY:
             raise ValueError(f"{args.output_format} is an import-only format")
         if args.input_format == "qvf" and args.output_format != "qvf":
             if args.output_format == "espresso-in":
@@ -276,6 +290,25 @@ def _execute(args):
                                                dialect=args.molden_dialect or "standard")
             elif args.input_format == "fchk":
                 result = convert.import_fchk(args.input, args.output)
+            elif args.input_format == "vasp-locpot":
+                result = convert.import_locpot(args.input, args.output, species=args.species)
+            elif args.input_format == "vasp-elfcar":
+                result = convert.import_elfcar(args.input, args.output, species=args.species)
+            elif args.input_format == "vasp-outcar":
+                result = convert.import_outcar(args.input, args.output,
+                                               embed_source=args.embed_source)
+            elif args.input_format == "vasprun":
+                result = convert.import_vasprun(args.input, args.output,
+                                                embed_source=args.embed_source)
+            elif args.input_format == "cp2k-cube":
+                result = convert.import_cp2k_cube(
+                    args.input, args.output, kind=args.kind or "volume.generic",
+                    periodic=args.periodic[0] == "true" if args.periodic else True)
+            elif args.input_format == "cp2k-xyz":
+                result = convert.import_cp2k_xyz(args.input, args.output)
+            elif args.input_format == "cp2k-out":
+                result = convert.import_cp2k_out(args.input, args.output,
+                                                 embed_source=args.embed_source)
             else:
                 result = convert.import_xyz(args.input, args.output)
         else:

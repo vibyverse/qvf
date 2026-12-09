@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<!-- SYNTHETIC FIXTURE written by hand for the qvf converter tests; not VASP output. -->
+<modeling>
+ <generator>
+  <i name="program" type="string">vasp </i>
+  <i name="version" type="string">6.3.0  </i>
+  <i name="subversion" type="string">synthetic</i>
+ </generator>
+ <incar>
+  <i type="int" name="IBRION">     2</i>
+  <i name="POTIM">      0.50000000</i>
+ </incar>
+ <kpoints>
+  <varray name="kpointlist" >
+   <v>       0.00000000       0.00000000       0.00000000 </v>
+   <v>       0.50000000       0.00000000       0.00000000 </v>
+  </varray>
+  <varray name="weights" >
+   <v>       0.25000000 </v>
+   <v>       0.75000000 </v>
+  </varray>
+ </kpoints>
+ <parameters>
+  <separator name="electronic" >
+   <i name="NELECT">      4.00000000</i>
+   <separator name="electronic spin" >
+    <i type="int" name="ISPIN">     1</i>
+    <i type="logical" name="LNONCOLLINEAR"> F  </i>
+   </separator>
+  </separator>
+ </parameters>
+ <atominfo>
+  <atoms>       2 </atoms>
+  <types>       2 </types>
+  <array name="atoms" >
+   <dimension dim="1">ion</dimension>
+   <field type="string">element</field>
+   <field type="int">atomtype</field>
+   <set>
+    <rc><c>Si</c><c>   1</c></rc>
+    <rc><c>C </c><c>   2</c></rc>
+   </set>
+  </array>
+ </atominfo>
+ <structure name="initialpos" >
+  <crystal>
+   <varray name="basis" >
+    <v>       4.00000000       0.00000000       0.00000000 </v>
+    <v>       0.00000000       5.00000000       0.00000000 </v>
+    <v>       0.00000000       0.00000000       6.00000000 </v>
+   </varray>
+   <i name="volume">    120.00000000 </i>
+  </crystal>
+  <varray name="positions" >
+   <v>       0.00000000       0.00000000       0.00000000 </v>
+   <v>       0.50000000       0.50000000       0.50000000 </v>
+  </varray>
+  <varray name="selective" >
+   <v type="logical" >  F  F  F </v>
+   <v type="logical" >  T  T  F </v>
+  </varray>
+ </structure>
+ <calculation>
+  <scstep>
+   <energy>
+    <i name="e_fr_energy">     -9.00000000 </i>
+    <i name="e_wo_entrp">     -9.00000000 </i>
+    <i name="e_0_energy">     -9.00000000 </i>
+   </energy>
+  </scstep>
+  <structure>
+   <crystal>
+    <varray name="basis" >
+     <v>       4.00000000       0.00000000       0.00000000 </v>
+     <v>       0.00000000       5.00000000       0.00000000 </v>
+     <v>       0.00000000       0.00000000       6.00000000 </v>
+    </varray>
+   </crystal>
+   <varray name="positions" >
+    <v>       0.00000000       0.00000000       0.00000000 </v>
+    <v>       0.50000000       0.50000000       0.50000000 </v>
+   </varray>
+  </structure>
+  <varray name="forces" >
+   <v>       0.10000000      -0.20000000       0.30000000 </v>
+   <v>      -0.10000000       0.20000000      -0.30000000 </v>
+  </varray>
+  <varray name="stress" >
+   <v>      10.00000000       5.00000000      -5.00000000 </v>
+   <v>       5.00000000      20.00000000       0.00000000 </v>
+   <v>      -5.00000000       0.00000000      30.00000000 </v>
+  </varray>
+  <energy>
+   <i name="e_fr_energy">    -10.00000000 </i>
+   <i name="e_wo_entrp">    -10.00100000 </i>
+   <i name="e_0_energy">    -10.00050000 </i>
+  </energy>
+ </calculation>
+ <calculation>
+  <structure>
+   <crystal>
+    <varray name="basis" >
+     <v>       4.20000000       0.00000000       0.00000000 </v>
+     <v>       0.00000000       5.00000000       0.00000000 </v>
+     <v>       1.00000000       0.00000000       6.00000000 </v>
+    </varray>
+   </crystal>
+   <varray name="positions" >
+    <v>       0.00000000       0.00000000       0.00000000 </v>
+    <v>       0.50000000       0.50000000       0.50000000 </v>
+   </varray>
+  </structure>
+  <varray name="forces" >
+   <v>       0.01000000       0.00000000       0.00000000 </v>
+   <v>      -0.01000000       0.00000000       0.02000000 </v>
+  </varray>
+  <varray name="stress" >
+   <v>       1.00000000       0.00000000       0.00000000 </v>
+   <v>       0.00000000       2.00000000       0.50000000 </v>
+   <v>       0.00000000       0.50000000       3.00000000 </v>
+  </varray>
+  <energy>
+   <i name="e_fr_energy">    -10.50000000 </i>
+   <i name="e_wo_entrp">    -10.50100000 </i>
+   <i name="e_0_energy">    -10.50050000 </i>
+  </energy>
+  <eigenvalues>
+   <array>
+    <dimension dim="1">band</dimension>
+    <dimension dim="2">kpoint</dimension>
+    <dimension dim="3">spin</dimension>
+    <field>eigene</field>
+    <field>occ</field>
+    <set>
+     <set comment="spin 1">
+      <set comment="kpoint 1">
+       <r>   -6.0000    1.0000 </r>
+       <r>    1.0000    1.0000 </r>
+       <r>    4.0000    0.0000 </r>
+      </set>
+      <set comment="kpoint 2">
+       <r>   -5.0000    1.0000 </r>
+       <r>    1.2000    1.0000 </r>
+       <r>    4.5000    0.0000 </r>
+      </set>
+     </set>
+    </set>
+   </array>
+  </eigenvalues>
+  <dos>
+   <i name="efermi">      1.50000000 </i>
+   <total>
+    <array>
+     <dimension dim="1">gridpoints</dimension>
+     <dimension dim="2">spin</dimension>
+     <field>energy</field>
+     <field>total</field>
+     <field>integrated</field>
+     <set>
+      <set comment="spin 1">
+       <r>    -6.0000     0.0000     0.0000 </r>
+       <r>    -1.0000     0.8000     2.0000 </r>
+       <r>     1.5000     0.4000     4.0000 </r>
+       <r>     4.0000     0.2000     6.0000 </r>
+      </set>
+     </set>
+    </array>
+   </total>
+   <partial>
+    <array>
+     <dimension dim="1">gridpoints</dimension>
+     <dimension dim="2">spin</dimension>
+     <dimension dim="3">ion</dimension>
+     <field>energy</field>
+     <field>    s</field>
+     <field>   py</field>
+     <field>   pz</field>
+     <field>   px</field>
+     <set>
+      <set comment="ion 1">
+       <set comment="spin 1">
+        <r>    -6.0000   0.0000   0.0000   0.0000   0.0000 </r>
+        <r>    -1.0000   0.1000   0.0100   0.0200   0.0300 </r>
+        <r>     1.5000   0.2000   0.0400   0.0500   0.0600 </r>
+        <r>     4.0000   0.3000   0.0700   0.0800   0.0900 </r>
+       </set>
+      </set>
+      <set comment="ion 2">
+       <set comment="spin 1">
+        <r>    -6.0000   0.0000   0.0000   0.0000   0.0000 </r>
+        <r>    -1.0000   0.5000   0.1100   0.1200   0.1300 </r>
+        <r>     1.5000   0.6000   0.1400   0.1500   0.1600 </r>
+        <r>     4.0000   0.7000   0.1700   0.1800   0.1900 </r>
+       </set>
+      </set>
+     </set>
+    </array>
+   </partial>
+  </dos>
+ </calculation>
+ <structure name="finalpos" >
+  <crystal>
+   <varray name="basis" >
+    <v>       4.20000000       0.00000000       0.00000000 </v>
+    <v>       0.00000000       5.00000000       0.00000000 </v>
+    <v>       1.00000000       0.00000000       6.00000000 </v>
+   </varray>
+  </crystal>
+  <varray name="positions" >
+   <v>       0.00000000       0.00000000       0.00000000 </v>
+   <v>       0.50000000       0.50000000       0.50000000 </v>
+  </varray>
+ </structure>
+ <dynmat>
+  <v name="eigenvalues">     -1.00000000 </v>
+ </dynmat>
+</modeling>

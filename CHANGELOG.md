@@ -9,6 +9,23 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Added
+
+- `qvf convert` importers for VASP and CP2K results (#37): `vasp-locpot`
+  (local potential in eV as written, `volume.generic`), `vasp-elfcar`
+  (`volume.elf`), `vasp-outcar` and `vasprun` (ionic steps as structure,
+  trajectory, free energy, forces and stress; OUTCAR vibrational modes;
+  vasprun.xml eigenvalues as `bands` and the total and projected DOS),
+  `cp2k-cube` (a cube with the cell its grid spans), `cp2k-xyz` (XMOL
+  trajectory with energies and times) and `cp2k-out` (geometry, cell, total
+  energy and forces of a single-point log). Python:
+  `qvf.convert.import_locpot`, `import_elfcar`, `import_outcar`,
+  `import_vasprun`, `import_cp2k_cube`, `import_cp2k_xyz`, `import_cp2k_out`.
+  `--embed-source` stores an OUTCAR, vasprun.xml or CP2K output verbatim in a
+  `run.record`. Each report names what was not converted. The fixtures are
+  hand-written from the programs' documentation, not program output. No
+  format, schema or validator change.
+
 ## [0.9.1] - 2026-12-03
 
 ### Added

@@ -92,6 +92,46 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-09: VASP and CP2K result importers (#37)
+
+The Unreleased Python converter gains importers for VASP LOCPOT, ELFCAR,
+OUTCAR and vasprun.xml and for CP2K cube files, XMOL trajectories and the
+output log. They write existing kinds only: `structure`, `trajectory`,
+`forces`, `vibrations`, `bands`, `dos.total`, `dos.projected`,
+`volume.generic`, `volume.elf`, `run.record`, the root `energies` and
+`provenance.software`. Energies convert from eV to hartree, forces to the
+gradient in hartree/bohr, and the VASP stress in kB to hartree/bohr³ with
+its sign flipped to the convention of spec § 5.10. LOCPOT and ELFCAR values
+are stored as written, not divided by the cell volume, with their unit
+declared (`ev`, `dimensionless`).
+
+The policy of the earlier converters holds: bounded, explicit about what is
+dropped, nothing inferred. Where the programs' documentation does not state
+a convention, the quantity is not stored under a kind that would assert it,
+and the report names it: a LOCPOT is not `volume.potential` (contributions
+and sign unstated), a CP2K Hartree-potential cube is refused as
+`volume.potential` (opposite sign per the CP2K manual), OUTCAR mode
+eigenvectors carry no `displacement_convention`, the vasprun.xml `dynmat` is
+not read, and vasprun.xml occupations are stored only when their scale is
+confirmed against NELECT and the k-point weights. A CP2K log gives energy
+and forces only for single-point run types, because for other run types it
+does not print the geometry they belong to.
+
+Two gaps are recorded, not filled. The format has no field for the hash of
+a source file that is not embedded, so the SHA-256 is in the conversion
+report, and embedding the file in a `run.record` is opt-in. `bands` has no
+member for k-point weights and `trajectory` none for per-frame stress; both
+are reported as not converted. The importers were written from the VASP
+wiki and the CP2K manual and are tested with hand-written fixtures, not
+program output; checks against real calculations remain open in #37.
+
+This is an additive converter API, not a new on-disk contract. QVF v1, the
+schema, registry, generated tables, validators, finding codes and
+conformance corpus are unchanged; a toolkit release remains separate. See
+the [VASP](docs/converters.md#vasp-results-locpot-elfcar-outcar-and-vasprunxml-unreleased)
+and [CP2K](docs/converters.md#cp2k-results-cube-files-xyz-trajectories-and-the-output-unreleased)
+sections of the converter guide.
+
 ### 2026-12-03: vibe-viewer build-recipe namespace
 
 Register `x_vibeviewer` for vibe-viewer's non-critical

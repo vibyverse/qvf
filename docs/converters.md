@@ -1047,6 +1047,199 @@ whose orbitals match PySCF's AO evaluation and satisfy C S Cᵀ = 1 with the
 archive overlap, which agrees with PySCF's. Every archive validates with no
 findings. Remaining: ECPs, natural orbitals and post SCF densities.
 
+## VASP results: LOCPOT, ELFCAR, OUTCAR and vasprun.xml (Unreleased)
+
+```bash
+qvf convert LOCPOT --from vasp-locpot --to qvf -o locpot.qvf
+qvf convert ELFCAR --from vasp-elfcar --to qvf -o elf.qvf
+qvf convert OUTCAR --from vasp-outcar --to qvf -o run.qvf
+qvf convert vasprun.xml --from vasprun --to qvf -o run.qvf --embed-source
+```
+
+These four importers have no export. They are written from the VASP wiki
+(pages LOCPOT, ELFCAR, CHGCAR, ISIF, Vasprun.xml and
+Phonons_from_finite_differences) and from the labels the files carry. The
+test fixtures are hand-written, not VASP output: check a conversion of a
+real calculation against the numbers in its files. Every report has a
+`source` entry with the base name, size and SHA-256 of the file, and names
+what was not converted.
+
+**LOCPOT and ELFCAR.** Both have the CHGCAR layout, and their POSCAR head
+becomes the periodic `structure` under the POSCAR rules, including
+`species=` / `--species`. Unlike CHGCAR, the values are **not** multiplied
+by the cell volume, so they are stored exactly as written, x fastest
+reordered to the QVF order, on a periodic grid without the endpoint.
+
+| File | Grids | Stored as | Unit (`grid.units.data`) |
+|---|---|---|---|
+| LOCPOT | 1 | `volume.generic` `potential` | `ev` |
+| LOCPOT, ISPIN = 2 | 2: spin up, spin down | `volume.generic` `potential_up`, `potential_down` | `ev` |
+| LOCPOT, noncollinear | 4: scalar, then three field components | `volume.generic` `potential` (first grid); the others are counted in `grids_omitted` | `ev` |
+| ELFCAR | 1 | `volume.elf` `elf` | `dimensionless` |
+| ELFCAR, ISPIN = 2 | 2: ELF-up, ELF-down | `volume.elf` `elf_up`, `elf_down` | `dimensionless` |
+
+A LOCPOT is not stored as `volume.potential`: that kind is the electrostatic
+potential in hartree/e, and the file says neither which contributions it
+holds (LVTOT, LVHAR, WRT_POTENTIAL) nor its sign convention. Neither file
+states the VASP version, so `provenance.software` names VASP without one.
+Other grid counts refuse the import. The report gives the minimum, maximum
+and mean of each stored grid.
+
+**OUTCAR.** Import reads the blocks whose headings state their content:
+
+| OUTCAR | QVF | Conversion |
+|---|---|---|
+| `VRHFIN =El:` lines and `ions per type` | element of each atom | — |
+| `direct lattice vectors`, last block before a position table | `structure.lattice_vectors`, `trajectory.lattice` | Å |
+| `POSITION ... TOTAL-FORCE (eV/Angst)` | positions; `forces.gradient`, `trajectory.gradient` | Å; −F in hartree/bohr |
+| `FORCE on cell =-STRESS`, the `in kB` line (`XX YY ZZ XY YZ ZX`) | `forces.stress` of the last step | −σ in hartree/bohr³ (1 kB = 10⁸ Pa) |
+| `free  energy   TOTEN` of each ionic step | root `energies.total`, `trajectory` energies | eV to hartree |
+| last `E-fermi` | `provenance.fermi_energy` | eV |
+| first line `vasp.<version>` | `provenance.software` | — |
+| `Eigenvectors and eigenvalues of the dynamical matrix` | `vibrations` | cm⁻¹; `f/i` modes negative |
+
+VASP prints the stress as the negative strain derivative of the energy,
+positive for a compressed cell (wiki, ISIF); QVF stores (1/V) ∂E/∂ε, so the
+sign flips and the QVF pressure −tr σ/3 equals VASP's `external pressure`.
+An ionic step is a position table followed by its free energy. The last
+complete step is the `structure` with the root energy and the `forces`
+section; two or more steps also become a `trajectory` (without a `kind`:
+the OUTCAR blocks read here do not say whether the run was a relaxation or
+molecular dynamics). A position table without a following free energy is an
+interrupted step and is dropped (`incomplete_last_step_omitted`). The mode
+eigenvectors are stored as printed, with the positions of the block as the
+reference geometry. `displacement_convention` is not written: the wiki calls
+them normalized Cartesian eigenvectors without stating the mass weighting.
+
+Not converted: the energy without entropy and energy(σ→0), electronic steps,
+per-step stress (the trajectory has no member for it), band energies and
+occupations, magnetization and charges, Selective dynamics (not in the
+file), the block `Eigenvectors after division by SQRT(mass)`, Born charges,
+dielectric, elastic and piezoelectric tensors. Blocks of this list that the
+file contains are named in `blocks_not_converted`.
+
+**vasprun.xml.** Import reads the elements by name:
+
+| vasprun.xml | QVF | Conversion |
+|---|---|---|
+| `generator` `version` | `provenance.software` | — |
+| `atominfo` atoms | element of each atom | — |
+| each `calculation`: `structure` basis and fractional positions | `structure` (last step), `trajectory` | Å |
+| `varray` `forces` | `forces.gradient`, `trajectory.gradient` | −F in hartree/bohr |
+| `varray` `stress` (kB) | `forces.stress` of the last step | −σ in hartree/bohr³ |
+| `energy` `e_fr_energy` | root `energies.total`, `trajectory` energies | eV to hartree |
+| `initialpos` `selective`, all three `F` | `constraints.frozen_atoms` | — |
+| IBRION 0; 1, 2 or 3 | `trajectory` kind `md` (with POTIM as `timestep_fs`); `optimization` | — |
+| `eigenvalues` (fields `eigene`, `occ`) and `kpointlist` | `bands`: `eigenvalues` `[n_spin, n_k, n_bands]`, `kpath.kpoints` | eV, absolute |
+| `occ` | `bands.occupations` | electrons per state, see below |
+| `dos` `efermi` | `kpath.fermi`, `fermi_energy_ev`, `provenance.fermi_energy` | eV |
+| `dos` `total` (fields `energy`, `total`, `integrated`) | `dos.total` | energies minus E_F; states/eV |
+| `dos` `partial` | `dos.projected`, one channel per ion and field | energies minus E_F; states/eV |
+
+The free energy `e_fr_energy` is the root energy; `e_wo_entrp` and
+`e_0_energy` are in the report (`energies_ev`) only. The eigenvalues are
+those of the k-points of the calculation, in file order, so the `bands`
+section is a path only when the calculation sampled one; `kpointlist` is
+taken as fractional reciprocal coordinates. The wiki does not state the
+scale of `occ`, so the importer checks it: with the k-point weights w,
+Σ w·occ equal to NELECT/2 for one non-spinor spin channel means that a
+filled state is written as 1, and the occupations are doubled to the QVF
+convention of 0 to 2; equal to NELECT they are stored as written. When the
+sum matches neither, or NELECT or the weights are missing, no occupations
+are stored. The report gives `occupation_sum` and `occupation_factor`.
+LNONCOLLINEAR sets `kpath.spinor`. Partial-DOS fields `s`, `p`, `d`, `f`,
+`py`, `pz`, `px`, `dxy`, `dyz`, `dz2`, `dxz` and `x2-y2` set the channel's
+`l` and `m` (spec Appendix A.2); any other field keeps its label only.
+A partial DOS whose spin sets differ in number from the total DOS (a
+noncollinear run) is not stored (`projected_dos_omitted`).
+
+Not converted: k-point weights (no field in `bands`), the integrated DOS,
+electronic steps, the dynamical matrix (`dynmat`: the wiki documents
+neither its units nor its sign; use the OUTCAR), projected eigenvalues,
+dielectric data, magnetization, INCAR and POTCAR details, and a `finalpos`
+that differs from the last ionic step (`finalpos_differs_from_last_step`).
+`elements_not_converted` names the elements of the file that were not read.
+A last `calculation` without an energy is dropped as interrupted.
+
+**The source file.** The archive names the source program and version in
+`provenance.software`. The released format has no field for the hash of a
+source file that is not in the archive, so the SHA-256 is in the report.
+`embed_source=True` / `--embed-source` (OUTCAR, vasprun.xml and the CP2K
+output) stores the file verbatim as the `log` member of a `run.record`
+section with `program`, `program_version` and its base name in the `files`
+index; the member's `sha256` in the manifest is then the hash of the source
+file. Output files can name machines and directories: read the sharing
+guidance of spec § 5.8 before passing such an archive on.
+
+## CP2K results: cube files, XYZ trajectories and the output (Unreleased)
+
+```bash
+qvf convert run-ELECTRON_DENSITY-1_0.cube --from cp2k-cube --to qvf -o density.qvf --kind volume.density
+qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o trajectory.qvf
+qvf convert run.out --from cp2k-out --to qvf -o run.qvf
+```
+
+Import only, written from the CP2K manual (print keys E_DENSITY_CUBE,
+V_HARTREE_CUBE, ELF_CUBE, MOTION/PRINT/TRAJECTORY, FORCE_EVAL/PRINT/FORCES)
+and documentation. The test fixtures are hand-written, not CP2K output, and
+the layout of the output log is not specified by the manual: check a
+conversion of a real calculation against the numbers in its files.
+
+**Cube.** A CP2K cube samples the whole cell without a repeated end plane,
+also when written with STRIDE, so the cell is each voxel vector times its
+point count. The import is the scalar cube import with that cell kept: the
+structure and the grid are periodic on all three axes and
+`includes_endpoint` is false. The file does not state the periodicity, so
+`periodic=False` / `--periodic false false false` stores a finite box and
+no cell instead. Values are stored as written under the `kind` the caller
+asserts (default `volume.generic`); CP2K writes atomic units, so an
+E_DENSITY_CUBE is e/bohr³ for `volume.density`. `volume.potential` is
+refused: the manual states that a V_HARTREE_CUBE has the opposite sign of
+the physical potential, and the importer changes no values. The report
+gives the two title lines, the cell and the grid integral (the electron
+count of a density).
+
+**XYZ trajectory.** `*-pos-1.xyz` in the default XMOL format: each frame is
+an atom count, a comment line `i = N, E = energy` or
+`i = N, time = t, E = energy`, and one `element x y z` line per atom. Any
+other comment line, a further column or a frame with different atoms
+refuses the import. Positions are taken as Å (the default UNIT of the print
+key; the file does not state it), E as hartree and the time as fs.
+
+| File | QVF |
+|---|---|
+| frames | `trajectory.coords` (Å); the last frame is the `structure` |
+| `E` | `trajectory` energies and the root `energies.total` of the last frame, hartree |
+| `time` | `trajectory.times` (fs) and kind `md` |
+
+The file has no cell, so the frames are non-periodic (`cell_omitted`); step
+numbers are in the report only.
+
+**Output log.** The importer reads these lines and nothing else:
+
+| Log | QVF | Unit |
+|---|---|---|
+| `CP2K\| version string` | `provenance.software` | — |
+| first `CELL\| Vector a/b/c [angstrom]` with `CELL\| Periodicity` | `structure.lattice_vectors`, `pbc` | Å |
+| first `ATOMIC COORDINATES IN angstrom` table | `structure` atoms | Å |
+| last `ENERGY\| Total FORCE_EVAL ( … ) energy` in `(a.u.)`, `[a.u.]` or `[hartree]` | root `energies.total` | hartree |
+| last `ATOMIC FORCES in [a.u.]` table | `forces.gradient` | −F, hartree/bohr |
+
+The energy and forces are stored only for `GLOBAL| Run type` ENERGY or
+ENERGY_FORCE with no `SCF run NOT converged` line. For an optimization or
+molecular dynamics the log does not print the geometry its energies belong
+to, so only the input geometry is stored (`results_omitted_run_type`);
+convert the trajectory file for the steps. A cell without a
+`CELL| Periodicity` line is reported (`cell_angstrom`) but not stored, and
+the structure is then non-periodic. A total energy in another unit, or
+coordinates not in Å, refuse the import.
+
+Not converted: vibrational analysis (`VIB|`), the stress tensor, forces
+printed in the `FORCES|` layout, optimization and molecular-dynamics step
+data, populations, dipole moments and SCF details; `blocks_not_converted`
+names those the file contains. DCD and extended-XYZ trajectories are not
+read by `cp2k-xyz` (extended XYZ imports with `--from extxyz`).
+
 ## Python API and limits
 
 ```python
@@ -1060,6 +1253,9 @@ from qvf.convert import import_mmcif, export_mmcif
 from qvf.convert import import_espresso_in, export_espresso_in, import_espresso_xml
 from qvf.convert import import_espresso_cube, import_espresso_filplot
 from qvf.convert import import_aims, export_aims
+# Unreleased:
+from qvf.convert import import_locpot, import_elfcar, import_outcar, import_vasprun
+from qvf.convert import import_cp2k_cube, import_cp2k_xyz, import_cp2k_out
 
 report = import_xyz("molecule.xyz", "molecule.qvf")
 report = export_xyz("molecule.qvf", "geometry.xyz", extended=True)
