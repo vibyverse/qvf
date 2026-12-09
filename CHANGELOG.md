@@ -9,58 +9,6 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
-### Added
-
-- `qvf convert` importers for VASP and CP2K results (#37): `vasp-locpot`
-  (local potential in eV as written, `volume.generic`), `vasp-elfcar`
-  (`volume.elf`), `vasp-outcar` and `vasprun` (ionic steps as structure,
-  trajectory, free energy, forces and stress; OUTCAR vibrational modes;
-  vasprun.xml eigenvalues as `bands` and the total and projected DOS),
-  `cp2k-cube` (a cube with the cell its grid spans), `cp2k-xyz` (XMOL
-  trajectory with energies and times) and `cp2k-out` (geometry, cell, total
-  energy and forces of a single-point log). Python:
-  `qvf.convert.import_locpot`, `import_elfcar`, `import_outcar`,
-  `import_vasprun`, `import_cp2k_cube`, `import_cp2k_xyz`, `import_cp2k_out`.
-  `--embed-source` stores an OUTCAR, vasprun.xml or CP2K output verbatim in a
-  `run.record`. Each report names what was not converted. The VASP fixtures
-  are hand-written from the program's documentation, not program output.
-  The CP2K importers are also tested on real CP2K 2024.1 output (a
-  single-point log, an optimization and an MD trajectory, a density cube
-  written with a stride). A CP2K log written at `PRINT_LEVEL LOW` holds no
-  geometry and is refused with that reason. No format, schema or validator
-  change.
-- `qvf convert --from cp2k-pdos` (#41): the `.pdos` files of one CP2K run
-  (`&PRINT &PDOS`: one file per kind, `COMPONENTS`, `&LDOS` lists, ALPHA and
-  BETA files) become a `dos.projected` and a `dos.total` section. The files
-  list states with projection weights and both kinds are curves on an
-  energy grid, so each state is broadened with a normalised Gaussian
-  (`--broadening`, standard deviation in eV, default 0.1; `--energy-step`),
-  recorded as `smearing` and `smearing_type` and in the report. The states
-  are also kept as written in a `bands` section with one k-point, unless
-  the two spin files list different numbers of states (`--no-states` omits
-  it). `--structure` with `--structure-from` adds the geometry from a CP2K
-  cube, trajectory or log or from a QVF; without it the archive has no
-  structure. Files of different runs are refused with the reason. Python:
-  `qvf.convert.import_cp2k_pdos`. `qvf convert` now takes several input
-  files for this format. Tested on unmodified CP2K 2024.1 files. No format,
-  schema or validator change.
-
-### Fixed
-
-- `qvf convert --from fchk` no longer refuses a Gaussian 16 formatted
-  checkpoint because a label occurs twice (#40). Gaussian 16 writes
-  `Force Field` once with the atom data and once with the ONIOM layer data;
-  the import stopped with `fchk field 'Force Field' is repeated`. The first
-  occurrence of a repeated label is now kept and the label is listed in the
-  new report entry `repeated_fields`. A label the import reads may repeat
-  only with the same type and values; with different content the file is
-  still refused and the error names the label. A checkpoint with effective
-  core potentials is refused as before, and the message now says ECPs and
-  names the cube route (`cubegen`, then `--from cube`). Tested on a cut-down
-  Gaussian 16 checkpoint from the cclib test data (BSD 3-Clause, see
-  `python/tests/fixtures/gaussian/README.md`). No format, schema or
-  validator change.
-
 ## [0.9.1] - 2026-12-03
 
 ### Added
