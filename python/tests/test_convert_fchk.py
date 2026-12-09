@@ -344,7 +344,12 @@ D_SHELL = minimal(nbasis=5, coefficients=[0.1] * 5, shell_type=-2)
     (minimal(charge=1), 'disagree'),
     (minimal(alpha=0, beta=2), 'disagree'),
     (MIN.rsplit('\n', 2)[0] + '\n', 'truncated'),
-    (MIN + generate.header('Charge', 'I', value=0) + '\n', 'repeated'),
+    (MIN + generate.header('Charge', 'I', value=1) + '\n', "'Charge' is repeated with different content"),
+    (MIN + generate.header('Charge', 'R', value=0.0) + '\n', "'Charge' is repeated with different content"),
+    (MIN + '\n'.join(generate.reals('Alpha Orbital Energies', [-0.4])) + '\n',
+     "'Alpha Orbital Energies' is repeated with different content"),
+    (MIN + '\n'.join(generate.integers('Atomic numbers', [2, 2])) + '\n',
+     "'Atomic numbers' is repeated with different content"),
     (MIN.replace('Charge  ', 'charge = 0\nCharge  '), 'field header'),
     (MIN.replace('Shell to atom map                          I   N=           1\n           1',
                  'Shell to atom map                          I   N=           1\n           2'), 'no atom'),
@@ -366,6 +371,64 @@ def test_import_refusal_is_atomic(tmp_path, text, message):
     with pytest.raises(ValueError, match=message):
         import_fchk(source, tmp_path / 'invalid.qvf')
     assert [p.name for p in tmp_path.iterdir()] == ['input.fchk']
+
+
+GAUSSIAN16 = HERE / 'fixtures' / 'gaussian' / 'Mo4OCl4-sp-cut.fchk'
+FORCE_FIELD = generate.header('Force Field', 'I', value=0) + '\n'
+
+
+def test_repeated_label_that_is_not_read_does_not_refuse_the_file(tmp_path):
+    """Gaussian 16 writes 'Force Field' twice; the import reads neither (#40)."""
+    text = MIN.replace('Charge  ', FORCE_FIELD + 'Charge  ') + FORCE_FIELD
+    assert text.count('Force Field') == 2
+    path = tmp_path / 'repeat.qvf'; report = import_fchk(write(tmp_path, text), path); clean(path)
+    assert report['repeated_fields'] == ['Force Field'] and 'Force Field' in report['omitted_fields']
+    plain = import_fchk(write(tmp_path, MIN), tmp_path / 'plain.qvf')
+    assert plain['repeated_fields'] == [] and plain['spin'] == report['spin'] == 'restricted'
+    with Reader(path) as reader, Reader(tmp_path / 'plain.qvf') as expected:
+        assert reader.json('wavefunction', 'mo_metadata') == expected.json('wavefunction', 'mo_metadata')
+        assert reader.tensor('wavefunction', 'mo_coefficients').tolist() == \
+            expected.tensor('wavefunction', 'mo_coefficients').tolist()
+
+
+def test_repeated_label_keeps_the_first_occurrence(tmp_path):
+    # A label the import does not read may differ between occurrences, in
+    # value, in type or as text; a label it reads may repeat only unchanged.
+    extra = (generate.header('Force Field', 'I', value=3) + '\n'
+             + '\n'.join(generate.reals('Force Field', [1.0, 2.0])) + '\n'
+             + 'Route                                      C   N=           1\n#p hf\n'
+             + 'Route                                      C   N=           1\n#p b3lyp\n'
+             + generate.header('Charge', 'I', value=0) + '\n'
+             + '\n'.join(generate.reals('Alpha Orbital Energies', [-0.5])) + '\n')
+    path = tmp_path / 'repeat.qvf'
+    report = import_fchk(write(tmp_path, MIN + FORCE_FIELD + extra), path); clean(path)
+    assert report['repeated_fields'] == ['Force Field', 'Route', 'Charge', 'Alpha Orbital Energies']
+    assert report['omitted_text_fields'] == ['Route']
+    with Reader(path) as reader:
+        assert reader.json('wavefunction', 'mo_metadata')['energies'] == [-0.5]
+        assert reader.raw_manifest['provenance']['charge'] == 0
+
+
+def test_gaussian16_checkpoint_with_ecps_is_refused_for_the_ecps(tmp_path, capsys):
+    """A cut-down checkpoint written by Gaussian 16 (fixtures/gaussian/README.md)."""
+    from qvf._fchk import _fields
+    from qvf.cli import main
+    text = GAUSSIAN16.read_text()
+    assert text.count('\nForce Field   ') == 2 and 'ES64L-G16RevA.03' in text
+    header, fields, skipped, repeated = _fields(text)
+    assert repeated == ['Force Field'] and fields['Force Field'] == 0
+    assert header['method'] == 'RB3LYP' and header['basis'] == 'Gen' and fields['Number of atoms'] == 6
+    assert fields['Atomic numbers'] == [42, 8, 17, 17, 17, 17]
+    assert fields['Nuclear charges'] == [14.0, 8.0, 7.0, 7.0, 7.0, 7.0]
+    assert sum(name.startswith('ECP-') for name in fields) == 14
+    assert skipped == ['Full Title', 'Route', 'Atom Types', 'Atom Modified Types', 'Gaussian Version']
+    output = tmp_path / 'ecp.qvf'
+    with pytest.raises(ValueError, match=r'effective core potentials \(ECPs.*--from cube') as refusal:
+        import_fchk(GAUSSIAN16, output)
+    assert 'repeated' not in str(refusal.value) and not output.exists()
+    assert main(['convert', str(GAUSSIAN16), '--from', 'fchk', '--to', 'qvf', '-o', str(output)]) == 2
+    error = capsys.readouterr().err
+    assert 'ECPs' in error and 'Force Field' not in error and not output.exists()
 
 
 def archive(tmp_path, *, metadata, shells=None, rows=None, geometry=None, basis_extra=None, name='source.qvf'):

@@ -116,6 +116,19 @@ def _fields(text):
     header = {"title": lines[0].strip(), "job_type": second[:10].strip(),
               "method": second[10:40].strip(), "basis": second[40:].strip()}
     fields = {}; skipped = []; index = 2; total = 0
+    # Gaussian 16 writes some labels twice ("Force Field": once with the
+    # atom data, once with the ONIOM layer data). Its formchk documentation
+    # does not say which occurrence counts, so the first one is kept, the
+    # label is reported, and a label this import reads is refused when a
+    # later occurrence differs.
+    kinds = {}; texts = {}; repeated = []
+
+    def repeat(name, same):
+        if name in _USED and not same:
+            raise ValueError(f"fchk field {name!r} is repeated with different content; this import "
+                             "reads that field and the file does not say which occurrence counts")
+        if name not in repeated:
+            repeated.append(name)
     while index < len(lines):
         line = lines[index].rstrip(); index += 1
         if not line:
@@ -124,19 +137,27 @@ def _fields(text):
         if not match or line[0].isspace():
             raise ValueError(f"fchk line {index}: expected a field header, found {line[:60]!r}")
         name, kind = match["name"], match["type"]
-        if name in fields or name in skipped:
-            raise ValueError(f"fchk field {name!r} is repeated")
+        seen = name in kinds
         if kind not in "IR":
             # Text (C, H) and logical (L) fields: nothing this import reads.
-            skipped.append(name)
+            start = index
             if match["count"] is not None:
                 while index < len(lines) and not (_HEADER.fullmatch(lines[index].rstrip())
                                                   and not lines[index][:1].isspace()):
                     index += 1
+            content = (match["count"], match["value"], [l.rstrip() for l in lines[start:index]])
+            if seen:
+                repeat(name, kinds[name] == kind and texts[name] == content)
+            else:
+                kinds[name] = kind; texts[name] = content; skipped.append(name)
             continue
         convert = _integer if kind == "I" else _real
         if match["count"] is None:
-            fields[name] = convert(match["value"])
+            value = convert(match["value"])
+            if seen:
+                repeat(name, kinds[name] == kind and fields[name] == value)
+            else:
+                kinds[name] = kind; fields[name] = value
             continue
         count = int(match["count"]); total += count
         if count > _MAX_VALUES or total > 4 * _MAX_VALUES:
@@ -148,8 +169,11 @@ def _fields(text):
             values.extend(convert(t) for t in lines[index].split()); index += 1
         if len(values) != count:
             raise ValueError(f"fchk field {name!r} has {len(values)} values, not {count}")
-        fields[name] = values
-    return header, fields, skipped
+        if seen:
+            repeat(name, kinds[name] == kind and fields[name] == values)
+        else:
+            kinds[name] = kind; fields[name] = values
+    return header, fields, skipped, repeated
 
 
 def _get(fields, name, kind=None, length=None):
@@ -238,7 +262,7 @@ def _occupations(n_mo, n_alpha, n_beta, spin):
 
 
 def _parse(text):
-    header, fields, skipped = _fields(text)
+    header, fields, skipped, repeated = _fields(text)
     numbers = _get(fields, "Atomic numbers", "array")
     natoms = len(numbers)
     if not natoms or fields.get("Number of atoms", natoms) != natoms:
@@ -247,9 +271,10 @@ def _parse(text):
         raise ValueError("fchk atomic numbers must name elements; ghost and dummy atoms are not supported")
     if any(name.startswith("ECP-") for name in fields) or \
             [float(z) for z in numbers] != [float(q) for q in fields.get("Nuclear charges", numbers)]:
-        raise ValueError("fchk has effective core potentials (nuclear charges below the atomic numbers "
-                         "or ECP- fields); QVF basis.ecp cannot be built from them, and the orbitals "
-                         "would be wrong without it")
+        raise ValueError("fchk has effective core potentials (ECPs: nuclear charges below the atomic "
+                         "numbers or ECP- fields); this import does not build QVF basis.ecp from them, "
+                         "and the orbitals would be wrong without it. Write the orbitals or the density "
+                         "as cube files (Gaussian cubegen) and convert those with --from cube")
     coordinates = _get(fields, "Current cartesian coordinates", "array", 3 * natoms)
     centres = [coordinates[3 * i:3 * i + 3] for i in range(natoms)]
     atoms = [_atom(_ELEMENT_SYMBOLS[z], [v / BOHR_PER_ANGSTROM for v in centre])
@@ -390,6 +415,7 @@ def _parse(text):
                 spin=spin, channels=channels, occupations=occupations, densities=densities,
                 deviation=deviation, charge=charge, multiplicity=multiplicity, n_electrons=n_electrons,
                 energy=fields.get("Total Energy"), mulliken=charges, omitted=omitted, skipped=skipped,
+                repeated=repeated,
                 scf_energy=fields.get("SCF Energy"))
 
 
@@ -440,7 +466,7 @@ def import_fchk(source, destination, *, overlap=True):
             "findings": findings, "contraction_norms": data["norms"],
             "density_members": sorted(data["densities"]), "density_deviation": data["deviation"],
             "overlap": bool(overlap), "omitted_fields": sorted(set(omitted)),
-            "omitted_text_fields": data["skipped"],
+            "omitted_text_fields": data["skipped"], "repeated_fields": data["repeated"],
             "omitted_header": {k: v for k, v in header.items() if v and k != "basis"},
             "scope": "Molecular real orbitals, s to l = 7. Occupations are derived from the electron "
                      "counts in the file's orbital order (aufbau) and are checked against the SCF "

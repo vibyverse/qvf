@@ -944,6 +944,16 @@ value or `N=` and a count, followed by the values. Text (`C`, `H`) and
 logical (`L`) fields are skipped and listed in the report. Reals may use `D`
 exponents and the Fortran form without `E` for a three digit exponent.
 
+**Repeated labels.** Gaussian 16 writes some labels more than once: a
+checkpoint has `Force Field` once with the atom data and once with the ONIOM
+layer data. The formchk documentation does not say which occurrence counts,
+so the import keeps the first one and lists the label in `repeated_fields`
+of the report. A repeated label that the import does not read never refuses
+the file, whatever the later occurrence holds. A label that the import reads
+(the table below and the counts it checks) may repeat only with the same
+type and values; with different content the file is refused and the error
+names the label.
+
 | fchk field | QVF |
 |---|---|
 | `Atomic numbers`, `Current cartesian coordinates` (bohr) | `structure` atoms, positions in Å |
@@ -1007,7 +1017,12 @@ pure Python cost grows with the square of the number of shells.
 **Refused on import.** Effective core potentials (`Nuclear charges` below the
 atomic numbers, or `ECP-` fields), ghost and dummy atoms, shells away from
 their atom, l > 7, and counts, charge, multiplicity or electrons that
-disagree. Other numeric fields (gradients, Hessians, post SCF densities, an
+disagree. The ECP refusal says so: the `ECP-` arrays are not converted to
+`basis.ecp`, and valence orbitals without it would be evaluated wrongly. For
+such a calculation, write the orbitals or the density as cube files
+(Gaussian's `cubegen`) and convert those with `--from cube`, or open the
+checkpoint in a program with its own fchk reader, such as vibe-viewer. Other
+numeric fields (gradients, Hessians, post SCF densities, an
 `SCF Energy` that differs from `Total Energy`), the title and the job type
 are listed in the report and not imported.
 
@@ -1033,8 +1048,12 @@ the method and basis from `energies` or `provenance`, or `unknown`. Symmetry
 labels, orbital kind, the overlap, identities, bonds and jobs are not
 retained, and the report lists the omitted sections and members.
 
-**Independent checks.** Gaussian was not run and no Gaussian output files
-are used. `python/tests/fchk_fixtures/generate.py` writes synthetic files
+**Independent checks.** Gaussian was not run. One file written by Gaussian
+is used: `python/tests/fixtures/gaussian/Mo4OCl4-sp-cut.fchk`, a cut-down
+Gaussian 16 checkpoint with ECPs from the cclib test data (its README gives
+the source, the license and what was removed), which tests the repeated
+label and the ECP refusal. The orbital conventions are tested on synthetic
+and PySCF-exported files only. `python/tests/fchk_fixtures/generate.py` writes synthetic files
 from the documented layout without the converter: RHF with SP and pure d, f
 and g shells, UHF with Cartesian d, f and g shells, and ROHF with pure d and
 Cartesian f (`5D 10F`). The tests compare orbital values at random points
