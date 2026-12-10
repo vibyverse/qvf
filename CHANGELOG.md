@@ -9,6 +9,140 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-10
+
+### Added
+
+- `qvf convert --from cp2k-pdos` (#41): the `.pdos` files of one CP2K run
+  (`&PRINT &PDOS`: one file per kind, `COMPONENTS`, `&LDOS` lists, ALPHA and
+  BETA files) become a `dos.projected` and a `dos.total` section. The files
+  list states with projection weights and both kinds are curves on an
+  energy grid, so each state is broadened with a normalised Gaussian
+  (`--broadening`, standard deviation in eV, default 0.1; `--energy-step`),
+  recorded as `smearing` and `smearing_type` and in the report. The states
+  are also kept as written in a `bands` section with one k-point, unless
+  the two spin files list different numbers of states (`--no-states` omits
+  it). `--structure` with `--structure-from` adds the geometry from a CP2K
+  cube, trajectory or log or from a QVF; without it the archive has no
+  structure. Files of different runs are refused with the reason. Python:
+  `qvf.convert.import_cp2k_pdos`. `qvf convert` now takes several input
+  files for this format. Both header layouts are read: that of CP2K 2024.1
+  and that of CP2K 2026.2, which puts `E(Fermi)` on a line of its own, adds
+  an `E(HOCO)` line and a `Total` column. `Total` is checked to be the sum
+  of the row's projections and is not a channel; `E(HOCO)` is reported and
+  the energy zero stays `E(Fermi)`. Tested on unmodified CP2K 2024.1 files
+  and on files cut from a real CP2K 2026.2 run. No format, schema or
+  validator change.
+- Two provisional kinds for powder diffraction, accepted as provisional by
+  the maintainer on 2026-12-09 (GOVERNANCE.md, record of that date, #38). `diffraction.powder`
+  carries one pattern as a series with a required `origin` (`measured` or
+  `calculated`), its radiation (wavelengths in Å and line ratios), an x axis
+  in 2θ, q or d, an intensity convention, raw or processed values with the
+  processing steps, optional per-point uncertainties, the source of a
+  measurement and the assumptions of a calculation. `diffraction.reflections`
+  carries the reflection table of a calculated pattern: Miller indices in a
+  stated cell basis (the cell of the structure its required `structure_ref`
+  names, or that cell transformed by a 3 × 3 matrix), d spacings, 2θ per
+  radiation line, multiplicities, |F|², Lorentz-polarization factors,
+  intensities, a group id for coincident reflections and an extinction flag.
+  The Python writer gains `add_powder_pattern` and `add_reflections`, C++ and
+  Rust the generated typed kinds `DiffractionPowder` and
+  `DiffractionReflections`; the four validators check that a pattern's arrays
+  have one length and that a row has one angle per radiation line. The corpus
+  gains three positive and 32 negative archives. No `qvf_version` change.
+- Accepted by the maintainer on 2026-12-10 (GOVERNANCE.md, record of 2026-12-09
+  on a `dos.projected` section without a channel, #42): the four validators
+  report a `dos.projected` section whose `channels` is an empty array, or whose
+  `projections` has a channel axis of length 0, as the new warning
+  `W_DOS_CHANNELS_EMPTY` (spec § 5.6, § 6, Appendix B). The archive stays
+  valid: the released text makes `channels` optional and sets no minimum, so
+  an error would reject archives that validate today. The negative corpus gains
+  three warning-only archives. No schema, registry or `qvf_version` change.
+- Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+  2026-12-09 record on electrochemical series and impedance spectra, #33): two provisional kinds
+  for electrochemical results. `electrochemistry.series` carries one series
+  with a required `origin` (`measured` or `calculated`): a current, current
+  density, potential or capacitance against the potential, time, pH, scan
+  rate, a concentration or the temperature. A current declares its sign
+  convention (`anodic_positive`, the IUPAC convention, or `cathodic_positive`),
+  a normalized quantity names its area or mass, and a potential states its
+  kind (`peak`, `half_wave`, `formal`, `equilibrium`, `onset`, `other`). Any
+  potential requires the reference electrode, with its filling solution when
+  known; the reversible hydrogen electrode requires the pH or the record of
+  the conversion. Conditions and technique settings may be `null` for
+  unknown, which differs from absent. `electrochemistry.impedance` carries one
+  impedance spectrum: frequencies in Hz, the real and imaginary parts in Ω or
+  Ω·cm², and the declared sign of the imaginary part (`im_z` or `minus_im_z`).
+  Both carry the source and processing of a measurement, what a calculation
+  was calculated from, and fits (a line, an equivalent circuit) kept apart
+  from the points; neither has a field for kinetics. Units are fixed by the
+  quantities and field names. The Python writer gains
+  `add_electrochemical_series` and `add_impedance_spectrum`, C++ and Rust the
+  generated typed kinds `ElectrochemistrySeries` and
+  `ElectrochemistryImpedance`; the four validators check that the arrays of a
+  payload have one length. The corpus gains four positive and 85 negative
+  archives with synthetic values. Canonical transport kinds and named atom
+  regions on `structure` are not part of this change; the record sketches
+  both. No `qvf_version` change.
+- Accepted as provisional by the maintainer on 2026-12-09 (GOVERNANCE.md,
+  record of that date on pore analysis results, #39): three provisional kinds for the results of a
+  geometric pore analysis of a periodic structure, each with a required
+  `structure_ref`, the probe radius, the atomic radii (a named set or the table
+  per element), the method (`grid`, `voronoi` or `monte_carlo` with its
+  resolution or sample count) and an optional `structure_sha256` by which a
+  reader tells that the structure has changed since. `pores.summary` carries
+  the largest included, largest free and included-along-free-path sphere
+  diameters (an absent one is not zero), pore volumes and surface areas per
+  cell, each row naming its definition and region, with optional gravimetric
+  values that state the density used. `pores.network` carries nodes with a
+  fractional position and an included-sphere diameter, edges with two node
+  indices, the lattice image of the second node, the limiting window diameter
+  and a flag for an unresolved window, and pore systems with their
+  dimensionality (0 for an isolated cavity). `pores.size_distribution` carries
+  pore diameters against values in a required convention (`cumulative_volume`,
+  `derivative` or `histogram` with its bin width) and normalization. Units are
+  fixed by the field names. The Python writer gains `add_pore_summary`,
+  `add_pore_network` and `add_pore_size_distribution`, C++ and Rust the
+  generated typed kinds `PoresSummary`, `PoresNetwork` and
+  `PoresSizeDistribution`; the four validators check that edge and system
+  indices exist, that an edge from a node to itself leaves the cell and that a
+  distribution's arrays have one length. The corpus gains two positive and 53
+  negative archives with synthetic values. No `qvf_version` change.
+- `qvf convert` importers for VASP and CP2K results (#37): `vasp-locpot`
+  (local potential in eV as written, `volume.generic`), `vasp-elfcar`
+  (`volume.elf`), `vasp-outcar` and `vasprun` (ionic steps as structure,
+  trajectory, free energy, forces and stress; OUTCAR vibrational modes;
+  vasprun.xml eigenvalues as `bands` and the total and projected DOS),
+  `cp2k-cube` (a cube with the cell its grid spans), `cp2k-xyz` (XMOL
+  trajectory with energies and times) and `cp2k-out` (geometry, cell, total
+  energy and forces of a single-point log). Python:
+  `qvf.convert.import_locpot`, `import_elfcar`, `import_outcar`,
+  `import_vasprun`, `import_cp2k_cube`, `import_cp2k_xyz`, `import_cp2k_out`.
+  `--embed-source` stores an OUTCAR, vasprun.xml or CP2K output verbatim in a
+  `run.record`. Each report names what was not converted. The VASP fixtures
+  are hand-written from the program's documentation, not program output.
+  The CP2K importers are also tested on real CP2K 2024.1 output (a
+  single-point log, an optimization and an MD trajectory, a density cube
+  written with a stride). A CP2K log written at `PRINT_LEVEL LOW` holds no
+  geometry and is refused with that reason. No format, schema or validator
+  change.
+
+### Fixed
+
+- `qvf convert --from fchk` no longer refuses a Gaussian 16 formatted
+  checkpoint because a label occurs twice (#40). Gaussian 16 writes
+  `Force Field` once with the atom data and once with the ONIOM layer data;
+  the import stopped with `fchk field 'Force Field' is repeated`. The first
+  occurrence of a repeated label is now kept and the label is listed in the
+  new report entry `repeated_fields`. A label the import reads may repeat
+  only with the same type and values; with different content the file is
+  still refused and the error names the label. A checkpoint with effective
+  core potentials is refused as before, and the message now says ECPs and
+  names the cube route (`cubegen`, then `--from cube`). Tested on a checkpoint
+  with ECPs written for qvf from a PySCF calculation in the Gaussian 16 field
+  order (`python/tests/fixtures/gaussian/README.md`). No format, schema or
+  validator change.
+
 ## [0.9.1] - 2026-12-03
 
 ### Added
