@@ -9,6 +9,108 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
+### Added
+
+- Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+  2026-12-10 record on magnetic properties, #47): the provisional kind
+  `properties.magnetic` carries the static magnetizability χ = −∂²E/∂B² of the
+  system in one strict payload: the total 3 × 3 tensor, stated as `raw` or
+  `symmetrized`, the gauge (`giao`, `common_origin` with its origin, `igauge`,
+  `csgt`), the sign convention, the isotropic value, the principal values and
+  axes, and optional parts named by what was computed: `explicit` and
+  `response` for the terms of a GIAO calculation (ORCA's mag_DSO and mag_PSO),
+  `diamagnetic` and `paramagnetic` for a split with a fixed gauge origin. The
+  unit vocabulary gains `e2_bohr2_per_me`, the atomic unit of magnetizability
+  e² a₀² / mₑ = 7.8910366008 × 10⁻²⁹ J T⁻². The Python writer gains
+  `add_magnetic_properties`, C++ and Rust the generated typed kind
+  `PropertiesMagnetic`, C the entry point `qvf_writer_add_properties_magnetic`
+  with its Fortran binding; the four validators check that a symmetrized
+  tensor is symmetric, that the parts sum to the tensor and that the
+  isotropic value is a third of the trace. The corpus gains one positive and
+  14 negative archives with synthetic values. No `qvf_version` change.
+- Accepted as provisional by the maintainer (GOVERNANCE.md, 2026-12-10 record
+  on spectrum sampling, line shapes and two-dimensional spectra, #44 and #48).
+  One-dimensional spectra gain the optional `sampling` (`lines`, `curve` or
+  `histogram`), which says whether `broadening` is a recommendation or the
+  line shape already applied; an archive without it keeps its earlier
+  meaning. A curve or histogram has strictly monotonic x values, and a
+  histogram bins of one width. `broadening.type` gains `voigt` (with
+  `fwhm_gaussian` and `fwhm_lorentzian`) and `pseudo_voigt` (with `eta` and
+  `fwhm`), the names of the powder-diffraction profile. An optional `cut`
+  block names the plane a spectrum was cut from. The unit vocabulary gains
+  `angstrom2`, for σ-profiles carried as histograms in `spectra.generic`.
+  The new provisional kind `spectra.2d` carries a spectrum over two energy
+  axes, such as a RIXS plane: the incident energy and the emission energy or
+  energy transfer in eV as binary axes, the intensities as a float64
+  [n_x, n_y] grid, the line shape and shift applied along each axis, and the
+  plane (`total`, `direct` or `interference`) in the section field
+  `component`. The Python writer gains `add_spectrum_2d` and `component` and
+  `group` on `add_spectrum`; C++ and Rust the generated typed kind
+  `Spectra2D`; the four validators check the new rules. The corpus gains
+  four positive and 46 negative archives with synthetic values. The ORCA
+  file layouts the requests name are not confirmed against ORCA 7.0.0 output.
+  No `qvf_version` change.
+- Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+  2026-12-10 record on ghost atoms and named atom regions, #43 and #46): two
+  additive fields of the `structure` payload. A structure atom may carry
+  `ghost: true`: a ghost atom keeps its element and its basis functions, but
+  has no nuclear charge and no electrons, so the electron count of `charge`
+  and `multiplicity` (`E_CHARGE_MULTIPLICITY`) leaves it out, and a consumer
+  infers no bond to it and leaves it out of the formula. The payload may carry
+  `regions`: named atom sets with a role (`qm`, `qm2`, `mm`, `active`, `link`,
+  `fragment`, the interface roles `interface`, `site`, `adsorbate`, `lead`,
+  `other`, or an `x_` name), optional `label`, `charge` and `multiplicity`,
+  and, for a `link` region of a whole system, the cut bonds in
+  `boundary_bonds`. The four validators check that region indices address
+  atoms, that names are unique, that no atom is in two of the layers `qm`,
+  `qm2` and `mm`, and the cut bonds (`E_MEMBER_MALFORMED`); they warn about a
+  cut bond that does not start in a quantum region (`W_REGION_LINK_BOUNDARY`)
+  and, in an archive with one structure, about an `active` atom that
+  `constraints.frozen_atoms` also lists (`W_REGION_ACTIVE_FROZEN`). An
+  `energy_decomposition` fragment may name a region with `region`; its atoms
+  must then equal the region's. The Python and JavaScript writers pass `ghost`
+  through and take `regions`; C++ and Rust gain the generated typed fields.
+  The corpus gains three positive and 21 negative archives with synthetic
+  geometries. No `qvf_version` change.
+- Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+  2026-12-10 record on surfaces sampled at points, #49): the provisional kind
+  `surface.points` carries a surface given as points with values per point,
+  for now the cavity of a continuum solvation model (CPCM, COSMO, SMD,
+  COSMO-RS). It requires `structure_ref`; its binary members are `points`
+  (Å, in the frame of the structure) and, per point, `areas_angstrom2`,
+  `atom_index`, `charge`, `charge_corrected`, `potential` (hartree / e),
+  `switching`, `weight` and `custom.<name>` values; its strict `meta` payload
+  states the purpose, the model, whether the charges include the scaling
+  function f(ε) (ORCA writes them unscaled), the solvent and ε, the charge
+  scheme, the atom radii and the reported totals. The two cavities of a
+  COSMO-RS job are two sections, each with its own structure and
+  `meta.component`; solvation energies stay in the root `energies` block.
+  Triangulated surfaces are left for later. The Python writer gains
+  `add_surface_points`, C++ and Rust the generated typed kind `SurfacePoints`,
+  C the entry point `qvf_writer_add_surface_points` with its Fortran binding;
+  the four validators check that every per-point member has the length of
+  `points`, that areas are finite and positive, that atom indices name atoms
+  of the structure, that the atom radii number its atoms and that custom
+  roles are described. The corpus gains one positive and 24 negative archives
+  with synthetic values. No `qvf_version` change.
+- Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+  2026-12-10 record on anharmonic vibrational data, #45): a `vibrations`
+  `metadata` payload may carry an `anharmonic` block (`method`: `vpt2`,
+  `gvpt2`, `vscf`, `vci` or an `x_` name) with the anharmonic fundamental and
+  its IR intensity per mode beside the harmonic `frequencies`, the symmetric
+  matrix of anharmonic constants x_ij, the anharmonic zero-point energy,
+  overtone and combination bands as quanta per mode, the resonances treated
+  and the producer's thresholds. Mode indices are those of the section's
+  `displacements`. A spectrum peak's `assignment` may name an overtone or
+  combination band with `modes`, a list of `{mode_index, quanta}`, instead of
+  `mode_index`. The four validators check array lengths against the mode
+  count, the symmetry of the constants, null fundamentals for imaginary modes
+  and the band and resonance mode indices. The corpus gains one positive and
+  22 negative archives with synthetic values. Rotational constants and ORCA's
+  "eps" column are not part of this change. No `qvf_version` change.
+
 ## [0.9.2] - 2026-12-10
 
 ### Added
