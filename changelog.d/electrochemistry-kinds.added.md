@@ -1,5 +1,5 @@
-Proposed for the maintainer's decision (GOVERNANCE.md, 2026-12-09 record on
-electrochemical series and impedance spectra, #33): two provisional kinds
+Accepted as provisional by the maintainer on 2026-12-10 (GOVERNANCE.md,
+2026-12-09 record on electrochemical series and impedance spectra, #33): two provisional kinds
 for electrochemical results. `electrochemistry.series` carries one series
 with a required `origin` (`measured` or `calculated`): a current, current
 density, potential or capacitance against the potential, time, pH, scan

@@ -1,4 +1,4 @@
-Proposed for the maintainer's decision (GOVERNANCE.md, record of 2026-12-09
+Accepted by the maintainer on 2026-12-10 (GOVERNANCE.md, record of 2026-12-09
 on a `dos.projected` section without a channel, #42): the four validators
 report a `dos.projected` section whose `channels` is an empty array, or whose
 `projections` has a channel axis of length 0, as the new warning

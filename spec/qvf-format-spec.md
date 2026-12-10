@@ -5854,8 +5854,8 @@ These are acknowledged limitations of v1, not defects:
    for non-spherical probes or flexible frameworks are left to later,
    additive revisions.
 13. **Electrochemistry.** `electrochemistry.series` and
-   `electrochemistry.impedance` (§ 5.19) are provisional and proposed for
-   the maintainer's decision. They carry series as JSON. Canonical transport
+   `electrochemistry.impedance` (§ 5.19) are provisional, accepted by the
+   maintainer on 2026-12-10. They carry series as JSON. Canonical transport
    kinds (transmission and current-voltage curves, today the vendor kinds
    of one producer), named atom regions on a `structure`, a reference from
    a calculated potential to the reaction step it comes from, a typed

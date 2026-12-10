@@ -94,11 +94,12 @@ open. Recording a mistake is part of the process working, not evidence against i
 
 ### 2026-12-09: A `dos.projected` section without a channel (#42)
 
-**Status.** Proposed, for the maintainer's decision under "Change process"
-(vibyverse/qvf#42). The rule is implemented as a warning so that no archive
-changes its verdict while the decision is open. It adds a finding code, which
-is a public contract change; the questions at the end of this record are the
-maintainer's.
+**Status.** Accepted by the maintainer on 2026-12-10 under "Change process"
+(vibyverse/qvf#42), as the warning `W_DOS_CHANNELS_EMPTY` implemented on
+`main` (the maintainer's answer: "Accept both", for this record and the
+electrochemistry kinds). It adds a finding code, which is a public contract
+change. The questions at the end of this record were not settled one by one
+and stay open; changing the warning into an error would need a new decision.
 
 **Finding.** Every reference validator accepted a `dos.projected` section
 that carries no channel, without a finding. Checked on 2026-12-09 with the
@@ -232,17 +233,16 @@ section of the converter guide.
 
 ### 2026-12-09: Electrochemical series and impedance spectra
 
-**Status.** Proposed, for the maintainer's decision under "Change process"
-(vibyverse/qvf#33): two new canonical kinds, added directly because a
-reference consumer needs them (vibe-viewer compares calculated and measured
-electrochemistry and reads results only through released QVF) and no carrier
-exists. Nothing here is accepted yet. The kinds are on `main` as provisional
-so that the decision has a concrete text, schema, corpus and implementation
-to judge; no release carries them, and producers write them only once the
-maintainer has accepted this record and a toolkit release includes it. The
-decisions below are the proposer's and each is open to change before
-acceptance. The acceptance of the powder diffraction and pore analysis
-kinds recorded below does not extend to these.
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#33; the maintainer's answer: "Accept both",
+for this record and the `dos.projected` warning): two new canonical kinds,
+added directly because a reference consumer needs them (vibe-viewer compares
+calculated and measured electrochemistry and reads results only through
+released QVF) and no carrier exists. The kinds are accepted as the text,
+schema, corpus and implementation on `main` describe them. They stay
+provisional, so a later revision may still change them under the usual
+rules; the decisions below were not settled one by one and stay open for the
+provisional period.
 
 **Proposal.** Two kinds, each with one strict JSON member (spec § 5.19),
 appended to `registry.json` `canonical_kinds` so that no existing kind
