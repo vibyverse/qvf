@@ -1,66 +1,64 @@
-# Formatted checkpoint written by Gaussian 16 (cut down)
+# Formatted checkpoint with ECPs, written for qvf
 
-`Mo4OCl4-sp-cut.fchk` is cut from a formatted checkpoint written by
-Gaussian 16 (`ES64L-G16RevA.03`): the [MoOCl4]2- anion, RB3LYP single point
-with a general basis and effective core potentials on Mo and Cl. It is the
-only fchk fixture of this repository that a Gaussian program wrote; the
-others are synthetic (`python/tests/fchk_fixtures/`) or PySCF exports made
-in the tests.
+`MoOCl4-ecp.fchk` is a formatted checkpoint written for this repository by
+`generate_ecp.py` (in this directory) from a PySCF calculation: the
+[MoOCl4]2- anion in a C4v geometry chosen by the script, closed-shell B3LYP
+single point with the LANL2DZ basis and the LANL2DZ effective core
+potentials on Mo and Cl (63 basis functions, 52 valence electrons). No program of
+Gaussian, Inc. wrote it, and it contains no data from a Gaussian output or
+from another project's test files. It is part of this repository and is
+licensed under the repository's Apache-2.0 license; no third-party notice
+applies.
 
-It tests two things in `test_convert_fchk.py` (#40): Gaussian 16 writes the
-label `Force Field` twice (once with the atom data, once with the ONIOM
-layer data, both `I 0`), which must not refuse the file; and the file has
-ECPs (`Nuclear charges` below the atomic numbers and fourteen `ECP-`
-fields), which the import refuses with that reason.
+It replaces `Mo4OCl4-sp-cut.fchk`, a cut-down Gaussian 16 checkpoint taken
+from the cclib test data (BSD 3-Clause), which was removed by maintainer
+decision of 2026-12-10 before any release shipped it.
 
-## Source and changes
+## What it tests
 
-Source: the cclib project, https://github.com/cclib/cclib, file
-`data/FChk/basicGaussian16/Mo4OCl4-sp.fchk` at commit
-`1ed6fb7b7d0b95f2767c12071e22841e18bb845e`
-(SHA-256 of the original `db0e52ae589e9ab9c6284acdfd33fc76e0d0b051fdb6713211fbd9b16b6bd0e7`).
+`test_convert_fchk.py` (#40) uses it for two behaviours of a Gaussian 16
+checkpoint:
 
-Removed, each as a whole field (header line and values), to bring the file
-from 165 kB to 21 kB: `ILSW`, `RLSW`, `Alpha MO coefficients`,
-`Orthonormal basis`, `Total SCF Density`, `ClPar Read BitMap`,
-`ClPar Default BitMap`, `ClPar Int Params` and `ClPar Real Params`. Nothing
-else was changed: the title and method lines, the other 104 fields, their
-order and their values are those of the original. Without its orbitals and
-density the file is not a complete wavefunction; it serves the parser and
-the refusal only. It holds no path, host or user name.
+- the label `Force Field` occurs twice, as Gaussian 16 writes it (`I 0`
+  once with the atom data and once with the ONIOM layer data); the import
+  must not refuse the file for that and reports the label in
+  `repeated_fields`;
+- the file has ECPs (`Nuclear charges` below the atomic numbers and fourteen
+  `ECP-` fields), which the import refuses with that reason and the cube
+  route.
 
-## License
+It also holds a complete wavefunction (basis, orbital energies, MO
+coefficients, SCF density, Mulliken charges, energy, dipole). A second test
+removes the ECP markers and imports it: the orbitals are orthonormal in the
+archive overlap and the density holds the 52 valence electrons.
 
-cclib is distributed under the BSD 3-Clause License:
+## How it was made
 
-```
-BSD 3-Clause License
+    python python/tests/fixtures/gaussian/generate_ecp.py
 
-Copyright (c) 2024, the cclib development team
-All rights reserved.
+with PySCF 2.15.0 and NumPy 2.5.5. The script runs the calculation and writes the
+fields in the documented fchk layout (https://gaussian.com/formchk/), in
+the order of a Gaussian 16 checkpoint, using the field-line helpers of
+`python/tests/fchk_fixtures/generate.py`. PySCF's spherical AOs are put in
+Gaussian's order (m = 0, +1, -1, +2, -2). It then checks the file without
+its ECP markers: imported by qvf, its orbital values agree with PySCF's own
+AO evaluation of the same orbitals. Re-running it on another platform or
+PySCF version may change the last digits and the orbital phases; the tests
+do not depend on them.
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+Differences from a file Gaussian writes, by intent:
 
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
+- Gaussian 16 writes over a hundred fields; this file has the ones the
+  import reads, the text fields it skips (`Full Title`, `Route`,
+  `Atom Types`, `Atom Modified Types`), the fourteen `ECP-` fields and the
+  ONIOM block around the second `Force Field`. It has no `Gaussian Version`
+  field, since Gaussian did not write it.
+- formchk does not document the `ECP-` fields. Here they carry PySCF's ECP
+  terms in a layout chosen from the field names (per atom: `ECP-LMax`,
+  `ECP-LPSkip`, `ECP-RNFroz`; per term: power `ECP-NLP`, coefficient
+  `ECP-CLP1`, exponent `ECP-ZLP`, zero `ECP-CLP2`; first and last term of each
+  projector block in `ECP-KFirst`, `ECP-KLast`; dimensions in the scalars).
+  They are not claimed to match Gaussian's encoding, and no qvf reader
+  interprets them; they mark the file as having ECPs.
 
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the name of the copyright holder nor the names of its
-  contributors may be used to endorse or promote products derived from
-  this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
+The file holds no path, host or user name.

@@ -373,7 +373,32 @@ def test_import_refusal_is_atomic(tmp_path, text, message):
     assert [p.name for p in tmp_path.iterdir()] == ['input.fchk']
 
 
-GAUSSIAN16 = HERE / 'fixtures' / 'gaussian' / 'Mo4OCl4-sp-cut.fchk'
+ECP_FIXTURE = HERE / 'fixtures' / 'gaussian' / 'MoOCl4-ecp.fchk'
+
+
+def without_ecp(text):
+    """The checkpoint without its ECP markers: no ECP- fields, nuclear charges = atomic numbers.
+
+    The electron counts stay those of the valence electrons, so the charge is
+    restated from the atomic numbers to keep the counts consistent.
+    """
+    from qvf._fchk import _fields
+    fields = _fields(text)[1]; numbers = fields['Atomic numbers']
+    charge = sum(numbers) - fields['Number of electrons']
+    out = []; lines = text.splitlines(); index = 0
+    while index < len(lines):
+        line = lines[index]; index += 1
+        name = line[:40].strip()
+        if name == 'Charge':
+            out.append(generate.header('Charge', 'I', value=charge)); continue
+        if name.startswith('ECP-') or name == 'Nuclear charges':
+            while index < len(lines) and lines[index][:1] == ' ':
+                index += 1
+            if name == 'Nuclear charges':
+                out += generate.reals('Nuclear charges', [float(z) for z in numbers])
+            continue
+        out.append(line)
+    return '\n'.join(out) + '\n'
 FORCE_FIELD = generate.header('Force Field', 'I', value=0) + '\n'
 
 
@@ -409,26 +434,52 @@ def test_repeated_label_keeps_the_first_occurrence(tmp_path):
         assert reader.raw_manifest['provenance']['charge'] == 0
 
 
-def test_gaussian16_checkpoint_with_ecps_is_refused_for_the_ecps(tmp_path, capsys):
-    """A cut-down checkpoint written by Gaussian 16 (fixtures/gaussian/README.md)."""
+def test_checkpoint_with_ecps_is_refused_for_the_ecps(tmp_path, capsys):
+    """A checkpoint with ECPs in the Gaussian 16 field order (fixtures/gaussian/README.md)."""
     from qvf._fchk import _fields
     from qvf.cli import main
-    text = GAUSSIAN16.read_text()
-    assert text.count('\nForce Field   ') == 2 and 'ES64L-G16RevA.03' in text
+    text = ECP_FIXTURE.read_text()
+    assert text.count('\nForce Field   ') == 2
     header, fields, skipped, repeated = _fields(text)
     assert repeated == ['Force Field'] and fields['Force Field'] == 0
     assert header['method'] == 'RB3LYP' and header['basis'] == 'Gen' and fields['Number of atoms'] == 6
     assert fields['Atomic numbers'] == [42, 8, 17, 17, 17, 17]
     assert fields['Nuclear charges'] == [14.0, 8.0, 7.0, 7.0, 7.0, 7.0]
     assert sum(name.startswith('ECP-') for name in fields) == 14
-    assert skipped == ['Full Title', 'Route', 'Atom Types', 'Atom Modified Types', 'Gaussian Version']
+    assert skipped == ['Full Title', 'Route', 'Atom Types', 'Atom Modified Types']
     output = tmp_path / 'ecp.qvf'
     with pytest.raises(ValueError, match=r'effective core potentials \(ECPs.*--from cube') as refusal:
-        import_fchk(GAUSSIAN16, output)
+        import_fchk(ECP_FIXTURE, output)
     assert 'repeated' not in str(refusal.value) and not output.exists()
-    assert main(['convert', str(GAUSSIAN16), '--from', 'fchk', '--to', 'qvf', '-o', str(output)]) == 2
+    assert main(['convert', str(ECP_FIXTURE), '--from', 'fchk', '--to', 'qvf', '-o', str(output)]) == 2
     error = capsys.readouterr().err
     assert 'ECPs' in error and 'Force Field' not in error and not output.exists()
+    # Either ECP marker alone refuses the file.
+    plain = without_ecp(text)
+    charges = plain.replace(generate.reals('Nuclear charges', [42.0, 8.0, 17.0, 17.0, 17.0])[1],
+                            generate.reals('Nuclear charges', [14.0, 8.0, 7.0, 7.0, 7.0])[1])
+    marker = plain.replace('Dipole Moment', generate.header('ECP-LenNCZ', 'I', value=0) + '\nDipole Moment')
+    for variant in (charges, marker):
+        assert variant != plain
+        with pytest.raises(ValueError, match='effective core potentials'):
+            import_fchk(write(tmp_path, variant), output)
+
+
+def test_checkpoint_with_ecps_holds_a_complete_wavefunction(tmp_path):
+    """Without its ECP markers the fixture imports: basis, orbitals and density agree."""
+    np = pytest.importorskip('numpy')
+    path = tmp_path / 'plain.qvf'
+    report = import_fchk(write(tmp_path, without_ecp(ECP_FIXTURE.read_text())), path); clean(path)
+    assert report['spin'] == 'restricted' and report['repeated_fields'] == ['Force Field']
+    assert report['contraction_norms'] == pytest.approx([1] * len(report['contraction_norms']), abs=1e-6)
+    with Reader(path) as reader:
+        s = np.array(reader.tensor('wavefunction', 'overlap').tolist())
+        c = np.array(reader.tensor('wavefunction', 'mo_coefficients').tolist())
+        d = np.array(reader.tensor('wavefunction', 'density_matrix').tolist())
+        assert len(reader.json('wavefunction', 'basis')['shells']) == 29
+    assert c.shape == (63, 63)
+    np.testing.assert_allclose(c @ s @ c.T, np.eye(63), atol=2e-7)
+    assert np.trace(d @ s) == pytest.approx(52, abs=1e-6)
 
 
 def archive(tmp_path, *, metadata, shells=None, rows=None, geometry=None, basis_extra=None, name='source.qvf'):

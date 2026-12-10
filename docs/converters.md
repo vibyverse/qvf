@@ -1048,11 +1048,12 @@ the method and basis from `energies` or `provenance`, or `unknown`. Symmetry
 labels, orbital kind, the overlap, identities, bonds and jobs are not
 retained, and the report lists the omitted sections and members.
 
-**Independent checks.** Gaussian was not run. One file written by Gaussian
-is used: `python/tests/fixtures/gaussian/Mo4OCl4-sp-cut.fchk`, a cut-down
-Gaussian 16 checkpoint with ECPs from the cclib test data (its README gives
-the source, the license and what was removed), which tests the repeated
-label and the ECP refusal. The orbital conventions are tested on synthetic
+**Independent checks.** Gaussian was not run, and no file written by
+Gaussian is used. `python/tests/fixtures/gaussian/MoOCl4-ecp.fchk` is
+written for qvf by `generate_ecp.py` beside it from a PySCF calculation with
+ECPs, with the fields in Gaussian 16's order and `Force Field` twice as
+Gaussian 16 writes it (its README says how and what differs from a Gaussian
+file); it tests the repeated label and the ECP refusal. The orbital conventions are tested on synthetic
 and PySCF-exported files only. `python/tests/fchk_fixtures/generate.py` writes synthetic files
 from the documented layout without the converter: RHF with SP and pure d, f
 and g shells, UHF with Cartesian d, f and g shells, and ROHF with pure d and

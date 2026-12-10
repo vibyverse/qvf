@@ -7,7 +7,7 @@ new report entry `repeated_fields`. A label the import reads may repeat
 only with the same type and values; with different content the file is
 still refused and the error names the label. A checkpoint with effective
 core potentials is refused as before, and the message now says ECPs and
-names the cube route (`cubegen`, then `--from cube`). Tested on a cut-down
-Gaussian 16 checkpoint from the cclib test data (BSD 3-Clause, see
-`python/tests/fixtures/gaussian/README.md`). No format, schema or
+names the cube route (`cubegen`, then `--from cube`). Tested on a checkpoint
+with ECPs written for qvf from a PySCF calculation in the Gaussian 16 field
+order (`python/tests/fixtures/gaussian/README.md`). No format, schema or
 validator change.
