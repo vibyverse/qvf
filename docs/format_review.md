@@ -73,6 +73,7 @@ packaging, Fortran/platform qualification and fuzzing remain in the
 | **Properties** | | |
 | Dipole | ✅ | root block |
 | Quadrupole and higher multipoles, polarisabilities | ✅ | `properties.electric` (P17, WP-29) |
+| Magnetizability (tensor, gauge, explicit/response or dia/para parts) | ✅ | `properties.magnetic`, provisional, unit `e2_bohr2_per_me`; accepted as provisional 2026-12-10 (#47), not yet released |
 | Atomic charges / spin populations | ✅ | one role list, vector roles, `custom.<name>` (D02, P10, WP-24) |
 | Bond orders, QTAIM, NCI | ✅ | QTAIM positions in Å, declared (D05, WP-11) |
 | NMR, EPR | ✅ | typed payloads (P13, WP-11) |

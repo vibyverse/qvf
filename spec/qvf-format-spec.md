@@ -948,6 +948,7 @@ units as the contract (they may convert for display).
 | `properties.elastic.stiffness`, moduli | GPa; `compliance` in GPa⁻¹; `poisson_ratio` dimensionless (§ 5.13) |
 | `properties.dielectric.electronic` / `.ionic` / `.static` | dimensionless (relative permittivity) (§ 5.13) |
 | `properties.dielectric.born_charges` / `.piezoelectric` | e / C · m⁻² (§ 5.13) |
+| `properties.magnetic.magnetizability` tensors and values | atomic units of magnetizability, e² a₀² / mₑ (`e2_bohr2_per_me`); `origin`, when a vector, in bohr (§ 5.13) |
 
 When adding fields, prefer unit-bearing names (`energy_eh`, `energy_ev`,
 `frequency_cm`) or a `{value, units}` object.
@@ -1010,6 +1011,7 @@ units; it changes none: every unit of the table above keeps its meaning.
 | `esu2_cm2_e-40` | rotatory strength | 10⁻⁴⁰ esu² cm² |
 | `l_per_mol_cm` | molar absorption coefficient ε, its circular-dichroism difference Δε | 1 L mol⁻¹ cm⁻¹ = 0.1 m² mol⁻¹ |
 | `angstrom2` | area | 1 Å² = 10⁻²⁰ m²; for example the surface area per bin of a σ-profile (§ 5.4) |
+| `e2_bohr2_per_me` | magnetizability | the atomic unit e² a₀² / mₑ = 7.8910366008 × 10⁻²⁹ J T⁻² (CODATA 2018; 1 J T⁻² = 1 C² m² kg⁻¹, and the value is e² a₀² / mₑ evaluated with the exact e and the CODATA 2018 a₀ and mₑ); for a molar magnetic susceptibility in cgs units, N_A × 7.8910366008 × 10⁻²⁹ J T⁻² × μ₀ / (4π) gives ≈ 4.7521 × 10⁻⁶ cm³ mol⁻¹ per atomic unit |
 
 **Compound names.** The names after `dimensionless` name compound units,
 and their spelling follows the names before them: unit names are joined
@@ -1017,7 +1019,9 @@ with `_` for a product (`e_bohr`), the denominator follows a single `_per_`
 (`kcal_per_mol`, `hartree_per_e_bohr` for hartree / (e · bohr)), a power
 of 2 or more is a trailing digit (`a3`, `bohr3`, `e_per_bohr5`), and a lone
 reciprocal ends in `-1` (`cm-1`, `angstrom-1`). `esu2_cm2_e-40` is the
-one exception, a power-of-ten scale. The rule explains the names
+one exception with a power-of-ten scale, and `e2_bohr2_per_me` the one that
+names a constant, the electron mass mₑ (`me`), which is not itself a unit
+name. The rule explains the names
 and keeps later ones consistent. It is not a grammar: the vocabulary stays a
 closed list, a consumer **MUST NOT** parse a name to derive a unit, and a
 string that the rule would produce but the list does not hold, such as
@@ -1231,6 +1235,7 @@ subsections give the payload shapes that matter for interoperability.
 | `electrochemistry.series` (provisional) | `series` (JSON, `$defs/ElectrochemistrySeriesPayload`) (§ 5.19) |
 | `electrochemistry.impedance` (provisional) | `impedance` (JSON, `$defs/ElectrochemistryImpedancePayload`) (§ 5.19) |
 | `spectra.2d` (provisional) | `metadata` (JSON, `$defs/Spectrum2DPayload`) + `x` + `y` (float64 [n], eV) + `intensities` (float64 [n_x, n_y]); optional section field `component` (§ 5.4) |
+| `properties.magnetic` (provisional) | `properties` (JSON, `$defs/MagneticPropertiesPayload`) (§ 5.13) |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -4317,11 +4322,12 @@ that every `from_mo` and `to_mo` is a row of its coefficient member (§ 6).
 
 ### 5.13 Property kinds
 
-Three kinds carry properties of the system as a single JSON payload each:
+Four kinds carry properties of the system as a single JSON payload each:
 `properties.electric` (electric multipole moments and polarizabilities),
-`properties.elastic` (the elastic constants of a periodic system) and
+`properties.elastic` (the elastic constants of a periodic system),
 `properties.dielectric` (the dielectric tensors, Born charges and
-piezoelectric tensor of a periodic system). A section of one of these kinds has
+piezoelectric tensor of a periodic system) and `properties.magnetic`
+(magnetic response properties, provisional). A section of one of these kinds has
 exactly one member, **`properties`**, a JSON member whose payload is **strict**
 (§ 5): the keys of its table, and keys that begin with `x_`, are allowed, and
 the same holds for every object inside it. No field is required unless its
@@ -4436,6 +4442,53 @@ Two rules need the payload as a whole, so a validator checks them (§ 6):
   one tensor per atom of it.
 
 A violation of either is `E_MEMBER_MALFORMED`.
+
+#### `properties.magnetic`
+
+Provisional (§ 7.5). Payload `properties` (`$defs/MagneticPropertiesPayload`,
+strict; `magnetizability` is required). The block `magnetizability`
+(`$defs/Magnetizability`, strict) is the static magnetizability tensor
+χ_ab = −∂²E/∂B_a∂B_b at B = 0, the second derivative of the energy with
+respect to a uniform magnetic flux density B, in the atomic unit of
+magnetizability, e² a₀² / mₑ (unit name `e2_bohr2_per_me`, § 4.3). With this
+sign a diamagnetic system has a negative isotropic value.
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `tensor` | 3 × 3, **required** | The total magnetizability tensor, rows and columns x, y, z. | e² a₀² / mₑ |
+| `tensor_form` | string, **required** | `"raw"`: the tensor as computed, which may be slightly asymmetric; `"symmetrized"`: its symmetric part (χ + χᵀ) / 2. The parts have the form of the tensor. | — |
+| `gauge` | string, **required** | `giao` (gauge-including atomic orbitals, London orbitals), `common_origin` (one gauge origin, `origin`), `igauge` (individual gauges for localized orbitals), `csgt` (continuous set of gauge transformations), or a producer-defined name beginning `x_`. | — |
+| `origin` | string or `[3]` numbers | The gauge origin: a conventional name (`"center_of_mass"`, `"center_of_nuclear_charge"`, `"origin"`) or a 3-vector. **Required** for `common_origin`. | bohr, for a vector |
+| `convention` | string, **required** | `"minus_d2e_db2"`, the sign convention above; the only value in v1. | — |
+| `diamagnetic`, `paramagnetic` | 3 × 3, as a pair | The diamagnetic and paramagnetic parts of a split computed with one gauge origin per orbital set (not with `giao`). | e² a₀² / mₑ |
+| `explicit`, `response` | 3 × 3, as a pair | The explicit second-order term (the expectation value of the second field derivative of the Hamiltonian) and the first-order response term (from the perturbed wavefunction), as a calculation with gauge-including orbitals splits χ. | e² a₀² / mₑ |
+| `isotropic` | number | ⅓ tr χ. | e² a₀² / mₑ |
+| `principal_values` | `[3]` numbers | The eigenvalues of the symmetric part of `tensor`, ascending. | e² a₀² / mₑ |
+| `principal_axes` | 3 × 3 | The unit eigenvectors of `principal_values`, one per row. Only with `principal_values`. | — |
+
+`units` (root of the payload) may restate the fixed units:
+`magnetizability` is `e2_bohr2_per_me`, `origin` is `bohr`.
+
+**Parts are named by what was computed.** The two pairs are different
+splits of one total, and a payload carries at most one of them. `diamagnetic`
+and `paramagnetic` are the familiar split of a calculation whose gauge
+origin is fixed for each set of orbitals (`common_origin`, `igauge`,
+`csgt`); the split depends on the origin, so the payload states it. With
+gauge-including atomic orbitals the total is origin-independent but the
+split is not the dia/para split: such a calculation reports the explicit
+second-order term and the first-order response term, and those are `explicit`
+and `response`. A producer **MUST NOT** relabel one split as the other; the
+schema refuses `diamagnetic` with gauge `giao`. ORCA's property file names
+the GIAO terms `mag_DSO` (explicit) and `mag_PSO` (response); a converter
+writes them as `explicit` and `response`.
+
+A validator checks (§ 6) that a `symmetrized` tensor is symmetric within
+1e-6 of its largest absolute entry, that the two members of a pair sum to
+`tensor` entry by entry within 1e-6 of the tensor's largest absolute entry,
+and that `isotropic` equals ⅓ tr χ within 1e-6 of the tensor's largest
+absolute entry; each violation is `E_MEMBER_MALFORMED`. That the principal
+values ascend, are the eigenvalues of the tensor, and that the axes are
+orthonormal is not checked.
 
 ### 5.14 `reaction.scheme` — reaction schemes
 
@@ -5980,8 +6033,14 @@ Members and kind-specific rules:
   violation is `E_MEMBER_MALFORMED`. A `properties.electric` `dipole` agrees
   with the root `dipole_moment` within 1e-6 debye (`vector` against
   `vector_debye`, `total` against `total_debye`), or the finding is
-  `E_ROOT_INCONSISTENT`. The payloads `properties.electric`,
-  `properties.elastic` and `properties.dielectric` conform to the `$defs`
+  `E_ROOT_INCONSISTENT`. In a `properties.magnetic` payload a `symmetrized`
+  magnetizability `tensor` is symmetric within 1e-6 of its largest absolute
+  entry, `diamagnetic` + `paramagnetic` and `explicit` + `response` equal
+  `tensor` entry by entry, and `isotropic` equals one third of its trace,
+  each within 1e-6 of the tensor's largest absolute entry; each violation is
+  `E_MEMBER_MALFORMED`. The payloads `properties.electric`,
+  `properties.elastic`, `properties.dielectric` and `properties.magnetic`
+  conform to the `$defs`
   definitions of § 5.13.
 * `wavefunction.bloch` (§ 5.3.1): `mo_coefficients` is
   `[n_k, n_spin, n_mo, n_ao, 2]` with `n_spin` 1 or 2, and `energies` and
@@ -6316,7 +6375,9 @@ These are acknowledged limitations of v1, not defects:
    (e ħ / mₑ), the Bohr magneton, an orbital amplitude
    (bohr^(−3/2)), a mass weighted Hessian or an atomic unit of
    velocity, so those fields keep the units of § 4.3 and the payload tables
-   and are not declared. Adding a name is an additive change.
+   and are not declared. Adding a name is an additive change, as
+   `e2_bohr2_per_me`, the atomic unit of magnetizability, was for
+   `properties.magnetic` (§ 5.13).
 8. **Two-dimensional drawings.** v1 has no canonical kind for an editable
    drawing of molecules or of a scheme: the drawing formats in use (Ketcher's
    KET, ChemDraw's CDXML, the 2-D coordinates of an MDL molfile) are
@@ -6386,6 +6447,12 @@ These are acknowledged limitations of v1, not defects:
    checks that the planes of one group hold one plane per component and
    that total = direct + interference are left to later, additive
    revisions.
+16. **Magnetic properties.** `properties.magnetic` (§ 5.13) is provisional,
+   accepted by the maintainer on 2026-12-10. It carries the magnetizability
+   only. The rotational g tensor, nucleus-independent shieldings and other
+   magnetic response tensors, a frequency-dependent magnetizability, and
+   both the raw and the symmetrized tensor in one payload are left to later,
+   additive revisions.
 
 ---
 
@@ -6681,7 +6748,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_RESERVED_ID` | error | § 3.1, § 3.4 | A section `id` is `auto_open`, `bookmarks`, `camera` or `crossfade`. |
 | `E_KIND_UNKNOWN` | error | § 7.3 | A `kind` is neither canonical nor `x_<vendor>.*`. |
 | `E_CRITICAL_UNDECLARED` | error | § 7.4 | A `critical: true` vendor section's namespace is not declared in root `extensions`. |
-| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.4, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; the `intensities` of a `spectra.2d` section are not [n_x, n_y] or its `x` or `y` values are not finite and strictly monotonic; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
+| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.4, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; the `intensities` of a `spectra.2d` section are not [n_x, n_y] or its `x` or `y` values are not finite and strictly monotonic; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; a `properties.magnetic` symmetrized magnetizability is not symmetric, its parts do not sum to the tensor, or its `isotropic` is not a third of the trace; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
 | `E_MEMBER_MISSING` | error | § 4.2 | A declared member `path` is not in the archive. |
 | `E_SHA256_MISMATCH` | error | § 4.2 | A member's bytes do not match its `sha256`. |
 | `E_JSON_INVALID` | error | § 4.2 | A JSON member is not UTF-8 JSON. |

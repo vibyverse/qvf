@@ -371,6 +371,36 @@ int main(int argc, char** argv) {
             refused("an equivalent-circuit fit names its circuit",[&](Writer& bw){
                 auto bad=eis; (*bad.impedance.fits)[0].circuit.reset(); bw.add(bad);});
         }
+        // Magnetic properties (QVF spec § 5.13) through the typed kind; synthetic values.
+        {
+            Writer mw({"facade-test","1","magnetic"}); mw.set_auto_metadata(false); mw.add(structure());
+            kinds::PropertiesMagnetic mag; mag.structure_ref="structure";
+            auto& m=mag.properties.magnetizability;
+            m.tensor={{{-2.331,0.0,0.0},{0.0,-2.404,0.0},{0.0,0.0,-2.391}}};
+            m.tensor_form="symmetrized"; m.gauge="giao";
+            m.explicit_=std::array<std::array<double,3>,3>{{{-3.012,0.0,0.0},{0.0,-2.841,0.0},{0.0,0.0,-2.953}}};
+            m.response=std::array<std::array<double,3>,3>{{{0.681,0.0,0.0},{0.0,0.437,0.0},{0.0,0.0,0.562}}};
+            mw.add(mag);
+            auto mr=Reader::from_bytes(mw.to_bytes());
+            check(mr.validate().ok,"typed magnetizability validates");
+            auto mback=mr.get<kinds::PropertiesMagnetic>("properties_magnetic");
+            check(mback.properties.magnetizability.explicit_ && mback.properties.magnetizability.gauge=="giao" &&
+                      mback.properties.magnetizability.convention=="minus_d2e_db2",
+                  "typed magnetizability round-trips with its explicit and response terms");
+            auto refused=[&](const char* what, const std::function<void(Writer&)>& add){
+                Writer bw({"facade-test","1","magnetic-bad"}); bw.set_auto_metadata(false); bw.add(structure());
+                bool thrown=throws([&]{add(bw);});
+                check(thrown || !Reader::from_bytes(bw.to_bytes()).validate().ok,what);
+            };
+            refused("GIAO terms are not a dia/para split",[&](Writer& bw){
+                auto bad=mag; auto& b=bad.properties.magnetizability;
+                b.diamagnetic=b.explicit_; b.paramagnetic=b.response; b.explicit_.reset(); b.response.reset();
+                bw.add(bad);});
+            refused("the parts sum to the tensor",[&](Writer& bw){
+                auto bad=mag; (*bad.properties.magnetizability.response)[2][2]=0.462; bw.add(bad);});
+            refused("a common origin is stated",[&](Writer& bw){
+                auto bad=mag; bad.properties.magnetizability.gauge="common_origin"; bw.add(bad);});
+        }
         // Conversion is chunked, byte-order independent, exact for integer copies.
         auto expected=tensor_f64({1.25,-2.5,3.75},{3}); auto big=expected.bytes;
         for(size_t i=0;i<big.size();i+=8) std::reverse(big.begin()+i,big.begin()+i+8);

@@ -403,6 +403,9 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
         RoleInfo("y", True, "binary", ("float64",), 1, 1, None, False),
         RoleInfo("intensities", True, "binary", ("float64",), 2, 2, None, False),
     ), False),
+    "properties.magnetic": KindInfo("properties.magnetic", (
+        RoleInfo("properties", True, "json", (), None, None, "MagneticPropertiesPayload", False),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -486,6 +489,7 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("electrochemistry.series", "series"): "ElectrochemistrySeriesPayload",
     ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
     ("spectra.2d", "metadata"): "Spectrum2DPayload",
+    ("properties.magnetic", "properties"): "MagneticPropertiesPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -500,7 +504,7 @@ UNITS: Tuple[str, ...] = (
     "e_per_bohr4", "e_per_bohr5", "e_bohr", "e_bohr2", "debye_angstrom",
     "debye_angstrom2", "e2_bohr2_per_hartree", "e3_bohr3_per_hartree2",
     "c_per_m2", "states_per_ev", "angstrom4_per_amu", "esu2_cm2_e-40",
-    "l_per_mol_cm", "angstrom2",
+    "l_per_mol_cm", "angstrom2", "e2_bohr2_per_me",
 )
 #: The deprecated spellings a {value, units} object accepts
 #: ($defs/LegacyUnitName), in schema order.
@@ -591,10 +595,11 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "ElectrochemistrySource", "ElectrochemistryCalculation",
     "ElectrochemistryNormalization", "ElectrochemistryFit", "SpectrumCut",
     "SectionSpectra2D", "Spectrum2DAxisMember", "Spectrum2DIntensitiesMember",
-    "Spectrum2DPayload", "Spectrum2DBroadening", "SectionVendor", "Metadata",
-    "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry", "DipoleMoment",
-    "Constraints", "Energies", "EnergyComponents", "EnergyByMethod",
-    "Extensions",
+    "Spectrum2DPayload", "Spectrum2DBroadening", "SectionPropertiesMagnetic",
+    "MagneticPropertiesPayload", "Magnetizability", "SectionVendor",
+    "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
+    "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
+    "EnergyByMethod", "Extensions",
 )
 #: The unit each key of a definition's ``units`` object is fixed to (the
 #: ``const`` entries of its ``units`` property, following ``allOf``
@@ -675,6 +680,10 @@ FIXED_UNITS: Mapping[str, Mapping[str, str]] = MappingProxyType({
         "static": "dimensionless",
         "born_charges": "e",
         "piezoelectric": "c_per_m2",
+    }),
+    "MagneticPropertiesPayload": MappingProxyType({
+        "magnetizability": "e2_bohr2_per_me",
+        "origin": "bohr",
     }),
 })
 

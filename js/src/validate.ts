@@ -1451,7 +1451,12 @@ function blochErrors(
 }
 
 /** The property kinds (spec § 5.13). */
-const PROPERTY_KINDS: ReadonlySet<string> = new Set(["properties.electric", "properties.elastic", "properties.dielectric"]);
+const PROPERTY_KINDS: ReadonlySet<string> = new Set([
+  "properties.electric",
+  "properties.elastic",
+  "properties.dielectric",
+  "properties.magnetic",
+]);
 
 /**
  * Largest allowed disagreement between two statements of one property (spec
@@ -1518,6 +1523,48 @@ function propertyErrors(
           "E_MEMBER_MALFORMED",
           `${sec}${name} is not symmetric: entry (${i}, ${j}) is ${m[i * 6 + j]} but entry (${j}, ${i}) is ${m[j * 6 + i]}; they must agree within 1e-6 of the largest entry (spec § 5.13)`,
         ]);
+      }
+    }
+  } else if (kind === "properties.magnetic") {
+    const block = payload.magnetizability;
+    const t = isObject(block) ? matrixOf(block.tensor, 3, 3) : null;
+    if (isObject(block) && t !== null) {
+      const tol = PROPERTY_TOLERANCE * t.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      const bad = block.tensor_form === "symmetrized" ? firstAsymmetry(t, 3) : null;
+      if (bad !== null) {
+        const [i, j] = bad;
+        errors.push([
+          "E_MEMBER_MALFORMED",
+          `${sec}magnetizability.tensor is 'symmetrized' but entry (${i}, ${j}) is ${t[i * 3 + j]} and entry (${j}, ${i}) is ${t[j * 3 + i]}; they must agree within 1e-6 of the largest entry (spec § 5.13)`,
+        ]);
+      }
+      for (const [first, second] of [
+        ["diamagnetic", "paramagnetic"],
+        ["explicit", "response"],
+      ] as const) {
+        const a = matrixOf(block[first], 3, 3);
+        const b = matrixOf(block[second], 3, 3);
+        if (a === null || b === null) continue;
+        for (let k = 0; k < 9; k++) {
+          const sum = (a[k] as number) + (b[k] as number);
+          if (Math.abs(sum - (t[k] as number)) > tol) {
+            errors.push([
+              "E_MEMBER_MALFORMED",
+              `${sec}magnetizability.${first} + ${second} is ${sum} at (${Math.floor(k / 3)}, ${k % 3}) but tensor is ${t[k]}; the parts must sum to the tensor within 1e-6 of its largest entry (spec § 5.13)`,
+            ]);
+            break;
+          }
+        }
+      }
+      const iso = block.isotropic;
+      if (isNumber(iso)) {
+        const third = ((t[0] as number) + (t[4] as number) + (t[8] as number)) / 3;
+        if (Math.abs(iso - third) > tol) {
+          errors.push([
+            "E_MEMBER_MALFORMED",
+            `${sec}magnetizability.isotropic is ${iso} but one third of the trace of tensor is ${third}; they must agree within 1e-6 of the largest entry (spec § 5.13)`,
+          ]);
+        }
       }
     }
   } else if (kind === "properties.dielectric") {

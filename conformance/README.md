@@ -293,6 +293,19 @@ The negative corpus holds one archive per rule of that section:
 `electric_dipole_inconsistent.qvf` (`E_ROOT_INCONSISTENT`). Every validator,
 with or without a JSON Schema engine, rejects all four.
 
+`properties_magnetic.qvf` (provisional, spec § 5.13) holds two synthetic
+magnetizability tensors in e² a₀² / mₑ: a symmetrized GIAO result with its
+explicit and response terms and its principal axes, and a raw, slightly
+asymmetric common-origin result with its diamagnetic and paramagnetic
+parts. Its negative counterparts are the 14 `properties_magnetic_*`
+archives: the missing tensor, form, gauge or convention, an unknown gauge or
+key, a common origin without its origin, a GIAO result filed as dia/para, a
+part without its partner, both splits, axes without values (all
+`E_PAYLOAD_SCHEMA`), and three rules every validator checks with or without
+a schema engine (`E_MEMBER_MALFORMED`): `properties_magnetic_not_symmetric.qvf`,
+`properties_magnetic_parts_do_not_sum.qvf` and
+`properties_magnetic_isotropic_not_trace.qvf`.
+
 Ghost atoms and named atom regions of a structure (spec § 5.1, provisional,
 #43 and #46) have three archives with synthetic geometries:
 

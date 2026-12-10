@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_part_without_pair.qvf",
+  "description": "An explicit term without its response term (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

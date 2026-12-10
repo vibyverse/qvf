@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_parts_do_not_sum.qvf",
+  "description": "Explicit and response terms that do not sum to the tensor (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

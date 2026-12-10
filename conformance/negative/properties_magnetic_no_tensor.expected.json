@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_no_tensor.qvf",
+  "description": "A magnetizability without its tensor (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -56,6 +56,7 @@ export const UNIT_NAMES = [
   "esu2_cm2_e-40",
   "l_per_mol_cm",
   "angstrom2",
+  "e2_bohr2_per_me",
 ] as const;
 
 /** A unit name of spec § 4.3. */

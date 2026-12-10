@@ -1835,7 +1835,7 @@ fn bloch_errors(
 // --- properties -------------------------------------------------------------------------------
 
 fn is_property_kind(kind: &str) -> bool {
-    matches!(kind, "properties.electric" | "properties.elastic" | "properties.dielectric")
+    matches!(kind, "properties.electric" | "properties.elastic" | "properties.dielectric" | "properties.magnetic")
 }
 
 const PROPERTY_TOLERANCE: f64 = 1e-6;
@@ -1870,6 +1870,63 @@ fn first_asymmetry(m: &[f64], n: usize) -> Option<(usize, usize)> {
     None
 }
 
+/// The rules of a `properties.magnetic` `magnetizability` block that JSON Schema cannot express
+/// (spec § 5.13), with the tolerance 1e-6 of the tensor's largest absolute entry: a
+/// `symmetrized` tensor is symmetric, each pair of parts sums to the tensor, and `isotropic` is
+/// a third of its trace.
+fn magnetizability_errors(s: &str, block: Option<&Value>) -> Vec<(Code, String)> {
+    let mut errors = Vec::new();
+    let Some(b) = as_obj(block) else { return errors };
+    let Some(t) = matrix_of(b.get("tensor"), 3, 3) else { return errors };
+    if t.iter().any(|x| !x.is_finite()) {
+        return errors;
+    }
+    let tol = PROPERTY_TOLERANCE * t.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    if b.get("tensor_form").and_then(Value::as_str) == Some("symmetrized") {
+        if let Some((i, j)) = first_asymmetry(&t, 3) {
+            errors.push((
+                Code::E_MEMBER_MALFORMED,
+                format!(
+                    "{s}magnetizability.tensor is 'symmetrized' but entry ({i}, {j}) is {} and entry ({j}, {i}) is {}; they must agree within 1e-6 of the largest entry (spec § 5.13)",
+                    num(t[i * 3 + j]),
+                    num(t[j * 3 + i])
+                ),
+            ));
+        }
+    }
+    for (first, second) in [("diamagnetic", "paramagnetic"), ("explicit", "response")] {
+        let (Some(a), Some(c)) = (matrix_of(b.get(first), 3, 3), matrix_of(b.get(second), 3, 3)) else {
+            continue;
+        };
+        if let Some(k) = (0..9).find(|&k| (a[k] + c[k] - t[k]).abs() > tol) {
+            errors.push((
+                Code::E_MEMBER_MALFORMED,
+                format!(
+                    "{s}magnetizability.{first} + {second} is {} at ({}, {}) but tensor is {}; the parts must sum to the tensor within 1e-6 of its largest entry (spec § 5.13)",
+                    num(a[k] + c[k]),
+                    k / 3,
+                    k % 3,
+                    num(t[k])
+                ),
+            ));
+        }
+    }
+    if let Some(iso) = b.get("isotropic").and_then(Value::as_f64).filter(|x| x.is_finite()) {
+        let third = (t[0] + t[4] + t[8]) / 3.0;
+        if (iso - third).abs() > tol {
+            errors.push((
+                Code::E_MEMBER_MALFORMED,
+                format!(
+                    "{s}magnetizability.isotropic is {} but one third of the trace of tensor is {}; they must agree within 1e-6 of the largest entry (spec § 5.13)",
+                    num(iso),
+                    num(third)
+                ),
+            ));
+        }
+    }
+    errors
+}
+
 fn property_errors(
     sid: &str,
     kind: &str,
@@ -1896,6 +1953,8 @@ fn property_errors(
                 }
             }
         }
+    } else if kind == "properties.magnetic" {
+        errors.extend(magnetizability_errors(&s, p.get("magnetizability")));
     } else if kind == "properties.dielectric" {
         if let (Some(e), Some(ion), Some(st)) =
             (matrix_of(p.get("electronic"), 3, 3), matrix_of(p.get("ionic"), 3, 3), matrix_of(p.get("static"), 3, 3))

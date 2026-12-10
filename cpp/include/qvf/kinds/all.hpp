@@ -7104,6 +7104,112 @@ struct Spectrum2DPayload {
     }
 };
 
+struct Magnetizability {
+    std::array<std::array<double, 3>, 3> tensor{};
+    std::string tensor_form{};
+    std::string gauge{};
+    std::optional<std::variant<std::string, std::array<double, 3>>> origin{};
+    std::string convention = "minus_d2e_db2";
+    std::optional<std::array<std::array<double, 3>, 3>> diamagnetic{};
+    std::optional<std::array<std::array<double, 3>, 3>> paramagnetic{};
+    std::optional<std::array<std::array<double, 3>, 3>> explicit_{};
+    std::optional<std::array<std::array<double, 3>, 3>> response{};
+    std::optional<double> isotropic{};
+    std::optional<std::array<double, 3>> principal_values{};
+    std::optional<std::array<std::array<double, 3>, 3>> principal_axes{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("tensor")) throw std::invalid_argument("use the typed field, not extra: tensor");
+        codec::put(out, "tensor", tensor);
+        if (out.has("tensor_form")) throw std::invalid_argument("use the typed field, not extra: tensor_form");
+        codec::put(out, "tensor_form", tensor_form);
+        if (out.has("gauge")) throw std::invalid_argument("use the typed field, not extra: gauge");
+        codec::put(out, "gauge", gauge);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        if (origin) codec::put(out, "origin", *origin);
+        if (out.has("convention")) throw std::invalid_argument("use the typed field, not extra: convention");
+        codec::put(out, "convention", convention);
+        if (out.has("diamagnetic")) throw std::invalid_argument("use the typed field, not extra: diamagnetic");
+        if (diamagnetic) codec::put(out, "diamagnetic", *diamagnetic);
+        if (out.has("paramagnetic")) throw std::invalid_argument("use the typed field, not extra: paramagnetic");
+        if (paramagnetic) codec::put(out, "paramagnetic", *paramagnetic);
+        if (out.has("explicit")) throw std::invalid_argument("use the typed field, not extra: explicit");
+        if (explicit_) codec::put(out, "explicit", *explicit_);
+        if (out.has("response")) throw std::invalid_argument("use the typed field, not extra: response");
+        if (response) codec::put(out, "response", *response);
+        if (out.has("isotropic")) throw std::invalid_argument("use the typed field, not extra: isotropic");
+        if (isotropic) codec::put(out, "isotropic", *isotropic);
+        if (out.has("principal_values")) throw std::invalid_argument("use the typed field, not extra: principal_values");
+        if (principal_values) codec::put(out, "principal_values", *principal_values);
+        if (out.has("principal_axes")) throw std::invalid_argument("use the typed field, not extra: principal_axes");
+        if (principal_axes) codec::put(out, "principal_axes", *principal_axes);
+        return out;
+    }
+    static Magnetizability from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Magnetizability out;
+        out.tensor = codec::get<std::array<std::array<double, 3>, 3>>(j, "tensor");
+        out.tensor_form = codec::get<std::string>(j, "tensor_form");
+        out.gauge = codec::get<std::string>(j, "gauge");
+        if (j.has("origin")) out.origin.emplace(codec::get<std::variant<std::string, std::array<double, 3>>>(j, "origin"));
+        out.convention = codec::get<std::string>(j, "convention");
+        if (j.has("diamagnetic")) out.diamagnetic.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "diamagnetic"));
+        if (j.has("paramagnetic")) out.paramagnetic.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "paramagnetic"));
+        if (j.has("explicit")) out.explicit_.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "explicit"));
+        if (j.has("response")) out.response.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "response"));
+        if (j.has("isotropic")) out.isotropic.emplace(codec::get<double>(j, "isotropic"));
+        if (j.has("principal_values")) out.principal_values.emplace(codec::get<std::array<double, 3>>(j, "principal_values"));
+        if (j.has("principal_axes")) out.principal_axes.emplace(codec::get<std::array<std::array<double, 3>, 3>>(j, "principal_axes"));
+        for (const auto& kv : j.items()) if (kv.first != "tensor" && kv.first != "tensor_form" && kv.first != "gauge" && kv.first != "origin" && kv.first != "convention" && kv.first != "diamagnetic" && kv.first != "paramagnetic" && kv.first != "explicit" && kv.first != "response" && kv.first != "isotropic" && kv.first != "principal_values" && kv.first != "principal_axes") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct MagneticPropertiesPayloadUnits {
+    std::optional<std::string> magnetizability{};
+    std::optional<std::string> origin{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("magnetizability")) throw std::invalid_argument("use the typed field, not extra: magnetizability");
+        if (magnetizability) codec::put(out, "magnetizability", *magnetizability);
+        if (out.has("origin")) throw std::invalid_argument("use the typed field, not extra: origin");
+        if (origin) codec::put(out, "origin", *origin);
+        return out;
+    }
+    static MagneticPropertiesPayloadUnits from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        MagneticPropertiesPayloadUnits out;
+        if (j.has("magnetizability")) out.magnetizability.emplace(codec::get<std::string>(j, "magnetizability"));
+        if (j.has("origin")) out.origin.emplace(codec::get<std::string>(j, "origin"));
+        for (const auto& kv : j.items()) if (kv.first != "magnetizability" && kv.first != "origin") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct MagneticPropertiesPayload {
+    Magnetizability magnetizability{};
+    std::optional<MagneticPropertiesPayloadUnits> units{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("magnetizability")) throw std::invalid_argument("use the typed field, not extra: magnetizability");
+        codec::put(out, "magnetizability", magnetizability);
+        if (out.has("units")) throw std::invalid_argument("use the typed field, not extra: units");
+        if (units) codec::put(out, "units", *units);
+        return out;
+    }
+    static MagneticPropertiesPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        MagneticPropertiesPayload out;
+        out.magnetizability = codec::get<Magnetizability>(j, "magnetizability");
+        if (j.has("units")) out.units.emplace(codec::get<MagneticPropertiesPayloadUnits>(j, "units"));
+        for (const auto& kv : j.items()) if (kv.first != "magnetizability" && kv.first != "units") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -8738,6 +8844,24 @@ struct Spectra2D : SectionFields {
     }
 };
 
+struct PropertiesMagnetic : SectionFields {
+    static constexpr std::string_view kind = "properties.magnetic";
+    PropertiesMagnetic() { id = "properties_magnetic"; }
+    MagneticPropertiesPayload properties{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"properties", codec::Value<MagneticPropertiesPayload>::encode(properties)});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static PropertiesMagnetic from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        PropertiesMagnetic out; out.load(section);
+        out.properties = codec::Value<MagneticPropertiesPayload>::decode(reader.json(section, "properties"));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -8808,6 +8932,7 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "electrochemistry.series") return writer.add(ElectrochemistrySeries::from_section(reader, section));
     if (*section.kind == "electrochemistry.impedance") return writer.add(ElectrochemistryImpedance::from_section(reader, section));
     if (*section.kind == "spectra.2d") return writer.add(Spectra2D::from_section(reader, section));
+    if (*section.kind == "properties.magnetic") return writer.add(PropertiesMagnetic::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

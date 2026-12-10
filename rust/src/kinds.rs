@@ -4595,6 +4595,74 @@ pub struct Spectrum2DPayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PropertiesMagneticFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Magnetizability {
+    pub tensor: [[f64; 3]; 3],
+    pub tensor_form: String,
+    pub gauge: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<ElectricPropertiesPayloadOrigin>,
+    pub convention: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diamagnetic: Option<[[f64; 3]; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paramagnetic: Option<[[f64; 3]; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explicit: Option<[[f64; 3]; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response: Option<[[f64; 3]; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isotropic: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principal_values: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub principal_axes: Option<[[f64; 3]; 3]>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MagneticPropertiesPayloadUnits {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub magnetizability: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MagneticPropertiesPayload {
+    pub magnetizability: Magnetizability,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units: Option<MagneticPropertiesPayloadUnits>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -6935,6 +7003,34 @@ impl TypedKind for Spectra2D {
     }
 }
 
+/// A `properties.magnetic` section with typed members (`SectionPropertiesMagnetic`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PropertiesMagnetic {
+    /// The section fields other than `kind` and `members`.
+    pub fields: PropertiesMagneticFields,
+    pub properties: MagneticPropertiesPayload,
+}
+
+impl TypedKind for PropertiesMagnetic {
+    const KIND: &'static str = "properties.magnetic";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let properties = json_member(reader, section, "properties")?;
+        Ok(Self { fields: section_fields(section)?, properties, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "properties", &self.properties)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -7007,6 +7103,7 @@ pub enum AnyKind {
     ElectrochemistrySeries(ElectrochemistrySeries),
     ElectrochemistryImpedance(ElectrochemistryImpedance),
     Spectra2D(Spectra2D),
+    PropertiesMagnetic(PropertiesMagnetic),
 }
 
 impl AnyKind {
@@ -7081,6 +7178,7 @@ impl AnyKind {
             ElectrochemistrySeries::KIND => AnyKind::ElectrochemistrySeries(ElectrochemistrySeries::from_section(reader, section)?),
             ElectrochemistryImpedance::KIND => AnyKind::ElectrochemistryImpedance(ElectrochemistryImpedance::from_section(reader, section)?),
             Spectra2D::KIND => AnyKind::Spectra2D(Spectra2D::from_section(reader, section)?),
+            PropertiesMagnetic::KIND => AnyKind::PropertiesMagnetic(PropertiesMagnetic::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -7156,6 +7254,7 @@ impl AnyKind {
             AnyKind::ElectrochemistrySeries(_) => ElectrochemistrySeries::KIND,
             AnyKind::ElectrochemistryImpedance(_) => ElectrochemistryImpedance::KIND,
             AnyKind::Spectra2D(_) => Spectra2D::KIND,
+            AnyKind::PropertiesMagnetic(_) => PropertiesMagnetic::KIND,
         }
     }
 
@@ -7230,6 +7329,7 @@ impl AnyKind {
             AnyKind::ElectrochemistrySeries(v) => v.id(),
             AnyKind::ElectrochemistryImpedance(v) => v.id(),
             AnyKind::Spectra2D(v) => v.id(),
+            AnyKind::PropertiesMagnetic(v) => v.id(),
         }
     }
 
@@ -7304,6 +7404,7 @@ impl AnyKind {
             AnyKind::ElectrochemistrySeries(v) => v.to_writer(writer),
             AnyKind::ElectrochemistryImpedance(v) => v.to_writer(writer),
             AnyKind::Spectra2D(v) => v.to_writer(writer),
+            AnyKind::PropertiesMagnetic(v) => v.to_writer(writer),
         }
     }
 }

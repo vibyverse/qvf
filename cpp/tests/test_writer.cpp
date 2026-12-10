@@ -1162,7 +1162,7 @@ int main() {
             }
             return false;
         };
-        CHECK(kUnitCount == 49 && unit_name(Unit::Wavenumber) == "cm-1" &&
+        CHECK(kUnitCount == 50 && unit_name(Unit::Wavenumber) == "cm-1" &&
                   unit_name(Unit::Dimensionless) == "dimensionless" &&
                   static_cast<std::size_t>(Unit::Dimensionless) == 24,
               "unit_name");

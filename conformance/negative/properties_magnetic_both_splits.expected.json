@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_both_splits.qvf",
+  "description": "A magnetizability with both the dia/para and the explicit/response split (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

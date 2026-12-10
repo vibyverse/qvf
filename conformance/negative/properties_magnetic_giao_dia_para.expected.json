@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_giao_dia_para.qvf",
+  "description": "A GIAO magnetizability whose explicit and response terms are filed as diamagnetic and paramagnetic; that split is not the GIAO one (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

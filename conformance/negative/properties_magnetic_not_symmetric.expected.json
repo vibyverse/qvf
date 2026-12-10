@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_not_symmetric.qvf",
+  "description": "A magnetizability declared symmetrized whose tensor has \u03c7xy = 0.01 and \u03c7yx = 0 (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

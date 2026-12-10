@@ -1132,6 +1132,22 @@ def _every_option_writer() -> QvfWriter:
         piezoelectric=np.zeros((3, 6)),
         units={"electronic": "dimensionless", "born_charges": "e"},
         label="dielectric_properties", section_id="permittivity")
+    chi = [[-2.331, 0.0, 0.0], [0.0, -2.404, 0.0], [0.0, 0.0, -2.391]]
+    w.add_magnetic_properties(
+        chi, gauge="giao", tensor_form="symmetrized",
+        explicit=[[-3.012, 0.0, 0.0], [0.0, -2.841, 0.0], [0.0, 0.0, -2.953]],
+        response=[[0.681, 0.0, 0.0], [0.0, 0.437, 0.0], [0.0, 0.0, 0.562]],
+        isotropic=(-2.331 - 2.404 - 2.391) / 3,
+        principal_values=[-2.404, -2.391, -2.331],
+        principal_axes=[[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
+        units={"magnetizability": "e2_bohr2_per_me"},
+        structure_ref=sid, label="magnetizability",
+        section_id="magnetizability_giao")
+    w.add_magnetic_properties(
+        chi, gauge="common_origin", origin="center_of_mass",
+        diamagnetic=[[-3.1, 0.0, 0.0], [0.0, -3.0, 0.0], [0.0, 0.0, -3.0]],
+        paramagnetic=[[0.769, 0.0, 0.0], [0.0, 0.596, 0.0], [0.0, 0.0, 0.609]],
+        section_id="magnetizability_common_origin")
     w.set_provenance(method="rks", functional="pbe",
                      scf_energy={"value": -76.38, "units": "hartree"})
     w.set_energies(-76.38, method="rks", units="hartree",

@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_isotropic_not_trace.qvf",
+  "description": "An isotropic magnetizability that is not one third of the trace (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

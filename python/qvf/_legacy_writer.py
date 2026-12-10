@@ -4104,6 +4104,99 @@ class QvfWriter:
         return self._add_properties("properties.dielectric", section_id, out,
                                     label=label)
 
+    def add_magnetic_properties(self, tensor: Any, *, gauge: str,
+                                tensor_form: str = "symmetrized",
+                                origin: Any = None,
+                                diamagnetic: Any = None, paramagnetic: Any = None,
+                                explicit: Any = None, response: Any = None,
+                                isotropic: float | None = None,
+                                principal_values: Any = None,
+                                principal_axes: Any = None,
+                                units: Mapping[str, str] | None = None,
+                                structure_ref: str | None = None,
+                                label: str | None = None,
+                                section_id: str = "magnetic") -> str:
+        """Add a ``properties.magnetic`` section with a magnetizability
+        (spec § 5.13, ``$defs/MagneticPropertiesPayload``).
+
+        ``tensor`` is the total 3 x 3 magnetizability χ = −∂²E/∂B² in atomic
+        units, e² a₀² / mₑ (unit name ``e2_bohr2_per_me``); ``tensor_form``
+        says whether it is the ``"raw"`` tensor as computed or its
+        ``"symmetrized"`` part. ``gauge`` is ``"giao"``, ``"common_origin"``
+        (which needs ``origin``: a conventional name or a 3-vector in bohr),
+        ``"igauge"``, ``"csgt"`` or an ``x_`` name. The optional parts are a
+        pair named by what was computed: ``diamagnetic`` and ``paramagnetic``
+        (not with ``"giao"``), or ``explicit`` and ``response`` (the GIAO
+        terms ORCA calls mag_DSO and mag_PSO); a pair sums to ``tensor``.
+        ``isotropic`` defaults to one third of the trace. Nothing is
+        converted. Raises ``ValueError`` before anything is written when a
+        rule of spec § 5.13 is broken. ``structure_ref`` names the structure
+        whose axes the tensor uses.
+        """
+        from .validate import _magnetizability_errors
+        self._check_new_id(section_id)
+        what = "properties.magnetic"
+        block: dict[str, Any] = {
+            "tensor": _real_matrix(tensor, 3, 3, f"{what} tensor"),
+            "tensor_form": tensor_form, "gauge": gauge,
+            "convention": "minus_d2e_db2"}
+        if tensor_form not in ("raw", "symmetrized"):
+            raise ValueError(f"{what}: tensor_form must be 'raw' or "
+                             f"'symmetrized', got {tensor_form!r}")
+        if not (gauge in ("giao", "common_origin", "igauge", "csgt")
+                or (isinstance(gauge, str) and gauge.startswith("x_"))):
+            raise ValueError(f"{what}: unknown gauge {gauge!r} (spec § 5.13)")
+        if origin is not None:
+            block["origin"] = (origin if isinstance(origin, str)
+                               else [float(x) for x in origin])
+        elif gauge == "common_origin":
+            raise ValueError(f"{what}: gauge 'common_origin' needs its origin "
+                             f"(spec § 5.13)")
+        pairs = (("diamagnetic", diamagnetic, "paramagnetic", paramagnetic),
+                 ("explicit", explicit, "response", response))
+        given = []
+        for first, a, second, b in pairs:
+            if (a is None) != (b is None):
+                raise ValueError(f"{what}: {first} and {second} come as a "
+                                 f"pair (spec § 5.13)")
+            if a is not None:
+                given.append(first)
+                block[first] = _real_matrix(a, 3, 3, f"{what} {first}")
+                block[second] = _real_matrix(b, 3, 3, f"{what} {second}")
+        if len(given) > 1:
+            raise ValueError(f"{what}: give diamagnetic/paramagnetic or "
+                             f"explicit/response, not both (spec § 5.13)")
+        if "diamagnetic" in block and gauge == "giao":
+            raise ValueError(f"{what}: a GIAO calculation splits χ into "
+                             f"explicit and response, not diamagnetic and "
+                             f"paramagnetic (spec § 5.13)")
+        t = block["tensor"]
+        block["isotropic"] = (float(isotropic) if isotropic is not None
+                              else (t[0][0] + t[1][1] + t[2][2]) / 3.0)
+        if principal_axes is not None and principal_values is None:
+            raise ValueError(f"{what}: principal_axes need principal_values")
+        if principal_values is not None:
+            block["principal_values"] = [float(x) for x in principal_values]
+            if len(block["principal_values"]) != 3:
+                raise ValueError(f"{what}: principal_values has 3 entries")
+        if principal_axes is not None:
+            block["principal_axes"] = _real_matrix(principal_axes, 3, 3,
+                                                   f"{what} principal_axes")
+        problems = _magnetizability_errors(block)
+        if problems:
+            raise ValueError(f"{what}: " + "; ".join(problems))
+        out = _with_units({"magnetizability": block}, units, what,
+                          "MagneticPropertiesPayload")
+        if structure_ref is not None and not any(
+                s["id"] == structure_ref and s["kind"] == "structure"
+                for s in self._sections):
+            raise ValueError(f"{what}: structure_ref {structure_ref!r} names "
+                             f"no structure section added so far")
+        sid = self._add_properties(what, section_id, out, label=label)
+        if structure_ref is not None:
+            self._sections[-1]["structure_ref"] = structure_ref
+        return sid
+
     _SPECTRA_KINDS = frozenset({
         "spectra.ir", "spectra.raman", "spectra.uvvis", "spectra.ecd",
         "spectra.vcd", "spectra.nmr", "spectra.epr", "spectra.generic",

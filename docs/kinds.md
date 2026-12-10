@@ -90,6 +90,7 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`electrochemistry.series`](#kind-electrochemistry-series)
 - [`electrochemistry.impedance`](#kind-electrochemistry-impedance)
 - [`spectra.2d`](#kind-spectra-2d)
+- [`properties.magnetic`](#kind-properties-magnetic)
 
 <a id="kind-structure"></a>
 
@@ -4441,6 +4442,76 @@ Manifest section:
 }
 ```
 
+<a id="kind-properties-magnetic"></a>
+
+## `properties.magnetic`
+
+Schema definition: `$defs/SectionPropertiesMagnetic`.
+
+Magnetic response properties of the system: for now the magnetizability tensor, its gauge, its parts and its principal values, in the atomic unit of magnetizability (unit name `e2_bohr2_per_me`). The single `properties` member's JSON payload is specified by `#/$defs/MagneticPropertiesPayload`; see QVF spec § 5.13 (Property kinds).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `properties` | yes | json |  |  | [`MagneticPropertiesPayload`](#def-magneticpropertiespayload) |
+
+**Example** (from `conformance/corpus/properties_magnetic.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "magnetic_giao",
+  "kind": "properties.magnetic",
+  "label": "GIAO magnetizability (synthetic)",
+  "members": {
+    "properties": {
+      "path": "magnetic_giao/properties.json",
+      "format": "json",
+      "sha256": "510953dbb5de83fb9f5bbbf9dd65de3e46b1f0c14f300f4654308768561be976",
+      "size": 1100
+    }
+  },
+  "structure_ref": "structure"
+}
+```
+
+`properties` payload (`magnetic_giao/properties.json`):
+
+```json
+{
+  "magnetizability": {
+    "tensor": [
+      [-2.331, 0.0, 0.0],
+      [0.0, -2.4040000000000004, 0.0],
+      [0.0, 0.0, -2.391]
+    ],
+    "tensor_form": "symmetrized",
+    "gauge": "giao",
+    "convention": "minus_d2e_db2",
+    "explicit": [
+      [-3.012, 0.0, 0.0],
+      [0.0, -2.841, 0.0],
+      [0.0, 0.0, -2.953]
+    ],
+    "response": [
+      [0.681, 0.0, 0.0],
+      [0.0, 0.437, 0.0],
+      [0.0, 0.0, 0.562]
+    ],
+    "isotropic": -2.3753333333333333,
+    "principal_values": [-2.4040000000000004, -2.391, -2.331],
+    "principal_axes": [
+      [0.0, 1.0, 0.0],
+      [0.0, 0.0, 1.0],
+      [1.0, 0.0, 0.0]
+    ]
+  },
+  "units": {"magnetizability": "e2_bohr2_per_me"}
+}
+```
+
 ## Payload definitions
 
 The JSON payload definitions named in the member tables, in alphabetical order.
@@ -4890,6 +4961,21 @@ The JSON payload named by a `bands` section's `kpath` member: the path the eigen
 
 Fixed units: `fermi` = `ev`, `fermi_energy_ev` = `ev`, `eigenvalues` = `ev`.
 
+<a id="def-magneticpropertiespayload"></a>
+
+### `MagneticPropertiesPayload`
+
+Used by: [`properties.magnetic`](#kind-properties-magnetic).
+
+The JSON payload named by a `properties.magnetic` section's `properties` member. It is an archive member, not part of manifest.json; a validator loads the member's bytes and checks them against this definition. Strict: only the fields below and keys beginning with x_ are allowed, here and in every block. `magnetizability` is required. See QVF spec § 5.13 (Property kinds).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `magnetizability` | yes | [`Magnetizability`](#def-magnetizability) | The static magnetizability tensor χ_ab = −∂²E/∂B_a∂B_b at B = 0, in atomic units (e² a₀² / mₑ), in the Cartesian axes of the structure; a negative isotropic value is diamagnetic. `tensor` is the total; `tensor_form` says whether it is the raw tensor as computed or its symmetric part. The optional parts split the total in one of two ways, named by what was computed: `diamagnetic` and `paramagnetic` (the split of a calculation with a fixed gauge origin per orbital set, which depends on the origin; not with gauge 'giao') or `explicit` and `response` (the explicit second-order and the first-order response terms of a calculation with gauge-including orbitals, which is not a physical dia/para split). Each pair sums to `tensor`. See QVF spec § 5.13 (Property kinds). |
+| `units` |  | object | Declared units: `magnetizability` is `e2_bohr2_per_me` and `origin` is `bohr`. v1 fixes both, so a declaration only restates them. |
+
+Fixed units: `magnetizability` = `e2_bohr2_per_me`, `origin` = `bohr`.
+
 <a id="def-mometadatapayload"></a>
 
 ### `MoMetadataPayload`
@@ -5204,8 +5290,8 @@ The JSON payload named by the `spectrum` member of a one-dimensional spectrum se
 | `frequencies` | yes | array of number | The x value of every point or line. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `x_units` when present. |
 | `intensities` | yes | array of number | The y value of each entry of `frequencies`, in the same order. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `y_units` when present. |
 | `x` |  | array of number | Optional alias of `frequencies` under a quantity-neutral name: the same values in the same order. `frequencies` stays REQUIRED; a consumer may read either. |
-| `x_units` |  | one of 49 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
-| `y_units` |  | one of 49 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `x_units` |  | one of 50 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `y_units` |  | one of 50 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
 | `peaks` |  | array of [`SpectrumPeak`](#def-spectrumpeak) | Annotated peaks, in the units of `frequencies` and `intensities`. |
 | `broadening` |  | object | The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply. With `sampling` `curve` or `histogram` it is the shape already applied; with `lines` a recommendation for display; see QVF spec § 5.4 (Spectra). `voigt` requires `fwhm_gaussian` and `fwhm_lorentzian`, `pseudo_voigt` requires `eta` and `fwhm`; `fwhm_gaussian` and `fwhm_lorentzian` are allowed only with `voigt`, `eta` only with `pseudo_voigt`. |
 | `sampling` |  | one of `"lines"` \| `"curve"` \| `"histogram"` | What the points are. `lines`: each point is one transition (a stick), and `broadening` is a recommendation for display. `curve`: the points sample a continuous function, and `broadening` is the line shape already applied; a consumer MUST NOT broaden the points again. `histogram`: each point is the content of a bin centred at its x value, the bins adjacent and of equal width; a consumer MUST NOT broaden the points. With `curve` or `histogram`, `frequencies` has at least two entries and is strictly monotonic, and a histogram's spacing is uniform within a relative 1e-6. Absent means not stated: the archive keeps the meaning it had before this field existed, and a consumer keeps its own reading; see QVF spec § 5.4 (Spectra). |
@@ -5338,7 +5424,7 @@ The JSON payload named by the `axis` member of a `volume.series` section (conven
 |---|---|---|---|
 | `kind` | yes | one of `"time"` \| `"frame"` \| `"state"` \| `"custom"` | What indexes the slabs: `time` (the values are times), `frame` (0-based frame indices of the trajectory or reaction path named by `trajectory_ref`), `state` (electronic states, the values being state indices or energies) or `custom` (anything else, which `labels` describe). |
 | `values` | yes | array of number | The axis value of each slab, in slab order. It has n entries, n being the leading extent of `data`, which validators check. |
-| `units` |  | one of 49 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
+| `units` |  | one of 50 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
 | `labels` |  | array of string | Display label of each slab, n entries, e.g. "S1" for an excited state. |
 | `trajectory_ref` |  | string | Id of the `trajectory` or `reaction.path` section whose frames the slabs belong to; the frame indices of a `frame` axis index its `coords`. It must name a section of one of those two kinds. |
 
@@ -5920,6 +6006,27 @@ One straight segment of a band-structure path, listed in path order. Indices cou
 | `k_start` |  | array[3] of number | Fractional reciprocal-lattice coordinates of the first point. |
 | `k_end` |  | array[3] of number | Fractional reciprocal-lattice coordinates of the last point. |
 
+<a id="def-magnetizability"></a>
+
+### `Magnetizability`
+
+The static magnetizability tensor χ_ab = −∂²E/∂B_a∂B_b at B = 0, in atomic units (e² a₀² / mₑ), in the Cartesian axes of the structure; a negative isotropic value is diamagnetic. `tensor` is the total; `tensor_form` says whether it is the raw tensor as computed or its symmetric part. The optional parts split the total in one of two ways, named by what was computed: `diamagnetic` and `paramagnetic` (the split of a calculation with a fixed gauge origin per orbital set, which depends on the origin; not with gauge 'giao') or `explicit` and `response` (the explicit second-order and the first-order response terms of a calculation with gauge-including orbitals, which is not a physical dia/para split). Each pair sums to `tensor`. See QVF spec § 5.13 (Property kinds).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `tensor` | yes | array[3] of array[3] of number | The total magnetizability tensor, rows and columns x, y, z, in e² a₀² / mₑ. |
+| `tensor_form` | yes | one of `"raw"` \| `"symmetrized"` | 'raw': the tensor as the producer computed it, which may be slightly asymmetric; 'symmetrized': its symmetric part, (χ + χᵀ) / 2, which is symmetric within 1e-6 of its largest entry. The parts have the same form as the tensor. |
+| `gauge` | yes | one of `"giao"` \| `"common_origin"` \| `"igauge"` \| `"csgt"` or string | How the gauge-origin problem was treated: 'giao', gauge-including atomic orbitals (London orbitals); 'common_origin', one gauge origin for all orbitals, named by `origin`; 'igauge', individual gauges for localized orbitals; 'csgt', continuous set of gauge transformations; or a producer-defined name beginning with x_. |
+| `origin` |  | string or array[3] of number | The gauge origin of a common-origin calculation (required for 'common_origin'): a conventional name ('center_of_mass', 'center_of_nuclear_charge', 'origin') or an explicit 3-vector in bohr. With gauge-including orbitals the total does not depend on it; a producer may still state the origin its parts refer to. |
+| `convention` | yes | const `"minus_d2e_db2"` | The sign convention: χ_ab = −∂²E/∂B_a∂B_b, so a diamagnetic system has a negative isotropic value. The only value in v1. |
+| `diamagnetic` |  | array[3] of array[3] of number | The diamagnetic part of a split with a fixed gauge origin per orbital set, in e² a₀² / mₑ. Only with `paramagnetic`, and not with gauge 'giao'. |
+| `paramagnetic` |  | array[3] of array[3] of number | The paramagnetic part of a split with a fixed gauge origin per orbital set, in e² a₀² / mₑ. Only with `diamagnetic`, and not with gauge 'giao'. |
+| `explicit` |  | array[3] of array[3] of number | The explicit second-order term (the expectation value of the second derivative of the Hamiltonian with respect to the field), in e² a₀² / mₑ. Only with `response`. |
+| `response` |  | array[3] of array[3] of number | The first-order response term (from the perturbed wavefunction), in e² a₀² / mₑ. Only with `explicit`. |
+| `isotropic` |  | number | One third of the trace of `tensor`, in e² a₀² / mₑ. |
+| `principal_values` |  | array[3] of number | The eigenvalues of the symmetric part of `tensor`, in ascending order, in e² a₀² / mₑ. |
+| `principal_axes` |  | array[3] of array[3] of number | The unit eigenvectors that belong to `principal_values`, one per row, in the axes of the structure. Only with `principal_values`. |
+
 <a id="def-mospinchannel"></a>
 
 ### `MoSpinChannel`
@@ -6360,7 +6467,7 @@ Fixed units: `energies` = `hartree`, `coords` = `angstrom`, `times` = `fs`, `tim
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `value` | yes | number |  |
-| `units` | yes | one of 49 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
+| `units` | yes | one of 50 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
 
 <a id="def-vibrationalquantum"></a>
 

@@ -4347,6 +4347,81 @@ _ir_peaks_case(
     "A spectrum peak whose assignment.modes entry has no quanta (spec § 5.4).")
 
 
+
+# Magnetic properties (spec § 5.13). Each case changes one thing in a valid
+# properties.magnetic payload. The values are synthetic.
+
+def _magnetic_ok() -> dict:
+    return {"magnetizability": {
+        "tensor": [[-2.331, 0.0, 0.0], [0.0, -2.404, 0.0], [0.0, 0.0, -2.391]],
+        "tensor_form": "symmetrized", "gauge": "giao",
+        "convention": "minus_d2e_db2",
+        "explicit": [[-3.012, 0.0, 0.0], [0.0, -2.841, 0.0], [0.0, 0.0, -2.953]],
+        "response": [[0.681, 0.0, 0.0], [0.0, 0.437, 0.0], [0.0, 0.0, 0.562]],
+        "isotropic": -2.3753333333333333}}
+
+
+def _magnetic_case(name: str, edit: Callable[[dict], Any], description: str,
+                   code: str = "E_PAYLOAD_SCHEMA") -> None:
+    def build_case():
+        payload = _magnetic_ok()
+        edit(payload["magnetizability"])
+        a = _payload_case("properties.magnetic", "magnetic", "properties",
+                          payload)
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+_MALFORMED = "E_MEMBER_MALFORMED"
+for _name, _change, _text, _code in (
+    ("no_tensor", lambda b: b.pop("tensor"),
+     "A magnetizability without its tensor", "E_PAYLOAD_SCHEMA"),
+    ("no_tensor_form", lambda b: b.pop("tensor_form"),
+     "A magnetizability that does not say whether its tensor is raw or "
+     "symmetrized", "E_PAYLOAD_SCHEMA"),
+    ("no_gauge", lambda b: b.pop("gauge"),
+     "A magnetizability without its gauge", "E_PAYLOAD_SCHEMA"),
+    ("gauge_unknown", lambda b: b.update(gauge="london"),
+     "A gauge 'london', not giao, common_origin, igauge, csgt or an x_ name",
+     "E_PAYLOAD_SCHEMA"),
+    ("no_convention", lambda b: b.pop("convention"),
+     "A magnetizability without its sign convention", "E_PAYLOAD_SCHEMA"),
+    ("common_origin_no_origin", lambda b: b.update(gauge="common_origin"),
+     "A common-origin magnetizability that does not state its origin",
+     "E_PAYLOAD_SCHEMA"),
+    ("giao_dia_para",
+     lambda b: b.update(diamagnetic=b.pop("explicit"),
+                        paramagnetic=b.pop("response")),
+     "A GIAO magnetizability whose explicit and response terms are filed as "
+     "diamagnetic and paramagnetic; that split is not the GIAO one",
+     "E_PAYLOAD_SCHEMA"),
+    ("part_without_pair", lambda b: b.pop("response"),
+     "An explicit term without its response term", "E_PAYLOAD_SCHEMA"),
+    ("both_splits",
+     lambda b: b.update(gauge="csgt", diamagnetic=b["explicit"],
+                        paramagnetic=b["response"]),
+     "A magnetizability with both the dia/para and the explicit/response "
+     "split", "E_PAYLOAD_SCHEMA"),
+    ("axes_without_values",
+     lambda b: b.update(principal_axes=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0],
+                                        [0.0, 0.0, 1.0]]),
+     "Principal axes without principal values", "E_PAYLOAD_SCHEMA"),
+    ("unknown_key", lambda b: b.update(susceptibility_cgs=-13.0),
+     "A magnetizability with a key 'susceptibility_cgs'; the strict block "
+     "takes the keys of spec § 5.13 and x_ keys only", "E_PAYLOAD_SCHEMA"),
+    ("not_symmetric", lambda b: b["tensor"][0].__setitem__(1, 0.01),
+     "A magnetizability declared symmetrized whose tensor has χxy = 0.01 and "
+     "χyx = 0", _MALFORMED),
+    ("parts_do_not_sum",
+     lambda b: b["response"][2].__setitem__(2, 0.462),
+     "Explicit and response terms that do not sum to the tensor", _MALFORMED),
+    ("isotropic_not_trace", lambda b: b.update(isotropic=-2.5),
+     "An isotropic magnetizability that is not one third of the trace", _MALFORMED),
+):
+    _magnetic_case(f"properties_magnetic_{_name}", _change,
+                   _text + " (spec § 5.13).", _code)
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

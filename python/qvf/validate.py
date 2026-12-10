@@ -1618,7 +1618,7 @@ def _wavefunction_volume_errors(sid: str, kind: str, section: dict,
 #: ``dipole_moment`` (debye), and ``static`` against ``electronic + ionic``.
 _PROPERTY_TOLERANCE = 1e-6
 _PROPERTY_KINDS = ("properties.electric", "properties.elastic",
-                   "properties.dielectric")
+                   "properties.dielectric", "properties.magnetic")
 
 
 def _matrix_of(value: Any, rows: int, cols: int) -> Optional[list[list[float]]]:
@@ -1645,6 +1645,55 @@ def _asymmetry(matrix: list[list[float]]) -> Optional[tuple[int, int]]:
             if abs(matrix[i][j] - matrix[j][i]) > _PROPERTY_TOLERANCE * scale:
                 return i, j
     return None
+
+
+def _magnetizability_errors(block: Any) -> list[str]:
+    """The rules of a ``properties.magnetic`` ``magnetizability`` block that
+    JSON Schema cannot express (spec § 5.13), with the tolerance 1e-6 of the
+    largest absolute entry of ``tensor``: a ``symmetrized`` tensor is
+    symmetric, each pair of parts sums to the tensor, and ``isotropic`` is a
+    third of its trace."""
+    if not isinstance(block, dict):
+        return []
+    tensor = _matrix_of(block.get("tensor"), 3, 3)
+    if tensor is None:
+        return []
+    scale = max(abs(x) for row in tensor for x in row)
+    tol = _PROPERTY_TOLERANCE * scale
+    errors = []
+    if block.get("tensor_form") == "symmetrized":
+        bad = _asymmetry(tensor)
+        if bad is not None:
+            i, j = bad
+            errors.append(
+                f"magnetizability.tensor is 'symmetrized' but entry ({i}, {j}) "
+                f"is {tensor[i][j]!r} and entry ({j}, {i}) is {tensor[j][i]!r}; "
+                f"they must agree within 1e-6 of the largest entry "
+                f"(spec § 5.13)")
+    for first, second in (("diamagnetic", "paramagnetic"),
+                          ("explicit", "response")):
+        a = _matrix_of(block.get(first), 3, 3)
+        b = _matrix_of(block.get(second), 3, 3)
+        if a is None or b is None:
+            continue
+        off = next(((r, c) for r in range(3) for c in range(3)
+                    if abs(a[r][c] + b[r][c] - tensor[r][c]) > tol), None)
+        if off is not None:
+            r, c = off
+            errors.append(
+                f"magnetizability.{first} + {second} is "
+                f"{a[r][c] + b[r][c]!r} at ({r}, {c}) but tensor is "
+                f"{tensor[r][c]!r}; the parts must sum to the tensor within "
+                f"1e-6 of its largest entry (spec § 5.13)")
+    iso = block.get("isotropic")
+    if _is_number(iso) and math.isfinite(iso):
+        third = (tensor[0][0] + tensor[1][1] + tensor[2][2]) / 3.0
+        if abs(iso - third) > tol:
+            errors.append(
+                f"magnetizability.isotropic is {iso!r} but one third of the "
+                f"trace of tensor is {third!r}; they must agree within 1e-6 "
+                f"of the largest entry (spec § 5.13)")
+    return errors
 
 
 def _property_errors(sid: str, kind: str, section: dict, payload: Any,
@@ -1705,6 +1754,9 @@ def _property_errors(sid: str, kind: str, section: dict, payload: Any,
                     sec + f"born_charges has {len(born)} tensors but structure "
                           f"{ref!r} has {n_struct} atoms; there must be one per "
                           f"atom (spec § 5.13)"))
+    elif kind == "properties.magnetic":
+        errors.extend(("E_MEMBER_MALFORMED", sec + msg)
+                      for msg in _magnetizability_errors(payload.get("magnetizability")))
     else:   # properties.electric
         dipole = payload.get("dipole")
         root = manifest.get("dipole_moment")

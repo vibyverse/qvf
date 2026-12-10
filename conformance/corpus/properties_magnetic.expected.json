@@ -1,0 +1,126 @@
+{
+  "archive": "properties_magnetic.qvf",
+  "description": "Two magnetizability tensors of a water-sized molecule in atomic units (e\u00b2 a\u2080\u00b2 / m\u2091, unit name e2_bohr2_per_me). The first is a GIAO result: symmetrized, split into the explicit second-order and the response terms (not a diamagnetic and paramagnetic split), with its principal values and axes. The second is a common-origin result at the centre of mass: the raw, slightly asymmetric tensor split into its diamagnetic and paramagnetic parts. The values are synthetic; each pair of parts sums to its tensor (spec \u00a7 5.13, properties.magnetic).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "properties.magnetic",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "gauge"
+      ],
+      "equals": "giao"
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "convention"
+      ],
+      "equals": "minus_d2e_db2"
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "tensor",
+        0,
+        0
+      ],
+      "equals": -2.331,
+      "tol": 1e-12
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "explicit",
+        1,
+        1
+      ],
+      "equals": -2.841,
+      "tol": 1e-12
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "response",
+        2,
+        2
+      ],
+      "equals": 0.562,
+      "tol": 1e-12
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "isotropic"
+      ],
+      "equals": -2.3753333333333333,
+      "tol": 1e-12
+    },
+    {
+      "section": "magnetic_giao",
+      "member": "properties",
+      "json_pointer": [
+        "units",
+        "magnetizability"
+      ],
+      "equals": "e2_bohr2_per_me"
+    },
+    {
+      "section": "magnetic_common_origin",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "tensor_form"
+      ],
+      "equals": "raw"
+    },
+    {
+      "section": "magnetic_common_origin",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "origin"
+      ],
+      "equals": "center_of_mass"
+    },
+    {
+      "section": "magnetic_common_origin",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "tensor",
+        1,
+        0
+      ],
+      "equals": 0.0013,
+      "tol": 1e-12
+    },
+    {
+      "section": "magnetic_common_origin",
+      "member": "properties",
+      "json_pointer": [
+        "magnetizability",
+        "diamagnetic",
+        0,
+        0
+      ],
+      "equals": -3.105,
+      "tol": 1e-12
+    }
+  ]
+}

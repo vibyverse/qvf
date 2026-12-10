@@ -69,7 +69,7 @@ const codes = async (bytes) => [...new Set((await validate(bytes)).findings.map(
 
 test("spectra.2d is canonical and angstrom2 a unit name", () => {
   assert.ok(CANONICAL_KINDS.includes("spectra.2d"));
-  assert.equal(UNIT_NAMES.at(-1), "angstrom2");
+  assert.equal(UNIT_NAMES.indexOf("angstrom2"), 48); // appended after the 48 released names
 });
 
 test("a plane and its cut validate and read back", async () => {

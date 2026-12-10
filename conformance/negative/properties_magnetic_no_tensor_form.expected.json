@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_no_tensor_form.qvf",
+  "description": "A magnetizability that does not say whether its tensor is raw or symmetrized (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

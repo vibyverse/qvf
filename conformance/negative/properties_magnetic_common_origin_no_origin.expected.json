@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_common_origin_no_origin.qvf",
+  "description": "A common-origin magnetizability that does not state its origin (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

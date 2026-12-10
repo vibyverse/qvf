@@ -109,7 +109,8 @@
     "pores.size_distribution",
     "electrochemistry.series",
     "electrochemistry.impedance",
-    "spectra.2d"
+    "spectra.2d",
+    "properties.magnetic"
   ],
   "reserved_kinds": [
     "volume.orbital_projection",
@@ -149,6 +150,13 @@
     }
   ],
   "promotions": [
+    {
+      "kind": "properties.magnetic",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Accepted as provisional by maintainer decision of 2026-12-10 (GOVERNANCE.md, record of 2026-12-10 on magnetic properties, vibyverse/qvf#47; Change process: clear ecosystem need + reference consumer). Magnetic response properties of the system in one strict JSON payload, for now the static magnetizability: the total 3 x 3 tensor (raw or symmetrized, stated), the gauge (giao, common_origin with its origin, igauge, csgt or x_), the sign convention chi = -d2E/dB2, optional parts named by what was computed (diamagnetic and paramagnetic of a fixed-origin split, or the explicit and response terms of a GIAO calculation), the isotropic value and the principal values and axes, in the atomic unit of magnetizability e2 a0^2 / m_e, unit name e2_bohr2_per_me."
+    },
     {
       "kind": "spectra.2d",
       "from": null,

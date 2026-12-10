@@ -1743,7 +1743,7 @@ inline std::vector<std::string> spectrum_states_errors(
 
 inline bool is_property_kind(const std::string& kind) {
     return kind == "properties.electric" || kind == "properties.elastic" ||
-           kind == "properties.dielectric";
+           kind == "properties.dielectric" || kind == "properties.magnetic";
 }
 
 // Largest allowed disagreement between two statements of one property: matrix
@@ -1824,6 +1824,59 @@ inline std::vector<CodeFinding> property_errors(
                                     format_number(m[j * 6 + i]) +
                                     "; they must agree within 1e-6 of the largest entry "
                                     "(spec § 5.13)"});
+        }
+    } else if (kind == "properties.magnetic") {
+        // The magnetizability block (spec § 5.13); tolerance 1e-6 of the
+        // tensor's largest absolute entry. Mirrors _magnetizability_errors().
+        const Json* block = get(payload, "magnetizability");
+        std::vector<double> t;
+        if (block && block->is_object() && matrix_of(get(*block, "tensor"), 3, 3, t)) {
+            double scale = 0.0;
+            for (double x : t) scale = std::max(scale, std::fabs(x));
+            const double tol = kPropertyTolerance * scale;
+            const Json* form = get(*block, "tensor_form");
+            size_t i = 0, j = 0;
+            if (form && form->is_string() && form->as_string() == "symmetrized" &&
+                first_asymmetry(t, 3, i, j))
+                errs.push_back({"E_MEMBER_MALFORMED",
+                                sec + "magnetizability.tensor is 'symmetrized' but entry (" +
+                                    std::to_string(i) + ", " + std::to_string(j) + ") is " +
+                                    format_number(t[i * 3 + j]) + " and entry (" +
+                                    std::to_string(j) + ", " + std::to_string(i) + ") is " +
+                                    format_number(t[j * 3 + i]) +
+                                    "; they must agree within 1e-6 of the largest entry "
+                                    "(spec § 5.13)"});
+            const char* pairs[2][2] = {{"diamagnetic", "paramagnetic"}, {"explicit", "response"}};
+            for (const auto& pair : pairs) {
+                std::vector<double> a, b;
+                if (!matrix_of(get(*block, pair[0]), 3, 3, a) ||
+                    !matrix_of(get(*block, pair[1]), 3, 3, b))
+                    continue;
+                for (size_t k = 0; k < 9; ++k) {
+                    if (std::fabs(a[k] + b[k] - t[k]) > tol) {
+                        errs.push_back({"E_MEMBER_MALFORMED",
+                                        sec + "magnetizability." + pair[0] + " + " + pair[1] +
+                                            " is " + format_number(a[k] + b[k]) + " at (" +
+                                            std::to_string(k / 3) + ", " + std::to_string(k % 3) +
+                                            ") but tensor is " + format_number(t[k]) +
+                                            "; the parts must sum to the tensor within 1e-6 of "
+                                            "its largest entry (spec § 5.13)"});
+                        break;
+                    }
+                }
+            }
+            const Json* iso = get(*block, "isotropic");
+            if (iso && iso->is_number() && std::isfinite(iso->as_double())) {
+                const double third = (t[0] + t[4] + t[8]) / 3.0;
+                if (std::fabs(iso->as_double() - third) > tol)
+                    errs.push_back({"E_MEMBER_MALFORMED",
+                                    sec + "magnetizability.isotropic is " +
+                                        format_number(iso->as_double()) +
+                                        " but one third of the trace of tensor is " +
+                                        format_number(third) +
+                                        "; they must agree within 1e-6 of the largest entry "
+                                        "(spec § 5.13)"});
+            }
         }
     } else if (kind == "properties.dielectric") {
         std::vector<double> e, ion, s;

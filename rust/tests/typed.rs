@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use qvf::kinds::{
     AnyKind, DiffractionPowder, DiffractionReflections, ElectrochemistryImpedance, ElectrochemistrySeries, ExcitedStates,
-    PoresNetwork, PoresSizeDistribution, PoresSummary, Spectra2D, SpectraGeneric, SpectraIR, SpectraNMR, SpectraUVVis,
-    SpectraXAS, Structure, Trajectory, VolumeDensity, WavefunctionGTO,
+    PoresNetwork, PoresSizeDistribution, PoresSummary, PropertiesMagnetic, Spectra2D, SpectraGeneric, SpectraIR, SpectraNMR,
+    SpectraUVVis, SpectraXAS, Structure, Trajectory, VolumeDensity, WavefunctionGTO,
 };
 use qvf::{validate_bytes, Code, Reader, Section, Severity, Source, TypedKind, ValidateOptions, Writer, WriterOptions};
 use serde_json::{Map, Value};
@@ -399,4 +399,25 @@ fn sampled_spectra_and_planes() {
     let c = cut.spectrum.cut.as_ref().unwrap();
     assert_eq!((c.plane_ref.as_str(), c.fixed_axis.as_str(), c.type_.as_str()), ("rixs_total", "y", "integrated"));
     assert_eq!(c.at_ev, None);
+}
+
+/// Magnetic properties (spec § 5.13): the typed magnetizability and its parts.
+#[test]
+fn magnetizability_with_named_parts() {
+    let r = archive("properties_magnetic.qvf");
+    assert_eq!(PropertiesMagnetic::KIND, "properties.magnetic");
+    let giao: PropertiesMagnetic = r.get("magnetic_giao").unwrap();
+    let m = &giao.properties.magnetizability;
+    assert_eq!((m.gauge.as_str(), m.tensor_form.as_str()), ("giao", "symmetrized"));
+    assert!(m.diamagnetic.is_none() && m.paramagnetic.is_none());
+    let (e, q) = (m.explicit.unwrap(), m.response.unwrap());
+    for i in 0..3 {
+        for j in 0..3 {
+            assert!((e[i][j] + q[i][j] - m.tensor[i][j]).abs() < 1e-12);
+        }
+    }
+    let common: PropertiesMagnetic = r.get("magnetic_common_origin").unwrap();
+    let c = &common.properties.magnetizability;
+    assert_eq!((c.gauge.as_str(), c.tensor_form.as_str()), ("common_origin", "raw"));
+    assert!(c.diamagnetic.is_some() && c.explicit.is_none());
 }

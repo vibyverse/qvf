@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_axes_without_values.qvf",
+  "description": "Principal axes without principal values (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

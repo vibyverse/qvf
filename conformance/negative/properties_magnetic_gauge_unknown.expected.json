@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_gauge_unknown.qvf",
+  "description": "A gauge 'london', not giao, common_origin, igauge, csgt or an x_ name (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

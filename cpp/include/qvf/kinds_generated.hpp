@@ -441,6 +441,10 @@ inline constexpr RoleInfo kRoles67[] = {
     {"y", true, Format::Binary, kDtypes1, 1, 1, 1, "", false},
     {"intensities", true, Format::Binary, kDtypes1, 1, 2, 2, "", false},
 };
+// properties.magnetic ($defs/SectionPropertiesMagnetic)
+inline constexpr RoleInfo kRoles68[] = {
+    {"properties", true, Format::Json, nullptr, 0, -1, -1, "MagneticPropertiesPayload", false},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -513,8 +517,9 @@ inline constexpr KindInfo kKindInfos[] = {
     {"electrochemistry.series", tables::kRoles65, 1, false},
     {"electrochemistry.impedance", tables::kRoles66, 1, false},
     {"spectra.2d", tables::kRoles67, 4, false},
+    {"properties.magnetic", tables::kRoles68, 1, false},
 };
-inline constexpr std::size_t kKindCount = 68;
+inline constexpr std::size_t kKindCount = 69;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -533,6 +538,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
     "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
     "electrochemistry.series", "electrochemistry.impedance", "spectra.2d",
+    "properties.magnetic",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -629,6 +635,7 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"electrochemistry.series", "series", "ElectrochemistrySeriesPayload"},
     {"electrochemistry.impedance", "impedance", "ElectrochemistryImpedancePayload"},
     {"spectra.2d", "metadata", "Spectrum2DPayload"},
+    {"properties.magnetic", "properties", "MagneticPropertiesPayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 
@@ -644,58 +651,59 @@ inline std::string_view payload_def(std::string_view kind, std::string_view role
 // The unit names of QVF spec § 4.3, in vocabulary ($defs/UnitName) order.
 // The comment after each enumerator is its unit name.
 enum class Unit {
-    Angstrom,                           // angstrom
-    Bohr,                               // bohr
-    Hartree,                            // hartree
-    ElectronVolt,                       // ev
-    KcalPerMol,                         // kcal_per_mol
-    KjPerMol,                           // kj_per_mol
-    Wavenumber,                         // cm-1
-    Nanometer,                          // nm
-    Debye,                              // debye
-    Megahertz,                          // mhz
-    Hertz,                              // hz
-    Ppm,                                // ppm
-    KmPerMol,                           // km_per_mol
-    Angstrom3,                          // a3
-    Bohr3,                              // bohr3
-    Gigapascal,                         // gpa
-    Femtosecond,                        // fs
-    Picosecond,                         // ps
-    Kelvin,                             // kelvin
-    Atmosphere,                         // atm
-    ElementaryCharge,                   // e
-    Amu,                                // amu
-    Radian,                             // radian
-    Degree,                             // degree
-    Dimensionless,                      // dimensionless
-    ReciprocalAngstrom,                 // angstrom-1
-    ReciprocalGigapascal,               // gpa-1
-    AngstromPerFemtosecond,             // angstrom_per_fs
-    HartreePerBohr,                     // hartree_per_bohr
-    HartreePerBohr2,                    // hartree_per_bohr2
-    HartreePerBohr3,                    // hartree_per_bohr3
-    ElectronVoltPerAngstrom,            // ev_per_angstrom
-    HartreePerElementaryCharge,         // hartree_per_e
-    HartreePerElementaryChargeBohr,     // hartree_per_e_bohr
-    ElementaryChargePerBohr3,           // e_per_bohr3
-    ElementaryChargePerBohr4,           // e_per_bohr4
-    ElementaryChargePerBohr5,           // e_per_bohr5
-    ElementaryChargeBohr,               // e_bohr
-    ElementaryChargeBohr2,              // e_bohr2
-    DebyeAngstrom,                      // debye_angstrom
-    DebyeAngstrom2,                     // debye_angstrom2
-    ElementaryCharge2Bohr2PerHartree,   // e2_bohr2_per_hartree
-    ElementaryCharge3Bohr3PerHartree2,  // e3_bohr3_per_hartree2
-    CoulombPerMeter2,                   // c_per_m2
-    StatesPerElectronVolt,              // states_per_ev
-    Angstrom4PerAmu,                    // angstrom4_per_amu
-    Esu2Centimeter2E40,                 // esu2_cm2_e-40
-    LiterPerMoleCentimeter,             // l_per_mol_cm
-    Angstrom2,                          // angstrom2
+    Angstrom,                               // angstrom
+    Bohr,                                   // bohr
+    Hartree,                                // hartree
+    ElectronVolt,                           // ev
+    KcalPerMol,                             // kcal_per_mol
+    KjPerMol,                               // kj_per_mol
+    Wavenumber,                             // cm-1
+    Nanometer,                              // nm
+    Debye,                                  // debye
+    Megahertz,                              // mhz
+    Hertz,                                  // hz
+    Ppm,                                    // ppm
+    KmPerMol,                               // km_per_mol
+    Angstrom3,                              // a3
+    Bohr3,                                  // bohr3
+    Gigapascal,                             // gpa
+    Femtosecond,                            // fs
+    Picosecond,                             // ps
+    Kelvin,                                 // kelvin
+    Atmosphere,                             // atm
+    ElementaryCharge,                       // e
+    Amu,                                    // amu
+    Radian,                                 // radian
+    Degree,                                 // degree
+    Dimensionless,                          // dimensionless
+    ReciprocalAngstrom,                     // angstrom-1
+    ReciprocalGigapascal,                   // gpa-1
+    AngstromPerFemtosecond,                 // angstrom_per_fs
+    HartreePerBohr,                         // hartree_per_bohr
+    HartreePerBohr2,                        // hartree_per_bohr2
+    HartreePerBohr3,                        // hartree_per_bohr3
+    ElectronVoltPerAngstrom,                // ev_per_angstrom
+    HartreePerElementaryCharge,             // hartree_per_e
+    HartreePerElementaryChargeBohr,         // hartree_per_e_bohr
+    ElementaryChargePerBohr3,               // e_per_bohr3
+    ElementaryChargePerBohr4,               // e_per_bohr4
+    ElementaryChargePerBohr5,               // e_per_bohr5
+    ElementaryChargeBohr,                   // e_bohr
+    ElementaryChargeBohr2,                  // e_bohr2
+    DebyeAngstrom,                          // debye_angstrom
+    DebyeAngstrom2,                         // debye_angstrom2
+    ElementaryCharge2Bohr2PerHartree,       // e2_bohr2_per_hartree
+    ElementaryCharge3Bohr3PerHartree2,      // e3_bohr3_per_hartree2
+    CoulombPerMeter2,                       // c_per_m2
+    StatesPerElectronVolt,                  // states_per_ev
+    Angstrom4PerAmu,                        // angstrom4_per_amu
+    Esu2Centimeter2E40,                     // esu2_cm2_e-40
+    LiterPerMoleCentimeter,                 // l_per_mol_cm
+    Angstrom2,                              // angstrom2
+    ElementaryCharge2Bohr2PerElectronMass,  // e2_bohr2_per_me
 };
 
-inline constexpr std::size_t kUnitCount = 49;
+inline constexpr std::size_t kUnitCount = 50;
 
 // Unit names, indexed by Unit.
 inline constexpr std::string_view kUnitNames[kUnitCount] = {
@@ -706,7 +714,7 @@ inline constexpr std::string_view kUnitNames[kUnitCount] = {
     "hartree_per_e", "hartree_per_e_bohr", "e_per_bohr3", "e_per_bohr4", "e_per_bohr5",
     "e_bohr", "e_bohr2", "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
     "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev", "angstrom4_per_amu", "esu2_cm2_e-40",
-    "l_per_mol_cm", "angstrom2",
+    "l_per_mol_cm", "angstrom2", "e2_bohr2_per_me",
 };
 
 // The deprecated spellings a {value, units} object still accepts

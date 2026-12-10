@@ -172,6 +172,8 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
     # Two-dimensional spectra (spec § 5.4)
     ("spectra.2d", "metadata"): "Spectrum2DPayload",
+    # Magnetic properties (spec § 5.13)
+    ("properties.magnetic", "properties"): "MagneticPropertiesPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 
@@ -211,6 +213,7 @@ UNIT_IDENTIFIERS: dict[str, str] = {
     "angstrom4_per_amu": "Angstrom4PerAmu",
     "esu2_cm2_e-40": "Esu2Centimeter2E40",
     "l_per_mol_cm": "LiterPerMoleCentimeter",
+    "e2_bohr2_per_me": "ElementaryCharge2Bohr2PerElectronMass",
 }
 
 

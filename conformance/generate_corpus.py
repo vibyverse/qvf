@@ -7293,6 +7293,84 @@ def build_vibrations_anharmonic():
        "§ 5.5).")
 
 
+
+def build_properties_magnetic():
+    """properties_magnetic: the magnetizability of properties.magnetic (spec
+    § 5.13). Every number is synthetic, of the size of a small molecule's
+    magnetizability in atomic units (e² a₀² / mₑ); no program produced them.
+    The parts are chosen and the totals are their sums, so the sum rule holds
+    exactly; the GIAO tensor is symmetric and diagonal in the molecular
+    axes, the common-origin one is raw and slightly asymmetric."""
+    atoms = [{"symbol": "O", "position": [0.0, 0.0, 0.1173], "atomic_number": 8},
+             {"symbol": "H", "position": [0.0, 0.7572, -0.4692], "atomic_number": 1},
+             {"symbol": "H", "position": [0.0, -0.7572, -0.4692], "atomic_number": 1}]
+    explicit = [[-3.0120, 0.0, 0.0], [0.0, -2.8410, 0.0], [0.0, 0.0, -2.9530]]
+    response = [[0.6810, 0.0, 0.0], [0.0, 0.4370, 0.0], [0.0, 0.0, 0.5620]]
+    giao = [[explicit[i][j] + response[i][j] for j in range(3)]
+            for i in range(3)]
+    dia = [[-3.1050, 0.0010, 0.0], [0.0010, -2.9020, 0.0], [0.0, 0.0, -3.0110]]
+    para = [[0.7600, 0.0, 0.0], [0.0003, 0.4980, 0.0], [0.0, 0.0, 0.6050]]
+    raw = [[dia[i][j] + para[i][j] for j in range(3)] for i in range(3)]
+    w = QvfWriter(_PROGRAM, _VERSION, "magnetizability-synthetic")
+    w.add_structure(atoms)
+    diag = sorted(giao[i][i] for i in range(3))
+    axes = [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]
+    w.add_magnetic_properties(
+        giao, gauge="giao", tensor_form="symmetrized",
+        explicit=explicit, response=response,
+        principal_values=diag, principal_axes=axes,
+        units={"magnetizability": "e2_bohr2_per_me"},
+        structure_ref="structure", section_id="magnetic_giao",
+        label="GIAO magnetizability (synthetic)")
+    w.add_magnetic_properties(
+        raw, gauge="common_origin", tensor_form="raw",
+        origin="center_of_mass", diamagnetic=dia, paramagnetic=para,
+        structure_ref="structure", section_id="magnetic_common_origin",
+        label="common-origin magnetizability (synthetic)")
+    iso = (giao[0][0] + giao[1][1] + giao[2][2]) / 3.0
+    _write("properties_magnetic", w, [
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "gauge"], "equals": "giao"},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "convention"],
+         "equals": "minus_d2e_db2"},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "tensor", 0, 0],
+         "equals": giao[0][0], "tol": 1e-12},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "explicit", 1, 1],
+         "equals": -2.841, "tol": 1e-12},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "response", 2, 2],
+         "equals": 0.562, "tol": 1e-12},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["magnetizability", "isotropic"],
+         "equals": iso, "tol": 1e-12},
+        {"section": "magnetic_giao", "member": "properties",
+         "json_pointer": ["units", "magnetizability"],
+         "equals": "e2_bohr2_per_me"},
+        {"section": "magnetic_common_origin", "member": "properties",
+         "json_pointer": ["magnetizability", "tensor_form"], "equals": "raw"},
+        {"section": "magnetic_common_origin", "member": "properties",
+         "json_pointer": ["magnetizability", "origin"],
+         "equals": "center_of_mass"},
+        {"section": "magnetic_common_origin", "member": "properties",
+         "json_pointer": ["magnetizability", "tensor", 1, 0],
+         "equals": raw[1][0], "tol": 1e-12},
+        {"section": "magnetic_common_origin", "member": "properties",
+         "json_pointer": ["magnetizability", "diamagnetic", 0, 0],
+         "equals": -3.105, "tol": 1e-12},
+    ], "Two magnetizability tensors of a water-sized molecule in atomic "
+       "units (e² a₀² / mₑ, unit name e2_bohr2_per_me). The first is a GIAO "
+       "result: symmetrized, split into the explicit second-order and the "
+       "response terms (not a diamagnetic and paramagnetic split), with its "
+       "principal values and axes. The second is a common-origin result at "
+       "the centre of mass: the raw, slightly asymmetric tensor split into "
+       "its diamagnetic and paramagnetic parts. The values are synthetic; "
+       "each pair of parts sums to its tensor (spec § 5.13, "
+       "properties.magnetic).")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -7313,3 +7391,4 @@ if __name__ == "__main__":
     build_ghosts_and_regions()
     build_spectra_sampling_2d()
     build_vibrations_anharmonic()
+    build_properties_magnetic()

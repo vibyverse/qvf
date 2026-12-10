@@ -65,7 +65,7 @@ def _table_after(text, heading):
 def test_module_reads_the_schema_vocabulary():
     assert UNITS == tuple(DEFS["UnitName"]["enum"])
     assert LEGACY_UNITS == tuple(DEFS["LegacyUnitName"]["enum"])
-    assert len(UNITS) == len(set(UNITS)) == 49
+    assert len(UNITS) == len(set(UNITS)) == 50
     assert not set(UNITS) & set(LEGACY_UNITS)
 
 
@@ -86,7 +86,8 @@ def test_compound_names_follow_the_spelling_rule():
     before the denominator, a power as a trailing digit, a lone reciprocal as
     `-1`. The rule describes the closed list. It is not a parser."""
     base = {"angstrom", "bohr", "hartree", "ev", "debye", "gpa", "fs", "e",
-            "c", "m", "states", "amu", "l", "mol", "cm"}
+            "c", "m", "states", "amu", "l", "mol", "cm",
+            "me"}   # the electron mass of e2_bohr2_per_me (spec § 4.3)
     # The one name with a power-of-ten scale (spec § 4.3).
     scaled = {"esu2_cm2_e-40"}
     factor = r"(?:%s)[2-9]?" % "|".join(sorted(base, key=len, reverse=True))

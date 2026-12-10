@@ -92,6 +92,111 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-10: Magnetic properties: the magnetizability (#47)
+
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#47). The maintainer's answer to "may I
+implement qvf#43–#49 and record them as accepted provisional kinds for a
+following qvf release?" was: "Yes, accept and implement". One new canonical
+kind, `properties.magnetic`, and one new unit name, `e2_bohr2_per_me`, added
+directly because a reference consumer needs them (vibe-viewer lists the
+magnetizability of ORCA 7, Dalton, CFOUR and PySCF results and compares
+archives) and no carrier exists. The kind is appended to `registry.json`
+`canonical_kinds`, so no existing kind moves, with `"status": "provisional"`
+in `promotions`; the unit name is appended to `$defs/UnitName` and the
+table of spec § 4.3. The open questions of the request were settled by the
+proposer, conservatively and additively, and stay open for the provisional
+period. No release carries the kind yet.
+
+**Proposal.** `properties.magnetic` (spec § 5.13), one strict JSON member
+`properties` (`$defs/MagneticPropertiesPayload`) with the required block
+`magnetizability` (`$defs/Magnetizability`, strict) and an optional `units`
+object that may restate the fixed units:
+
+- `tensor` (3 × 3, required), the total χ_ab = −∂²E/∂B_a∂B_b at B = 0;
+  `tensor_form` (required): `raw` or `symmetrized`; `convention` (required,
+  the single value `minus_d2e_db2`, which states the sign);
+- `gauge` (required): `giao`, `common_origin`, `igauge`, `csgt` or an `x_`
+  name; `origin` (a conventional name or a Vec3 in bohr), required for
+  `common_origin`;
+- two optional pairs of parts, at most one of them: `diamagnetic` and
+  `paramagnetic` (not with `giao`), or `explicit` and `response`;
+- `isotropic`, `principal_values` (ascending), `principal_axes` (rows the
+  unit eigenvectors; only with `principal_values`).
+
+The schema enforces the required fields, the pairs (`dependentRequired`),
+one split at most, `origin` for `common_origin` and no dia/para split with
+GIAOs. Three rules it cannot express are checked by the Python, C++,
+JavaScript and Rust validators as `E_MEMBER_MALFORMED`, as the rules of the
+other property kinds are, each within 1e-6 of the tensor's largest absolute
+entry: a `symmetrized` tensor is symmetric; each pair sums to `tensor`;
+`isotropic` is one third of the trace. No finding code is added. **No
+`qvf_version` bump.**
+
+**Decisions taken as proposer, and why.**
+
+* *Unit (open question 1): a named unit.* The spec's unit rules allow a
+  new name as an additive change (§ 9 item 7 lists missing magnetic units)
+  and the property kinds name every fixed unit with a unit name, so the
+  proposal adds `e2_bohr2_per_me`, the atomic unit e² a₀² / mₑ, rather than
+  fixing the unit by field name (`tensor_au`, as `spectra.mossbauer` does)
+  or converting to SI. Its SI value is stated exactly as the combination
+  e² a₀² / mₑ = 7.8910366008 × 10⁻²⁹ J T⁻² (CODATA 2018, 1 J T⁻² =
+  1 C² m² kg⁻¹), with the cgs molar conversion (≈ 4.7521 × 10⁻⁶ cm³ mol⁻¹
+  per atomic unit) as a note for display. The name follows the compound
+  rule except that `me`, the electron mass, is a constant rather than a unit
+  name; spec § 4.3 records it as the second exception after
+  `esu2_cm2_e-40`, and the spelling test admits it. Programs print the
+  atomic unit, so producers convert nothing.
+* *Which split (open question 2): fields named by what was computed.* With
+  GIAOs, ORCA prints the explicit second-order and the first-order response
+  terms and files them as `mag_DSO` and `mag_PSO`; that split is not the
+  common-origin diamagnetic/paramagnetic one. Keeping dia/para with the
+  gauge "stating their meaning" would let a converter claim a physical
+  split it did not compute, so the two splits are separate fields:
+  `explicit`/`response` for GIAO terms, `diamagnetic`/`paramagnetic` for a
+  split with a fixed origin per orbital set, which the schema refuses with
+  `giao`. **Unconfirmed**: that `mag_DSO + mag_PSO = mag_Tot` in an ORCA
+  7.0.0 property file, the unit strings ORCA prints, what `mag_matrix`
+  holds, and the gauge-origin statement. No ORCA 7.0.0 magnetizability file
+  has been seen; the mapping is from the request (the manual), and the sum
+  rule is the definition of a split. A converter checks it on real files.
+* *Raw or symmetric (open question 3): either, stated.* `tensor_form` says
+  which the payload holds, and only a `symmetrized` tensor must be
+  symmetric (an error rather than the warning the request suggested,
+  because a symmetric part is symmetric by construction, and a raw tensor
+  is exempt). Storing both forms in one payload is left open.
+* *One kind for magnetic properties (open question 4).* The payload is
+  strict and has one block now; the rotational g tensor and
+  nucleus-independent shieldings would be further blocks of the same kind,
+  each added additively. A generic named-tensor kind would carry no
+  physics and was not taken.
+* *`principal_values` ascending, axes orthonormal* are stated but not
+  checked: a check would need a new warning code for a convention that
+  consumers can recompute from the tensor.
+* *No `frequency`*: ORCA, Dalton and CFOUR compute the static
+  magnetizability; a frequency field is additive later.
+
+**Open questions, kept for the provisional period.** (a) The ORCA 7.0.0
+mapping above. (b) The unit name's spelling (`e2_bohr2_per_me` against,
+say, `au_magnetizability`), and whether `j_per_t2` should be added for
+experimental values. (c) Raw and symmetric tensors together. (d) Further
+magnetic properties as blocks of this kind. (e) Checking principal values
+and axes against the tensor.
+
+**Compatibility.** Additive: a new kind and a new unit name, appended so no
+existing kind or unit moves; every archive valid before stays valid.
+Producers: the Python `add_magnetic_properties(tensor, gauge=,
+tensor_form=, origin=, explicit=, response=, diamagnetic=, paramagnetic=,
+isotropic=, principal_values=, principal_axes=, structure_ref=)`, which
+refuses a payload that breaks a rule; the generated typed kind
+`PropertiesMagnetic` in C++ and Rust, the generated C entry point
+`qvf_writer_add_properties_magnetic` with its Fortran binding, and the
+JavaScript writer through `addSection` and `addJson`. The corpus gains
+`properties_magnetic.qvf` (synthetic values: a GIAO tensor with its
+explicit and response terms and a raw common-origin tensor with its dia
+and para parts) and 14 negative archives named `properties_magnetic_*`.
+
 ### 2026-12-10: Anharmonic vibrational data (VPT2) (#45)
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-10 under

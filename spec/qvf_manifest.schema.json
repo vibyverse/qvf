@@ -173,7 +173,7 @@
         "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
         "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev",
         "angstrom4_per_amu", "esu2_cm2_e-40", "l_per_mol_cm",
-        "angstrom2"
+        "angstrom2", "e2_bohr2_per_me"
       ],
       "description": "A unit name of the QVF unit vocabulary, the controlled list of unit strings in QVF spec § 4.3 (Units and numeric conventions), which lists the same names in the same order with the quantity and definition of each. Names are case-sensitive. The compound names after `dimensionless` follow the spelling rule of QVF spec § 4.3 (Units and numeric conventions): they join unit names with `_`, put the denominator after one `_per_`, write a power as a trailing digit and a lone reciprocal as `-1`; each is one closed name, not an expression to parse. Every `units` object, `x_units`, `y_units` and `broadening.units` of a member payload, and the `units` of a {value, units} object, names its unit with one of these."
     },
@@ -417,6 +417,7 @@
         { "$ref": "#/$defs/SectionPropertiesElectric" },
         { "$ref": "#/$defs/SectionPropertiesElastic" },
         { "$ref": "#/$defs/SectionPropertiesDielectric" },
+        { "$ref": "#/$defs/SectionPropertiesMagnetic" },
         { "$ref": "#/$defs/SectionVendor" }
       ]
     },
@@ -8134,6 +8135,123 @@
           "then": { "required": ["eta", "fwhm"] },
           "else": { "not": { "required": ["eta"] } },
           "description": "A pseudo-Voigt line shape names its Lorentzian fraction and its width, and only a pseudo-Voigt line shape has a Lorentzian fraction."
+        }
+      ]
+    },
+    "SectionPropertiesMagnetic": {
+      "description": "Magnetic response properties of the system: for now the magnetizability tensor, its gauge, its parts and its principal values, in the atomic unit of magnetizability (unit name `e2_bohr2_per_me`). The single `properties` member's JSON payload is specified by `#/$defs/MagneticPropertiesPayload`; see QVF spec § 5.13 (Property kinds).",
+      "properties": {
+        "kind": { "const": "properties.magnetic" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["properties"],
+          "properties": {
+            "properties": { "$ref": "#/$defs/JsonMember" }
+          }
+        }
+      },
+      "required": ["id", "kind", "members"]
+    },
+    "MagneticPropertiesPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["magnetizability"],
+      "description": "The JSON payload named by a `properties.magnetic` section's `properties` member. It is an archive member, not part of manifest.json; a validator loads the member's bytes and checks them against this definition. Strict: only the fields below and keys beginning with x_ are allowed, here and in every block. `magnetizability` is required. See QVF spec § 5.13 (Property kinds).",
+      "properties": {
+        "magnetizability": { "$ref": "#/$defs/Magnetizability" },
+        "units": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Declared units: `magnetizability` is `e2_bohr2_per_me` and `origin` is `bohr`. v1 fixes both, so a declaration only restates them.",
+          "properties": {
+            "magnetizability": { "$ref": "#/$defs/UnitName", "const": "e2_bohr2_per_me" },
+            "origin": { "$ref": "#/$defs/UnitName", "const": "bohr" }
+          }
+        }
+      }
+    },
+    "Magnetizability": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["tensor", "tensor_form", "gauge", "convention"],
+      "description": "The static magnetizability tensor χ_ab = −∂²E/∂B_a∂B_b at B = 0, in atomic units (e² a₀² / mₑ), in the Cartesian axes of the structure; a negative isotropic value is diamagnetic. `tensor` is the total; `tensor_form` says whether it is the raw tensor as computed or its symmetric part. The optional parts split the total in one of two ways, named by what was computed: `diamagnetic` and `paramagnetic` (the split of a calculation with a fixed gauge origin per orbital set, which depends on the origin; not with gauge 'giao') or `explicit` and `response` (the explicit second-order and the first-order response terms of a calculation with gauge-including orbitals, which is not a physical dia/para split). Each pair sums to `tensor`. See QVF spec § 5.13 (Property kinds).",
+      "properties": {
+        "tensor": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The total magnetizability tensor, rows and columns x, y, z, in e² a₀² / mₑ."
+        },
+        "tensor_form": {
+          "enum": ["raw", "symmetrized"],
+          "description": "'raw': the tensor as the producer computed it, which may be slightly asymmetric; 'symmetrized': its symmetric part, (χ + χᵀ) / 2, which is symmetric within 1e-6 of its largest entry. The parts have the same form as the tensor."
+        },
+        "gauge": {
+          "anyOf": [
+            { "enum": ["giao", "common_origin", "igauge", "csgt"] },
+            { "type": "string", "pattern": "^x_[A-Za-z0-9_.-]+$" }
+          ],
+          "description": "How the gauge-origin problem was treated: 'giao', gauge-including atomic orbitals (London orbitals); 'common_origin', one gauge origin for all orbitals, named by `origin`; 'igauge', individual gauges for localized orbitals; 'csgt', continuous set of gauge transformations; or a producer-defined name beginning with x_."
+        },
+        "origin": {
+          "oneOf": [
+            { "type": "string", "minLength": 1 },
+            { "$ref": "#/$defs/Vec3" }
+          ],
+          "description": "The gauge origin of a common-origin calculation (required for 'common_origin'): a conventional name ('center_of_mass', 'center_of_nuclear_charge', 'origin') or an explicit 3-vector in bohr. With gauge-including orbitals the total does not depend on it; a producer may still state the origin its parts refer to."
+        },
+        "convention": {
+          "const": "minus_d2e_db2",
+          "description": "The sign convention: χ_ab = −∂²E/∂B_a∂B_b, so a diamagnetic system has a negative isotropic value. The only value in v1."
+        },
+        "diamagnetic": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The diamagnetic part of a split with a fixed gauge origin per orbital set, in e² a₀² / mₑ. Only with `paramagnetic`, and not with gauge 'giao'."
+        },
+        "paramagnetic": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The paramagnetic part of a split with a fixed gauge origin per orbital set, in e² a₀² / mₑ. Only with `diamagnetic`, and not with gauge 'giao'."
+        },
+        "explicit": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The explicit second-order term (the expectation value of the second derivative of the Hamiltonian with respect to the field), in e² a₀² / mₑ. Only with `response`."
+        },
+        "response": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The first-order response term (from the perturbed wavefunction), in e² a₀² / mₑ. Only with `explicit`."
+        },
+        "isotropic": {
+          "type": "number",
+          "description": "One third of the trace of `tensor`, in e² a₀² / mₑ."
+        },
+        "principal_values": {
+          "$ref": "#/$defs/Vec3",
+          "description": "The eigenvalues of the symmetric part of `tensor`, in ascending order, in e² a₀² / mₑ."
+        },
+        "principal_axes": {
+          "$ref": "#/$defs/Matrix3x3",
+          "description": "The unit eigenvectors that belong to `principal_values`, one per row, in the axes of the structure. Only with `principal_values`."
+        }
+      },
+      "dependentRequired": {
+        "diamagnetic": ["paramagnetic"],
+        "paramagnetic": ["diamagnetic"],
+        "explicit": ["response"],
+        "response": ["explicit"],
+        "principal_axes": ["principal_values"]
+      },
+      "allOf": [
+        {
+          "not": { "required": ["diamagnetic", "explicit"] }
+        },
+        {
+          "if": { "properties": { "gauge": { "const": "common_origin" } }, "required": ["gauge"] },
+          "then": { "required": ["origin"] }
+        },
+        {
+          "if": { "required": ["diamagnetic"] },
+          "then": { "properties": { "gauge": { "not": { "const": "giao" } } } }
         }
       ]
     },

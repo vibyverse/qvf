@@ -1,0 +1,10 @@
+{
+  "archive": "properties_magnetic_unknown_key.qvf",
+  "description": "A magnetizability with a key 'susceptibility_cgs'; the strict block takes the keys of spec \u00a7 5.13 and x_ keys only (spec \u00a7 5.13).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

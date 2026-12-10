@@ -47,10 +47,11 @@ def _plane(w: QvfWriter, **kwargs) -> str:
 def test_kind_unit_and_payload_tables():
     assert "spectra.2d" in KINDS
     assert PAYLOAD_DEFS[("spectra.2d", "metadata")] == "Spectrum2DPayload"
-    assert UNITS[-1] == "angstrom2"
+    assert UNITS.index("angstrom2") == 48  # appended after the 48 released names
     with open(os.path.join(ROOT, "registry.json"), encoding="utf-8") as fh:
         registry = json.load(fh)
-    assert registry["canonical_kinds"][-1] == "spectra.2d"
+    kinds = registry["canonical_kinds"]
+    assert kinds.index("spectra.2d") == kinds.index("electrochemistry.impedance") + 1
     promo = next(p for p in registry["promotions"] if p["kind"] == "spectra.2d")
     assert promo["status"] == "provisional"
 
