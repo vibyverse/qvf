@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_states_ref_unresolved.qvf",
+  "description": "A spectra.2d section whose metadata states_ref names a section that does not exist. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_REF_UNRESOLVED",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_x_quantity_not_incident.qvf",
+  "description": "A spectra.2d x axis of quantity 'emission_energy'; x is the incident energy. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

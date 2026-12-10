@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_axis_float32.qvf",
+  "description": "A spectra.2d section whose x axis is float32; the axes are float64. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

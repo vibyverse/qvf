@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_intensity_unknown.qvf",
+  "description": "A spectra.2d intensity 'counts'; a plane's intensities are arbitrary or normalized. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

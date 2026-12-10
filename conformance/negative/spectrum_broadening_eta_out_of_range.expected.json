@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_eta_out_of_range.qvf",
+  "description": "A pseudo_voigt broadening with eta 1.5; the Lorentzian fraction lies in [0, 1]. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

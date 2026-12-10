@@ -1,0 +1,54 @@
+{
+  "archive": "spectrum_sigma_profile.qvf",
+  "description": "The \u03c3-profile of a COSMO-type solvation model as a histogram in spectra.generic: 51 bins of width 0.001 e/\u00c5\u00b2 converted to C/m\u00b2 (x_units c_per_m2), with the cavity area per bin in \u00c5\u00b2 (y_units angstrom2). The areas are synthetic, two Gaussians (spec \u00a7 5.4).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.generic"
+  ],
+  "checks": [
+    {
+      "section": "sigma_profile",
+      "member": "spectrum",
+      "json_pointer": [
+        "sampling"
+      ],
+      "equals": "histogram"
+    },
+    {
+      "section": "sigma_profile",
+      "member": "spectrum",
+      "json_pointer": [
+        "y_units"
+      ],
+      "equals": "angstrom2"
+    },
+    {
+      "section": "sigma_profile",
+      "member": "spectrum",
+      "json_pointer": [
+        "x_units"
+      ],
+      "equals": "c_per_m2"
+    },
+    {
+      "section": "sigma_profile",
+      "member": "spectrum",
+      "json_pointer": [
+        "frequencies",
+        25
+      ],
+      "equals": 0.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "sigma_profile",
+      "member": "spectrum",
+      "json_pointer": [
+        "intensities",
+        19
+      ],
+      "equals": 18.0,
+      "tol": 1e-12
+    }
+  ]
+}

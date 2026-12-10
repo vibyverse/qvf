@@ -1,0 +1,79 @@
+{
+  "archive": "spectra_2d_emission_axis.qvf",
+  "description": "One RXES plane against the emitted photon energy, with a descending incident-energy axis and no component (the total), normalized intensities and a pseudo-Voigt line shape along the emission axis, and an emission cut at one incident energy in spectra.xes. The values are synthetic, Lorentzian times pseudo-Voigt (spec \u00a7 5.4).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.2d",
+    "spectra.xes"
+  ],
+  "checks": [
+    {
+      "section": "rxes",
+      "member": "metadata",
+      "json_pointer": [
+        "y_axis",
+        "quantity"
+      ],
+      "equals": "emission_energy"
+    },
+    {
+      "section": "rxes",
+      "member": "metadata",
+      "json_pointer": [
+        "intensity"
+      ],
+      "equals": "normalized"
+    },
+    {
+      "section": "rxes",
+      "member": "metadata",
+      "json_pointer": [
+        "y_axis",
+        "broadening",
+        "eta"
+      ],
+      "equals": 0.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "rxes",
+      "member": "x",
+      "binary_index": [
+        0
+      ],
+      "equals": 7116.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "rxes",
+      "member": "intensities",
+      "binary_index": [
+        6,
+        5
+      ],
+      "equals": 0.0509765625,
+      "tol": 1e-12
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        0,
+        "members",
+        "y",
+        "shape"
+      ],
+      "equals": [
+        16
+      ]
+    },
+    {
+      "section": "rxes_cut",
+      "member": "spectrum",
+      "json_pointer": [
+        "cut",
+        "plane_ref"
+      ],
+      "equals": "rxes"
+    }
+  ]
+}

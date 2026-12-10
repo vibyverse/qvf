@@ -1,0 +1,135 @@
+{
+  "archive": "spectra_2d_rixs_planes.qvf",
+  "description": "Three planes of one RIXS calculation, total, direct and interference (total minus direct, signed), as spectra.2d sections of one group: the incident energy along x and the energy transfer along y in eV, a 25 x 29 grid, the line shape applied along each axis and a shift of the incident axis. Two cuts name the total plane: a slice at an incident energy of 708 eV in spectra.generic, and the plane integrated over the energy transfer in spectra.xas. The values are synthetic: Lorentzian resonances times Gaussian final states, and a signed interference term (spec \u00a7 5.4).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.2d",
+    "spectra.generic",
+    "spectra.xas"
+  ],
+  "checks": [
+    {
+      "manifest_pointer": [
+        "sections",
+        0,
+        "component"
+      ],
+      "equals": "total"
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        2,
+        "component"
+      ],
+      "equals": "interference"
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        1,
+        "group"
+      ],
+      "equals": "Fe L3 RIXS"
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        0,
+        "members",
+        "intensities",
+        "shape"
+      ],
+      "equals": [
+        25,
+        29
+      ]
+    },
+    {
+      "section": "rixs_total",
+      "member": "metadata",
+      "json_pointer": [
+        "y_axis",
+        "quantity"
+      ],
+      "equals": "energy_transfer"
+    },
+    {
+      "section": "rixs_total",
+      "member": "metadata",
+      "json_pointer": [
+        "x_axis",
+        "energy_shift_ev"
+      ],
+      "equals": -2.5,
+      "tol": 1e-12
+    },
+    {
+      "section": "rixs_total",
+      "member": "metadata",
+      "json_pointer": [
+        "y_axis",
+        "broadening",
+        "type"
+      ],
+      "equals": "voigt"
+    },
+    {
+      "section": "rixs_total",
+      "member": "metadata",
+      "json_pointer": [
+        "xray",
+        "edge"
+      ],
+      "equals": "L3"
+    },
+    {
+      "section": "rixs_total",
+      "member": "x",
+      "binary_index": [
+        12
+      ],
+      "equals": 708.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "rixs_total",
+      "member": "intensities",
+      "binary_index": [
+        12,
+        12
+      ],
+      "equals": 0.7189189312,
+      "tol": 1e-12
+    },
+    {
+      "section": "rixs_interference",
+      "member": "intensities",
+      "binary_index": [
+        4,
+        12
+      ],
+      "equals": 0.0006005297,
+      "tol": 1e-12
+    },
+    {
+      "section": "cut_708",
+      "member": "spectrum",
+      "json_pointer": [
+        "cut",
+        "at_ev"
+      ],
+      "equals": 708.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "cut_integrated",
+      "member": "spectrum",
+      "json_pointer": [
+        "cut",
+        "type"
+      ],
+      "equals": "integrated"
+    }
+  ]
+}

@@ -397,6 +397,12 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
     "electrochemistry.impedance": KindInfo("electrochemistry.impedance", (
         RoleInfo("impedance", True, "json", (), None, None, "ElectrochemistryImpedancePayload", False),
     ), False),
+    "spectra.2d": KindInfo("spectra.2d", (
+        RoleInfo("metadata", True, "json", (), None, None, "Spectrum2DPayload", False),
+        RoleInfo("x", True, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("y", True, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("intensities", True, "binary", ("float64",), 2, 2, None, False),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -479,6 +485,7 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("pores.size_distribution", "distribution"): "PoresSizeDistributionPayload",
     ("electrochemistry.series", "series"): "ElectrochemistrySeriesPayload",
     ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
+    ("spectra.2d", "metadata"): "Spectrum2DPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -493,7 +500,7 @@ UNITS: Tuple[str, ...] = (
     "e_per_bohr4", "e_per_bohr5", "e_bohr", "e_bohr2", "debye_angstrom",
     "debye_angstrom2", "e2_bohr2_per_hartree", "e3_bohr3_per_hartree2",
     "c_per_m2", "states_per_ev", "angstrom4_per_amu", "esu2_cm2_e-40",
-    "l_per_mol_cm",
+    "l_per_mol_cm", "angstrom2",
 )
 #: The deprecated spellings a {value, units} object accepts
 #: ($defs/LegacyUnitName), in schema order.
@@ -581,10 +588,12 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "ElectrochemistryImpedancePayload", "ElectrochemistryReference",
     "ElectrochemistryConditions", "ElectrochemistryProcessing",
     "ElectrochemistrySource", "ElectrochemistryCalculation",
-    "ElectrochemistryNormalization", "ElectrochemistryFit", "SectionVendor",
-    "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
-    "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
-    "EnergyByMethod", "Extensions",
+    "ElectrochemistryNormalization", "ElectrochemistryFit", "SpectrumCut",
+    "SectionSpectra2D", "Spectrum2DAxisMember", "Spectrum2DIntensitiesMember",
+    "Spectrum2DPayload", "Spectrum2DBroadening", "SectionVendor", "Metadata",
+    "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry", "DipoleMoment",
+    "Constraints", "Energies", "EnergyComponents", "EnergyByMethod",
+    "Extensions",
 )
 #: The unit each key of a definition's ``units`` object is fixed to (the
 #: ``const`` entries of its ``units`` property, following ``allOf``

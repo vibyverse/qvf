@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_y_axis_no_quantity.qvf",
+  "description": "A spectra.2d y axis without quantity; the flag says whether y is the emission energy or the energy transfer. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

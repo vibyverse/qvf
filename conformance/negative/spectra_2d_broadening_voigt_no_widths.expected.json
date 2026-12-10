@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_broadening_voigt_no_widths.qvf",
+  "description": "A spectra.2d y-axis voigt broadening without its component widths. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -6929,6 +6929,263 @@ def build_ghosts_and_regions():
        "optimisation. Synthetic energies with a sum rule that holds.")
 
 
+def build_spectra_sampling_2d():
+    """spectrum_sampling_vibronic, spectrum_sigma_profile,
+    spectra_2d_rixs_planes, spectra_2d_emission_axis: the sampling, the
+    Voigt and pseudo-Voigt line shapes and the cut block of one-dimensional
+    spectra, the unit name angstrom2, and the kind spectra.2d (spec § 5.4).
+    Every number is synthetic and computed here from a stated closed-form
+    model: Gaussian, Lorentzian and pseudo-Voigt bands, a two-peak σ
+    histogram and Lorentzian resonances on a grid. The models generate
+    self-consistent fixtures; they are no claim about any molecule or
+    material, and no program wrote these files."""
+    def gauss(x, x0, fwhm):
+        s = fwhm / (2.0 * math.sqrt(2.0 * math.log(2.0)))
+        return math.exp(-0.5 * ((x - x0) / s) ** 2)
+
+    def lorentz(x, x0, fwhm):
+        g = 0.5 * fwhm
+        return g * g / ((x - x0) ** 2 + g * g)
+
+    def pseudo_voigt(x, x0, fwhm, eta):
+        return eta * lorentz(x, x0, fwhm) + (1.0 - eta) * gauss(x, x0, fwhm)
+
+    # --- a vibronic absorption band: three columns of one curve, the lines
+    # under it, and an emission curve --------------------------------------
+    lines = [(20000.0, 1.0), (21400.0, 0.62), (22800.0, 0.21),
+             (24200.0, 0.05)]
+    ht_lines = [(20000.0 + 400.0, 0.08), (21400.0 + 400.0, 0.06)]
+    eps_max, fwhm, eta = 12000.0, 900.0, 0.35
+    grid = [18000.0 + 100.0 * k for k in range(81)]   # cm-1, 18000 to 26000
+
+    def band(sticks, x):
+        return eps_max * sum(h * pseudo_voigt(x, x0, fwhm, eta)
+                             for x0, h in sticks)
+
+    fc = [round(band(lines, x), 6) for x in grid]
+    ht = [round(band(ht_lines, x), 6) for x in grid]
+    total = [round(a + b, 6) for a, b in zip(fc, ht)]
+    broadening = {"type": "pseudo_voigt", "fwhm": fwhm, "eta": eta}
+    w = QvfWriter(_PROGRAM, _VERSION, "vibronic spectrum (synthetic)")
+    for comp, values in (("total", total), ("fc", fc), ("ht", ht)):
+        sid = f"abs_{comp}"
+        w.add_spectrum("spectra.uvvis", payload={
+            "frequencies": grid, "intensities": values,
+            "x_units": "cm-1", "y_units": "l_per_mol_cm",
+            "sampling": "curve", "broadening": dict(broadening),
+            "temperature_k": 298.15}, section_id=sid,
+            label=f"absorption, {comp} (synthetic)", component=comp,
+            group="vibronic absorption")
+    w.add_spectrum("spectra.uvvis", payload={
+        "frequencies": [x for x, _ in lines],
+        "intensities": [round(eps_max * h, 6) for _, h in lines],
+        "x_units": "cm-1", "y_units": "l_per_mol_cm", "sampling": "lines",
+        "broadening": {"type": "voigt", "fwhm_gaussian": 700.0,
+                       "fwhm_lorentzian": 300.0, "units": "cm-1"},
+        "peaks": [{"x": x, "label": f"0-{n}"} for n, (x, _) in enumerate(lines)]},
+        section_id="abs_lines", label="absorption, lines (synthetic)",
+        group="vibronic absorption")
+    emission = [round(sum(h * gauss(x, 2 * 19600.0 - x0, 800.0)
+                          for x0, h in lines), 8) for x in grid]
+    w.add_spectrum("spectra.generic", payload={
+        "frequencies": grid[::-1], "intensities": emission[::-1],
+        "x_units": "cm-1", "y_units": "dimensionless", "sampling": "curve",
+        "broadening": {"type": "gaussian", "fwhm": 800.0}},
+        section_id="fluorescence", label="fluorescence, normalized (synthetic)")
+    _write("spectrum_sampling_vibronic", w, [
+        {"section": "abs_total", "member": "spectrum",
+         "json_pointer": ["sampling"], "equals": "curve"},
+        {"section": "abs_total", "member": "spectrum",
+         "json_pointer": ["broadening", "type"], "equals": "pseudo_voigt"},
+        {"section": "abs_total", "member": "spectrum",
+         "json_pointer": ["broadening", "eta"], "equals": eta, "tol": 1e-12},
+        {"section": "abs_total", "member": "spectrum",
+         "json_pointer": ["intensities", 20], "equals": total[20],
+         "tol": 1e-9},
+        {"section": "abs_ht", "member": "spectrum",
+         "json_pointer": ["intensities", 24], "equals": ht[24], "tol": 1e-9},
+        {"manifest_pointer": ["sections", 1, "component"], "equals": "fc"},
+        {"manifest_pointer": ["sections", 2, "group"],
+         "equals": "vibronic absorption"},
+        {"section": "abs_lines", "member": "spectrum",
+         "json_pointer": ["sampling"], "equals": "lines"},
+        {"section": "abs_lines", "member": "spectrum",
+         "json_pointer": ["broadening", "type"], "equals": "voigt"},
+        {"section": "abs_lines", "member": "spectrum",
+         "json_pointer": ["broadening", "fwhm_lorentzian"], "equals": 300.0,
+         "tol": 1e-12},
+        {"section": "fluorescence", "member": "spectrum",
+         "json_pointer": ["frequencies", 0], "equals": 26000.0, "tol": 1e-9},
+    ], "A vibronic absorption band written as sampled curves: the total, "
+       "Franck-Condon and Herzberg-Teller columns of one calculation as three "
+       "spectra.uvvis sections of one group, each named by its component, "
+       "with the pseudo-Voigt line shape already applied; the lines under "
+       "the band as a fourth section with sampling lines and a recommended "
+       "Voigt line shape; and a fluorescence curve, which has no kind of its "
+       "own, in spectra.generic with descending x values. The values are "
+       "synthetic, computed from pseudo-Voigt and Gaussian bands "
+       "(spec § 5.4).")
+
+    # --- a σ-profile ----------------------------------------------------
+    e_per_a2 = 16.02176634                       # C/m² per e/Å², exact
+    centres = [round(-0.025 + 0.001 * k, 3) for k in range(51)]   # e/Å²
+    areas = [round(18.0 * gauss(c, -0.006, 0.006)
+                   + 11.0 * gauss(c, 0.009, 0.005), 6) for c in centres]
+    sigma = [round(c * e_per_a2, 10) for c in centres]
+    w = QvfWriter(_PROGRAM, _VERSION, "sigma profile (synthetic)")
+    w.add_spectrum("spectra.generic", payload={
+        "frequencies": sigma, "intensities": areas,
+        "x_units": "c_per_m2", "y_units": "angstrom2",
+        "sampling": "histogram"},
+        section_id="sigma_profile", label="σ-profile (synthetic)")
+    _write("spectrum_sigma_profile", w, [
+        {"section": "sigma_profile", "member": "spectrum",
+         "json_pointer": ["sampling"], "equals": "histogram"},
+        {"section": "sigma_profile", "member": "spectrum",
+         "json_pointer": ["y_units"], "equals": "angstrom2"},
+        {"section": "sigma_profile", "member": "spectrum",
+         "json_pointer": ["x_units"], "equals": "c_per_m2"},
+        {"section": "sigma_profile", "member": "spectrum",
+         "json_pointer": ["frequencies", 25], "equals": sigma[25],
+         "tol": 1e-12},
+        {"section": "sigma_profile", "member": "spectrum",
+         "json_pointer": ["intensities", 19], "equals": areas[19],
+         "tol": 1e-12},
+    ], "The σ-profile of a COSMO-type solvation model as a histogram in "
+       "spectra.generic: 51 bins of width 0.001 e/Å² converted to C/m² "
+       "(x_units c_per_m2), with the cavity area per bin in Å² (y_units "
+       "angstrom2). The areas are synthetic, two Gaussians (spec § 5.4).")
+
+    # --- three RIXS planes against the energy transfer, and two cuts -----
+    x = [round(705.0 + 0.25 * k, 2) for k in range(25)]     # incident, eV
+    y = [round(-1.0 + 0.25 * k, 2) for k in range(29)]      # transfer, eV
+    resonances = [(708.0, 0.8), (709.5, 0.5)]               # eV, width
+    finals = [(0.0, 0.6, 1.0), (2.0, 0.6, 0.7), (4.0, 0.8, 0.4)]
+
+    def direct(xi, yj):
+        return sum(a * lorentz(xi, e, g) * gauss(yj, f, wf)
+                   for e, g in resonances for f, wf, a in finals)
+
+    def interference(xi, yj):
+        return (0.15 * math.sin(2.0 * (xi - 708.0)) * gauss(xi, 708.75, 2.0)
+                * gauss(yj, 2.0, 1.2))
+
+    d_plane = [[round(direct(a, b), 10) for b in y] for a in x]
+    i_plane = [[round(interference(a, b), 10) for b in y] for a in x]
+    t_plane = [[round(p + q, 10) for p, q in zip(r, s)]
+               for r, s in zip(d_plane, i_plane)]
+    common = dict(y_quantity="energy_transfer", intensity="arbitrary",
+                  technique="rixs", group="Fe L3 RIXS",
+                  x_broadening={"type": "lorentzian", "fwhm": 0.4},
+                  y_broadening={"type": "voigt", "fwhm_gaussian": 0.3,
+                                "fwhm_lorentzian": 0.2},
+                  x_shift_ev=-2.5, y_shift_ev=0.0,
+                  xray={"edge": "L3", "element": "Fe", "core_orbital": "2p3/2"})
+    w = QvfWriter(_PROGRAM, _VERSION, "RIXS planes (synthetic)")
+    for comp, plane in (("total", t_plane), ("direct", d_plane),
+                        ("interference", i_plane)):
+        w.add_spectrum_2d(x, y, np.array(plane), component=comp,
+                          section_id=f"rixs_{comp}",
+                          label=f"Fe L3 RIXS, {comp} (synthetic)", **common)
+    k = x.index(708.0)
+    w.add_spectrum("spectra.generic", payload={
+        "frequencies": y, "intensities": t_plane[k],
+        "x_units": "ev", "sampling": "curve",
+        "cut": {"plane_ref": "rixs_total", "fixed_axis": "x",
+                "type": "slice", "at_ev": 708.0}},
+        section_id="cut_708", label="energy-loss cut at 708 eV (synthetic)",
+        component="total", group="Fe L3 RIXS")
+    integrated = [round(sum(row) * 0.25, 10) for row in t_plane]
+    w.add_spectrum("spectra.xas", payload={
+        "frequencies": x, "intensities": integrated, "sampling": "curve",
+        "xray": {"edge": "L3", "element": "Fe", "intensity": "arbitrary"},
+        "cut": {"plane_ref": "rixs_total", "fixed_axis": "y",
+                "type": "integrated", "range_ev": [y[0], y[-1]]}},
+        section_id="cut_integrated",
+        label="integrated over the energy transfer (synthetic)",
+        component="total", group="Fe L3 RIXS")
+    _write("spectra_2d_rixs_planes", w, [
+        {"manifest_pointer": ["sections", 0, "component"], "equals": "total"},
+        {"manifest_pointer": ["sections", 2, "component"],
+         "equals": "interference"},
+        {"manifest_pointer": ["sections", 1, "group"], "equals": "Fe L3 RIXS"},
+        {"manifest_pointer": ["sections", 0, "members", "intensities",
+                              "shape"], "equals": [25, 29]},
+        {"section": "rixs_total", "member": "metadata",
+         "json_pointer": ["y_axis", "quantity"], "equals": "energy_transfer"},
+        {"section": "rixs_total", "member": "metadata",
+         "json_pointer": ["x_axis", "energy_shift_ev"], "equals": -2.5,
+         "tol": 1e-12},
+        {"section": "rixs_total", "member": "metadata",
+         "json_pointer": ["y_axis", "broadening", "type"], "equals": "voigt"},
+        {"section": "rixs_total", "member": "metadata",
+         "json_pointer": ["xray", "edge"], "equals": "L3"},
+        {"section": "rixs_total", "member": "x", "binary_index": [12],
+         "equals": 708.0, "tol": 1e-12},
+        {"section": "rixs_total", "member": "intensities",
+         "binary_index": [k, 12], "equals": t_plane[k][12], "tol": 1e-12},
+        {"section": "rixs_interference", "member": "intensities",
+         "binary_index": [4, 12], "equals": i_plane[4][12], "tol": 1e-12},
+        {"section": "cut_708", "member": "spectrum",
+         "json_pointer": ["cut", "at_ev"], "equals": 708.0, "tol": 1e-12},
+        {"section": "cut_integrated", "member": "spectrum",
+         "json_pointer": ["cut", "type"], "equals": "integrated"},
+    ], "Three planes of one RIXS calculation, total, direct and "
+       "interference (total minus direct, signed), as spectra.2d sections of "
+       "one group: the incident energy along x and the energy transfer along "
+       "y in eV, a 25 x 29 grid, the line shape applied along each axis and "
+       "a shift of the incident axis. Two cuts name the total plane: a slice "
+       "at an incident energy of 708 eV in spectra.generic, and the plane "
+       "integrated over the energy transfer in spectra.xas. The values are "
+       "synthetic: Lorentzian resonances times Gaussian final states, and a "
+       "signed interference term (spec § 5.4).")
+
+    # --- one plane against the emission energy, descending, no component --
+    xe = [round(7116.0 - 0.5 * k, 1) for k in range(9)]     # incident, eV
+    ye = [round(7040.0 + 1.0 * k, 1) for k in range(16)]    # emitted, eV
+    e_plane = [[round(lorentz(a, 7113.0, 1.5)
+                      * pseudo_voigt(b, 7048.0 - 0.2 * (7113.0 - a), 2.0, 0.5),
+                      10)
+                for b in ye] for a in xe]
+    w = QvfWriter(_PROGRAM, _VERSION, "RXES plane (synthetic)")
+    w.add_spectrum_2d(xe, ye, np.array(e_plane),
+                      y_quantity="emission_energy", intensity="normalized",
+                      technique="rxes",
+                      y_broadening={"type": "pseudo_voigt", "fwhm": 2.0,
+                                    "eta": 0.5},
+                      xray={"edge": "K", "element": "Fe"},
+                      temperature_k=10.0, section_id="rxes",
+                      label="Fe K RXES (synthetic)")
+    w.add_spectrum("spectra.xes", payload={
+        "frequencies": ye, "intensities": e_plane[6], "sampling": "curve",
+        "xray": {"edge": "K", "element": "Fe", "line": "Kα1",
+                 "intensity": "normalized"},
+        "cut": {"plane_ref": "rxes", "fixed_axis": "x", "type": "slice",
+                "at_ev": xe[6]}},
+        section_id="rxes_cut", label="emission at 7113 eV (synthetic)")
+    _write("spectra_2d_emission_axis", w, [
+        {"section": "rxes", "member": "metadata",
+         "json_pointer": ["y_axis", "quantity"], "equals": "emission_energy"},
+        {"section": "rxes", "member": "metadata",
+         "json_pointer": ["intensity"], "equals": "normalized"},
+        {"section": "rxes", "member": "metadata",
+         "json_pointer": ["y_axis", "broadening", "eta"], "equals": 0.5,
+         "tol": 1e-12},
+        {"section": "rxes", "member": "x", "binary_index": [0],
+         "equals": 7116.0, "tol": 1e-12},
+        {"section": "rxes", "member": "intensities", "binary_index": [6, 5],
+         "equals": e_plane[6][5], "tol": 1e-12},
+        {"manifest_pointer": ["sections", 0, "members", "y", "shape"],
+         "equals": [16]},
+        {"section": "rxes_cut", "member": "spectrum",
+         "json_pointer": ["cut", "plane_ref"], "equals": "rxes"},
+    ], "One RXES plane against the emitted photon energy, with a descending "
+       "incident-energy axis and no component (the total), normalized "
+       "intensities and a pseudo-Voigt line shape along the emission axis, "
+       "and an emission cut at one incident energy in spectra.xes. The "
+       "values are synthetic, Lorentzian times pseudo-Voigt (spec § 5.4).")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -6947,3 +7204,4 @@ if __name__ == "__main__":
     build_pores()
     build_electrochemistry()
     build_ghosts_and_regions()
+    build_spectra_sampling_2d()

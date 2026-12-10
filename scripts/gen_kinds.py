@@ -170,6 +170,8 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     # Electrochemistry (spec § 5.19)
     ("electrochemistry.series", "series"): "ElectrochemistrySeriesPayload",
     ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
+    # Two-dimensional spectra (spec § 5.4)
+    ("spectra.2d", "metadata"): "Spectrum2DPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 

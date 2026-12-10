@@ -54,6 +54,7 @@ from . import _electrochemistry
 from . import _kinds as qvf_kinds
 from . import _pores
 from . import _regions
+from . import _spectra
 
 
 def _find_schema() -> str:
@@ -2994,6 +2995,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
         docs: dict[str, Any] = {}   # parsed JSON members of this section, by role
         overlap_raw: Optional[bytes] = None   # wavefunction.gto overlap bytes
         energies_raw: Optional[bytes] = None   # trajectory-family energies member
+        plane_axes_raw: dict[str, bytes] = {}  # spectra.2d x and y members
         for role, m in members.items():
             mwhere = _pointer("sections", i, "members", role)
             if (not isinstance(m, dict) or "path" not in m
@@ -3117,6 +3119,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             if (kind in _TRAJECTORY_KINDS and role == "energies"
                     and fmt == "binary"):
                 energies_raw = raw
+            if (kind == _spectra.PLANE_KIND and role in ("x", "y")
+                    and fmt == "binary"):
+                plane_axes_raw[role] = raw
             if kind == "run.record" and role in ("input", "log"):
                 try:
                     raw.decode("utf-8")
@@ -3136,6 +3141,29 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for msg in _spectrum_payload_errors(sid, docs.get("spectrum")):
                 out.error("E_PAYLOAD_SCHEMA",
                           _pointer("sections", i, "members", "spectrum"), msg)
+            # Sampled curves and histograms (spec § 5.4).
+            for msg in _spectra.sampling_errors(sid, docs.get("spectrum")):
+                out.error("E_PAYLOAD_SCHEMA",
+                          _pointer("sections", i, "members", "spectrum"), msg)
+            # A cut names its plane (spec § 5.4).
+            for msg in _spectra.cut_errors(sid, docs.get("spectrum"),
+                                           kinds_by_id):
+                out.error("E_REF_UNRESOLVED",
+                          _pointer("sections", i, "members", "spectrum"), msg)
+
+        # Two-dimensional spectra: shape, axes and states (spec § 5.4).
+        if kind == _spectra.PLANE_KIND:
+            axes = {role: _float64_values(plane_axes_raw.get(role),
+                                          members.get(role)
+                                          if isinstance(members, dict) else None)
+                    for role in ("x", "y")}
+            for role, msg in _spectra.plane_errors(sid, members, axes):
+                out.error("E_MEMBER_MALFORMED",
+                          _pointer("sections", i, "members", role), msg)
+            for msg in _spectra.plane_states_errors(sid, docs.get("metadata"),
+                                                    kinds_by_id):
+                out.error("E_REF_UNRESOLVED",
+                          _pointer("sections", i, "members", "metadata"), msg)
 
         # Powder diffraction: one array length; one angle per line (spec § 5.17).
         for role in ("pattern", "reflections"):

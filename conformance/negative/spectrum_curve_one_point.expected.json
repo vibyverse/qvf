@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_curve_one_point.qvf",
+  "description": "A sampled curve with one point; a curve has at least two. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

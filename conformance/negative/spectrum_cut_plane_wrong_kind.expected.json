@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_plane_wrong_kind.qvf",
+  "description": "A spectrum whose cut.plane_ref names the structure section; a cut names a spectra.2d section (spec \u00a7 5.4).",
+  "expect": [
+    {
+      "code": "E_REF_UNRESOLVED",
+      "severity": "error"
+    }
+  ]
+}

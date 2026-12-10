@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_broadening_units.qvf",
+  "description": "A spectra.2d axis broadening with units; its widths are in eV, fixed by the kind. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

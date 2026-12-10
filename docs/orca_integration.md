@@ -156,6 +156,12 @@ the values are energies. If you write another unit (UV/Vis in nm, say), or a
 kind § 4.3 gives no unit (Raman, ECD, VCD), build the payload as a `qvf::Json`
 and declare it with `x_units` / `y_units`; the same object carries optional
 `peaks`, `broadening`, and the `raman` / `uvvis` blocks (`$defs/SpectrumPayload`).
+Write `sampling` too: `lines` for the sticks of a TDDFT or frequency
+calculation, `curve` for a broadened spectrum such as an ESD or `orca_mapspc`
+curve, with the line shape it applied (`voigt` with `fwhm_gaussian` and
+`fwhm_lorentzian`, or `pseudo_voigt` with `eta` and `fwhm`, all full widths).
+A RIXS plane is a `spectra.2d` section (provisional; spec § 5.4). The column
+layouts of these ORCA 7 files are not yet confirmed against real output.
 
 `spectra.nmr` is object-shaped — build it as a `qvf::Json` and use the JSON
 overload of `add_spectrum`. Its fields are typed by `$defs/NmrSpectrumPayload`

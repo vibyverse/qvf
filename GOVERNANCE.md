@@ -92,6 +92,168 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-10: Spectrum sampling, line shapes and two-dimensional spectra (#44, #48)
+
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#44 and #48). Asked "may I implement
+qvf#43–#49 and record them as accepted provisional kinds for a following
+qvf release?", the maintainer answered: "Yes, accept and implement". Two
+changes follow: optional fields of the released one-dimensional
+`$defs/SpectrumPayload` with one unit name (#44), and one new kind,
+`spectra.2d`, entered as provisional (#48). The open questions of both
+requests stay open for the provisional period; this record settles them
+as the proposer, conservatively and additively, and says how below. No
+release carries the changes yet: producers write them once a toolkit
+release includes them. **No `qvf_version` bump.**
+
+**#44: what a one-dimensional spectrum's points are.**
+
+1. `sampling` (optional): `lines` (each point a transition; `broadening`
+   recommends a display line shape), `curve` (the points sample a
+   continuous function; `broadening` is the line shape already applied,
+   and a consumer must not broaden again) or `histogram` (the content of
+   adjacent bins of one width centred at the x values; a consumer must not
+   broaden). A curve or a histogram has at least two points (schema) with
+   strictly monotonic x values, increasing or decreasing, and a
+   histogram's steps are equal within a relative 1e-6 of the first. The
+   validators check the order and the spacing as `E_PAYLOAD_SCHEMA`, as
+   they check the one-length rule.
+2. `broadening.type` gains `voigt` and `pseudo_voigt`, the names
+   `profile.function` of `diffraction.powder` uses (§ 5.17). `voigt`
+   requires `fwhm_gaussian` and `fwhm_lorentzian` (both > 0, allowed only
+   for `voigt`), with `fwhm` optional and informative; `pseudo_voigt` is
+   η L + (1 − η) G of one FWHM and requires `eta` (in [0, 1], allowed only
+   for `pseudo_voigt`) and `fwhm`. Every width is a FWHM; the spec gives
+   the conversions from a half width and from a Gaussian σ, and the
+   Olivero-Longbothum approximation of the total Voigt width as
+   information.
+3. The unit name `angstrom2` (area, 1 Å² = 10⁻²⁰ m²), appended to the
+   vocabulary of § 4.3, so a σ-profile can declare its y unit. Additive
+   under § 9 item 10.
+
+**#48: `spectra.2d`.** Binary members `x` (incident energy) and `y`
+(emission energy or energy transfer), float64 [n], and `intensities`
+float64 [n_x, n_y], row-major over (x, y); a strict JSON `metadata`
+payload, `$defs/Spectrum2DPayload`: `x_axis` (`quantity`
+`incident_energy`), `y_axis` (`quantity` `emission_energy` or
+`energy_transfer`, the flag the request asks for), each with
+`energy_shift_ev` and a strict `broadening` of the one-dimensional
+vocabulary in eV; `intensity` (`arbitrary` or `normalized`); the optional
+`technique` (`rixs`, `rxes`), `xray` (`$defs/XraySpectrumBlock` without its
+`intensity`), `states_ref` and `temperature_k`. The section field
+`component` is `total`, `direct` or `interference` (absent: `total`), and
+the planes of one calculation share `group`. All energies are in eV, fixed
+by the kind. Validators check the shape [len(x), len(y)] and that both axes
+are finite and strictly monotonic (`E_MEMBER_MALFORMED`), and that
+`states_ref` names an `excited_states` section (`E_REF_UNRESOLVED`).
+
+**Cuts.** A one-dimensional section that is a cut through a plane names it
+in an optional `cut` block of `SpectrumPayload`, `$defs/SpectrumCut`,
+strict: `plane_ref` (a `spectra.2d` section, checked as
+`E_REF_UNRESOLVED`), `fixed_axis` (`x` or `y`), `type` (`slice` at `at_ev`,
+or `integrated` over the fixed axis, with an optional `range_ev`). A cut
+along the emission energy is `spectra.xes`, along the incident energy
+`spectra.xas`, along the energy transfer `spectra.generic` in eV; all are
+`sampling: curve`.
+
+**Decisions taken as the proposer, and why.** Each choice keeps today's
+archives valid with their meaning and leaves the alternative open as a
+later additive change.
+
+* *Absent `sampling` (#44 question 1).* Not stated, for every kind, with no
+  default. A default of `lines` for IR, Raman and VCD would assign a
+  meaning to archives that never claimed one; some of them hold broadened
+  envelopes. The spec says so explicitly, and producers should write the
+  field.
+* *Non-uniform histograms (question 2).* Not carried: a histogram's bins
+  have one width, checked by the validators. `bin_edges` can be added
+  later without changing a valid archive; allowing non-uniform bins now
+  and forbidding them later could not.
+* *Several y columns (question 3).* One section per column, sharing
+  `group`, the section field `component` naming the column; the spec
+  recommends `total`, `fc`, `ht`, `order_1`, `order_2`, `x`, `y`, `z` and
+  leaves the field free text. No `series` field, so a consumer that knows
+  one column per section reads every new archive.
+* *Optical emission (question 4).* Fluorescence and phosphorescence go in
+  `spectra.generic` with a label naming the process. A `uvvis.process`
+  field would let an existing consumer, which ignores the field, draw an
+  emission spectrum as absorption. A kind or field for emission is left
+  for later.
+* *Energy-dependent widths (question 5).* No width model and no
+  `type: other`: such a curve is `sampling: curve` without widths (and may
+  describe its model in an `x_` key), which already stops a second
+  broadening.
+* *σ-profiles (question 6).* `spectra.generic` with `sampling: histogram`,
+  σ in `c_per_m2` (converted exactly from e/Å²), areas in `angstrom2`. No
+  kind of its own, and no `e_per_angstrom2`, which the request names as a
+  convenience only.
+* *The line-shape fields are refused outside their type.* `fwhm_gaussian`,
+  `fwhm_lorentzian` and `eta` were not defined before, so the restriction
+  rejects no archive that used them with a meaning; the request proposes it
+  for the two Voigt widths, and `eta` follows for symmetry.
+* *Binary members for planes (#48 question 1).* As `scan.surface` and
+  every other gridded member: planes hold 10⁴ to 10⁶ values.
+* *Cuts (question 2).* Separate one-dimensional sections with the `cut`
+  block, not a member of the plane: existing consumers of `spectra.xes`
+  and `spectra.xas` read them unchanged. The per-state contributions of
+  ORCA's cut files are further cut sections with labels; a
+  `contributions` member is left for later.
+* *Grids (question 3).* Non-uniform axes need nothing (they are stored
+  explicitly); a plane against the emission energy and one against the
+  energy transfer are two sections, each declaring its y quantity.
+* *Name (question 4).* `spectra.2d`, as the task and the request propose;
+  the x axis is fixed to the incident energy for now, so another use (2D
+  IR, 2D electronic spectra) is an additive widening of the quantity
+  enumerations.
+* *Units fixed in eV, no `cm-1` declaration.* One unit per axis needs no
+  declaration; a producer converts. A declared unit can be added later.
+* *`intensity` without cross sections.* A RIXS cross section is doubly
+  differential and its unit is not settled; `arbitrary` and `normalized`
+  cover the producers named.
+* *Group checks not added.* One plane per component in a group and
+  total = direct + interference are SHOULD rules, not checked: a warning
+  would need a new finding code, which is a separate decision.
+* *No new finding code.* Every new rule reports an existing code.
+
+**Unconfirmed (no real ORCA 7.0.0 file seen).** The mappings in § 5.4
+follow the ORCA manual as quoted in the requests. Not confirmed: the header
+line of an ESD `.spectrum` file with `UNIT NM` or `EV`; the column count
+of headerless `orca_mapspc` `.dat` and `.stk` files for modes other than
+ABS; the file names with several roots or laser energies; the `.sigmap`
+layout of COSMO-RS σ-profiles; the column layout of the RIXS plane files
+(x, y, I triples or a matrix); the header lines of the cut files; which
+axis each integrated cut file integrates over; and the units printed with
+the axis options. The format is defined without depending on any of them;
+a converter confirms them on a real file before it writes these fields.
+
+**Sources.** Voigt width approximation: J. J. Olivero, R. L. Longbothum,
+*J. Quant. Spectrosc. Radiat. Transfer* **17**, 233 (1977),
+doi:10.1016/0022-4073(77)90161-3. FWHM of a Gaussian, 2 √(2 ln 2) σ. The
+ORCA manual sections on the ESD module, `orca_mapspc` and RIXS, as cited in
+vibyverse/qvf#44 and #48.
+
+**Compatibility.** Additive: every archive that was valid stays valid with
+the same meaning (the new rules apply only to the new fields), and every
+frozen positive, negative and legacy archive keeps its verdict. Readers
+that do not know `spectra.2d` treat it by the unsupported-kind rules.
+Producers: Python `add_spectrum` checks `sampling`, the line shapes and
+`cut`, and gains `component` and `group`; `add_spectrum_2d(x, y,
+intensities, y_quantity=, intensity=, component=, …)` writes a plane; the
+generated typed kind `Spectra2D` in C++ and Rust, the generated C entry
+point `qvf_writer_add_spectra_2d` and its Fortran binding; the
+JavaScript writer through `addSection`, `addJson` and `addBinary`. The
+generator of the typed C++ kinds now keeps the common section fields out
+of a kind's own fields (only `spectra.2d` redefines one). Validators:
+Python, C++, JavaScript and Rust. The corpus gains
+`spectrum_sampling_vibronic.qvf`, `spectrum_sigma_profile.qvf`,
+`spectra_2d_rixs_planes.qvf` and `spectra_2d_emission_axis.qvf` with
+synthetic values, and the negative corpus 46 archives named
+`spectrum_*` and `spectra_2d_*`, one per rule.
+
+**Registry.** `spectra.2d` is appended to `canonical_kinds`, with
+`"status": "provisional"` in `promotions`. The changes enter
+`CHANGELOG.md` through their `changelog.d` fragment.
+
 ### 2026-12-10: Ghost atoms and named atom regions on `structure` (#43, #46)
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-10 under

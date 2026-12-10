@@ -3923,6 +3923,291 @@ def _():
             _err("E_MEMBER_MALFORMED"), None)
 
 
+# Spectrum sampling, line shapes and cuts, and spectra.2d (spec § 5.4).
+# Each one-dimensional case changes one thing in a valid sampled curve; each
+# spectra.2d case changes one thing in a valid plane.
+
+def _curve_ok() -> dict:
+    return {"frequencies": [400.0, 410.0, 420.0, 430.0],
+            "intensities": [0.1, 0.8, 0.5, 0.1],
+            "x_units": "nm", "y_units": "l_per_mol_cm",
+            "sampling": "curve",
+            "broadening": {"type": "gaussian", "fwhm": 12.0}}
+
+
+def _sampling_case(name: str, edit: Callable[[dict], Any], description: str,
+                   code: str = "E_PAYLOAD_SCHEMA",
+                   kind: str = "spectra.uvvis") -> None:
+    """Register the case ``name``: the valid curve after ``edit``."""
+    def build_case():
+        payload = _curve_ok()
+        edit(payload)
+        cut = payload.get("cut")
+        if isinstance(cut, dict) and cut.get("plane_ref") == "plane":
+            # A valid plane for the cut to name, so only the edit is wrong.
+            a = _plane_archive(_plane_meta_ok(), _PLANE_X, _PLANE_Y, _PLANE_I)
+            sid = kind.replace(".", "_")
+            path = f"{sid}/spectrum.json"
+            data = _json(payload)
+            a.add_section({"id": sid, "kind": kind, "members": {
+                "spectrum": json_member(path, data)}}, {path: data})
+        else:
+            a = _payload_case(kind, kind.replace(".", "_"), "spectrum", payload)
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+def _set(**changes: Any) -> Callable[[dict], None]:
+    return lambda p: p.update(changes)
+
+
+def _broaden(**b: Any) -> Callable[[dict], None]:
+    return lambda p: p.update(broadening=b)
+
+
+for _name, _change, _text in (
+    ("sampling_unknown", _set(sampling="envelope"),
+     "A spectrum with sampling 'envelope'; sampling is lines, curve or "
+     "histogram."),
+    ("curve_one_point", _set(frequencies=[410.0], intensities=[0.8]),
+     "A sampled curve with one point; a curve has at least two."),
+    ("curve_not_monotonic", _set(frequencies=[400.0, 420.0, 410.0, 430.0]),
+     "A sampled curve whose x values go up, down and up again; the points of "
+     "a curve are strictly monotonic."),
+    ("curve_repeated_x", _set(frequencies=[400.0, 410.0, 410.0, 430.0]),
+     "A sampled curve with the same x value twice; the points of a curve are "
+     "strictly monotonic."),
+    ("histogram_not_uniform",
+     _set(sampling="histogram", frequencies=[400.0, 410.0, 420.0, 435.0]),
+     "A histogram whose last bin is wider than the others; the bins of a "
+     "histogram have one width."),
+    ("histogram_not_monotonic",
+     _set(sampling="histogram", frequencies=[430.0, 420.0, 410.0, 420.0]),
+     "A histogram whose x values turn back; its bin centres are strictly "
+     "monotonic."),
+    ("broadening_type_unknown", _broaden(type="sinc", fwhm=12.0),
+     "A broadening of type 'sinc'; the line shapes are none, gaussian, "
+     "lorentzian, voigt and pseudo_voigt."),
+    ("broadening_voigt_no_lorentzian", _broaden(type="voigt",
+                                                 fwhm_gaussian=8.0),
+     "A voigt broadening without fwhm_lorentzian; a Voigt profile names both "
+     "component widths."),
+    ("broadening_voigt_no_widths", _broaden(type="voigt", fwhm=12.0),
+     "A voigt broadening with only a total fwhm; a Voigt profile names its "
+     "Gaussian and Lorentzian widths."),
+    ("broadening_pseudo_voigt_no_eta", _broaden(type="pseudo_voigt",
+                                                 fwhm=12.0),
+     "A pseudo_voigt broadening without eta; a pseudo-Voigt profile names its "
+     "Lorentzian fraction."),
+    ("broadening_pseudo_voigt_no_fwhm", _broaden(type="pseudo_voigt",
+                                                  eta=0.3),
+     "A pseudo_voigt broadening without fwhm; a pseudo-Voigt profile names "
+     "the width of its two components."),
+    ("broadening_eta_out_of_range", _broaden(type="pseudo_voigt", fwhm=12.0,
+                                             eta=1.5),
+     "A pseudo_voigt broadening with eta 1.5; the Lorentzian fraction lies in "
+     "[0, 1]."),
+    ("broadening_gaussian_with_component_width",
+     _broaden(type="gaussian", fwhm=12.0, fwhm_gaussian=12.0),
+     "A gaussian broadening with fwhm_gaussian; the component widths belong "
+     "to a voigt broadening only."),
+    ("broadening_lorentzian_with_eta", _broaden(type="lorentzian", fwhm=12.0,
+                                                eta=1.0),
+     "A lorentzian broadening with eta; the Lorentzian fraction belongs to a "
+     "pseudo_voigt broadening only."),
+    ("broadening_voigt_width_zero", _broaden(type="voigt", fwhm_gaussian=0.0,
+                                             fwhm_lorentzian=4.0),
+     "A voigt broadening with a Gaussian width of zero; widths are > 0."),
+    ("cut_plane_unresolved",
+     _set(cut={"plane_ref": "no_such_plane", "fixed_axis": "x",
+               "type": "slice", "at_ev": 708.0}),
+     "A spectrum whose cut names a plane that does not exist."),
+    ("cut_slice_no_energy",
+     _set(cut={"plane_ref": "plane", "fixed_axis": "x",
+               "type": "slice"}),
+     "A slice cut without at_ev; a slice names the energy it is taken at."),
+    ("cut_integrated_with_energy",
+     _set(cut={"plane_ref": "plane", "fixed_axis": "y",
+               "type": "integrated", "at_ev": 2.0}),
+     "An integrated cut with at_ev; an integrated cut has no single energy."),
+    ("cut_fixed_axis_unknown",
+     _set(cut={"plane_ref": "plane", "fixed_axis": "z",
+               "type": "integrated"}),
+     "A cut with fixed_axis 'z'; a plane has the axes x and y."),
+    ("cut_unknown_key",
+     _set(cut={"plane_ref": "plane", "fixed_axis": "x",
+               "type": "slice", "at_ev": 708.0, "width_ev": 0.1}),
+     "A cut with the unknown key 'width_ev'; the cut block is strict."),
+):
+    _sampling_case(f"spectrum_{_name}", _change, _text + " (spec § 5.4)",
+                   code=("E_REF_UNRESOLVED" if _name == "cut_plane_unresolved"
+                         else "E_PAYLOAD_SCHEMA"))
+
+
+@case("spectrum_cut_plane_wrong_kind")
+def _():
+    payload = _curve_ok()
+    payload["cut"] = {"plane_ref": "structure", "fixed_axis": "x",
+                      "type": "slice", "at_ev": 708.0}
+    a = _payload_case("spectra.xes", "spectra_xes", "spectrum", payload)
+    return (a.to_bytes(),
+            "A spectrum whose cut.plane_ref names the structure section; a cut "
+            "names a spectra.2d section (spec § 5.4).",
+            _err("E_REF_UNRESOLVED"), None)
+
+
+def _plane_meta_ok() -> dict:
+    return {"technique": "rixs",
+            "x_axis": {"quantity": "incident_energy"},
+            "y_axis": {"quantity": "energy_transfer",
+                       "broadening": {"type": "gaussian", "fwhm": 0.3}},
+            "intensity": "arbitrary",
+            "xray": {"edge": "L3", "element": "Fe"}}
+
+
+def _plane_archive(meta: dict, x: list, y: list, grid: list,
+                   *, x_dtype: str = "float64", shape: Optional[list] = None,
+                   component: Optional[str] = "total",
+                   drop: Optional[str] = None,
+                   extra_sections: Optional[Callable[[Archive], None]] = None
+                   ) -> Archive:
+    """A spectra.2d section ``plane`` with the given metadata and axes."""
+    a = base_archive()
+    if extra_sections is not None:
+        extra_sections(a)
+    files: dict[str, bytes] = {}
+    meta_bytes = _json(meta)
+    files["plane/metadata.json"] = meta_bytes
+    members = {"metadata": json_member("plane/metadata.json", meta_bytes)}
+    xb = struct.pack(f"<{len(x)}{'d' if x_dtype == 'float64' else 'f'}", *x)
+    yb = struct.pack(f"<{len(y)}d", *y)
+    flat = [v for row in grid for v in row]
+    ib = struct.pack(f"<{len(flat)}d", *flat)
+    for role, data, dtype, shp in (
+            ("x", xb, x_dtype, [len(x)]), ("y", yb, "float64", [len(y)]),
+            ("intensities", ib, "float64",
+             shape if shape is not None else [len(grid), len(grid[0])])):
+        path = f"plane/{role}.bin"
+        files[path] = data
+        members[role] = binary_member(path, data, dtype, shp)
+    if drop is not None:
+        del members[drop]
+        files.pop(f"plane/{drop}.bin", None)
+        files.pop(f"plane/{drop}.json", None)
+    section: dict = {"id": "plane", "kind": "spectra.2d"}
+    if component is not None:
+        section["component"] = component
+    section["members"] = members
+    a.add_section(section, files)
+    return a
+
+
+_PLANE_X = [706.0, 707.0, 708.0]
+_PLANE_Y = [0.0, 1.0, 2.0, 3.0]
+_PLANE_I = [[0.1, 0.2, 0.1, 0.0], [0.3, 0.9, 0.4, 0.1], [0.1, 0.3, 0.2, 0.0]]
+
+
+def _plane_case(name: str, description: str, code: str, *,
+                meta_edit: Optional[Callable[[dict], Any]] = None,
+                **kwargs: Any) -> None:
+    def build_case():
+        meta = _plane_meta_ok()
+        if meta_edit is not None:
+            meta_edit(meta)
+        args = {"x": _PLANE_X, "y": _PLANE_Y, "grid": _PLANE_I}
+        for key in ("x", "y", "grid"):
+            if key in kwargs:
+                args[key] = kwargs.pop(key)
+        a = _plane_archive(meta, args["x"], args["y"], args["grid"], **kwargs)
+        return (a.to_bytes(), description + " (spec § 5.4)", _err(code), None)
+    CASES[name] = build_case
+
+
+for _role in ("metadata", "x", "y", "intensities"):
+    _plane_case(f"spectra_2d_no_{_role}",
+                f"A spectra.2d section without its {_role} member; a plane "
+                f"has metadata, x, y and intensities.", "E_SCHEMA",
+                drop=_role)
+_plane_case("spectra_2d_intensities_shape_mismatch",
+            "A spectra.2d section whose intensities are [4, 3] while x has 3 "
+            "and y 4 values; intensities are [n_x, n_y].",
+            "E_MEMBER_MALFORMED",
+            grid=[[0.1, 0.3, 0.1], [0.2, 0.9, 0.3], [0.1, 0.4, 0.2],
+                  [0.0, 0.1, 0.0]])
+_plane_case("spectra_2d_intensities_rank",
+            "A spectra.2d section whose intensities are a flat [12] array; "
+            "intensities are a two-dimensional [n_x, n_y] grid.",
+            "E_SCHEMA", shape=[12])
+_plane_case("spectra_2d_axis_float32",
+            "A spectra.2d section whose x axis is float32; the axes are "
+            "float64.", "E_SCHEMA", x_dtype="float32")
+_plane_case("spectra_2d_x_not_monotonic",
+            "A spectra.2d section whose incident energies are 706, 708, 707 "
+            "eV; an axis is strictly monotonic.", "E_MEMBER_MALFORMED",
+            x=[706.0, 708.0, 707.0])
+_plane_case("spectra_2d_y_repeated",
+            "A spectra.2d section whose y axis holds 1 eV twice; an axis is "
+            "strictly monotonic.", "E_MEMBER_MALFORMED",
+            y=[0.0, 1.0, 1.0, 3.0])
+_plane_case("spectra_2d_y_not_finite",
+            "A spectra.2d section with a NaN on its y axis; the axis values "
+            "are finite.", "E_MEMBER_MALFORMED",
+            y=[0.0, 1.0, float("nan"), 3.0])
+_plane_case("spectra_2d_component_unknown",
+            "A spectra.2d section with component 'resonant'; a plane is the "
+            "total, direct or interference plane.", "E_SCHEMA",
+            component="resonant")
+_plane_case("spectra_2d_states_ref_unresolved",
+            "A spectra.2d section whose metadata states_ref names a section "
+            "that does not exist.", "E_REF_UNRESOLVED",
+            meta_edit=lambda m: m.update(states_ref="no_such_states"))
+for _name, _edit, _text in (
+    ("no_x_axis", lambda m: m.pop("x_axis"),
+     "A spectra.2d metadata without x_axis; a plane says what its axes are."),
+    ("no_y_axis", lambda m: m.pop("y_axis"),
+     "A spectra.2d metadata without y_axis; a plane says what its y axis is."),
+    ("no_intensity", lambda m: m.pop("intensity"),
+     "A spectra.2d metadata without intensity; a plane says what its "
+     "intensities are."),
+    ("intensity_unknown", lambda m: m.update(intensity="counts"),
+     "A spectra.2d intensity 'counts'; a plane's intensities are arbitrary "
+     "or normalized."),
+    ("x_quantity_not_incident",
+     lambda m: m["x_axis"].update(quantity="emission_energy"),
+     "A spectra.2d x axis of quantity 'emission_energy'; x is the incident "
+     "energy."),
+    ("y_quantity_unknown",
+     lambda m: m["y_axis"].update(quantity="incident_energy"),
+     "A spectra.2d y axis of quantity 'incident_energy'; y is the emission "
+     "energy or the energy transfer."),
+    ("y_axis_no_quantity", lambda m: m["y_axis"].pop("quantity"),
+     "A spectra.2d y axis without quantity; the flag says whether y is the "
+     "emission energy or the energy transfer."),
+    ("axis_units", lambda m: m["x_axis"].update(units="cm-1"),
+     "A spectra.2d x axis that declares units 'cm-1'; the axes are in eV, "
+     "fixed by the kind, and the axis object is strict."),
+    ("unknown_key", lambda m: m.update(contributions=[]),
+     "A spectra.2d metadata with the root key 'contributions'; the payload "
+     "is strict."),
+    ("technique_unknown", lambda m: m.update(technique="2dir"),
+     "A spectra.2d technique '2dir'; the techniques are rixs and rxes."),
+    ("broadening_voigt_no_widths",
+     lambda m: m["y_axis"].update(broadening={"type": "voigt", "fwhm": 0.3}),
+     "A spectra.2d y-axis voigt broadening without its component widths."),
+    ("broadening_units",
+     lambda m: m["y_axis"].update(broadening={"type": "gaussian", "fwhm": 0.3,
+                                              "units": "ev"}),
+     "A spectra.2d axis broadening with units; its widths are in eV, fixed "
+     "by the kind."),
+    ("xray_intensity",
+     lambda m: m["xray"].update(intensity="arbitrary"),
+     "A spectra.2d xray block with intensity; the payload's own intensity "
+     "says what the values are."),
+):
+    _plane_case(f"spectra_2d_{_name}", _text, "E_PAYLOAD_SCHEMA",
+                meta_edit=_edit)
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

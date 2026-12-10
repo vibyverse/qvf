@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_y_repeated.qvf",
+  "description": "A spectra.2d section whose y axis holds 1 eV twice; an axis is strictly monotonic. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

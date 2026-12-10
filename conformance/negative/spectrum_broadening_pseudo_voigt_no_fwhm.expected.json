@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_pseudo_voigt_no_fwhm.qvf",
+  "description": "A pseudo_voigt broadening without fwhm; a pseudo-Voigt profile names the width of its two components. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

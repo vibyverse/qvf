@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_voigt_width_zero.qvf",
+  "description": "A voigt broadening with a Gaussian width of zero; widths are > 0. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use qvf::kinds::{
     AnyKind, DiffractionPowder, DiffractionReflections, ElectrochemistryImpedance, ElectrochemistrySeries, ExcitedStates,
-    PoresNetwork, PoresSizeDistribution, PoresSummary, SpectraIR, SpectraNMR, Structure, Trajectory, VolumeDensity,
-    WavefunctionGTO,
+    PoresNetwork, PoresSizeDistribution, PoresSummary, Spectra2D, SpectraGeneric, SpectraIR, SpectraNMR, SpectraUVVis,
+    SpectraXAS, Structure, Trajectory, VolumeDensity, WavefunctionGTO,
 };
 use qvf::{validate_bytes, Code, Reader, Section, Severity, Source, TypedKind, ValidateOptions, Writer, WriterOptions};
 use serde_json::{Map, Value};
@@ -363,4 +363,40 @@ fn electrochemical_series_and_impedance_spectra() {
     let digitized: ElectrochemistryImpedance = r.get("impedance_digitized").unwrap();
     assert_eq!(digitized.impedance.perturbation.unwrap().amplitude_v, Some(None));
     assert_eq!(digitized.impedance.source.unwrap().digitized, Some(true));
+}
+
+/// Spectrum sampling, line shapes and two-dimensional spectra (spec § 5.4): the typed fields of a
+/// sampled curve, a histogram and a cut, and the typed `spectra.2d` plane.
+#[test]
+fn sampled_spectra_and_planes() {
+    let r = archive("spectrum_sampling_vibronic.qvf");
+    let total: SpectraUVVis = r.get("abs_total").unwrap();
+    assert_eq!(total.spectrum.sampling.as_deref(), Some("curve"));
+    assert_eq!(total.fields.component.as_deref(), Some("total"));
+    let b = total.spectrum.broadening.as_ref().unwrap();
+    assert_eq!((b.type_.as_str(), b.eta), ("pseudo_voigt", Some(0.35)));
+    let lines: SpectraUVVis = r.get("abs_lines").unwrap();
+    let v = lines.spectrum.broadening.as_ref().unwrap();
+    assert_eq!((v.type_.as_str(), v.fwhm_gaussian, v.fwhm_lorentzian), ("voigt", Some(700.0), Some(300.0)));
+
+    let sigma: SpectraGeneric = archive("spectrum_sigma_profile.qvf").get("sigma_profile").unwrap();
+    assert_eq!(sigma.spectrum.sampling.as_deref(), Some("histogram"));
+    assert_eq!(sigma.spectrum.y_units.as_deref(), Some("angstrom2"));
+
+    let r = archive("spectra_2d_rixs_planes.qvf");
+    assert_eq!(Spectra2D::KIND, "spectra.2d");
+    let plane: Spectra2D = r.get("rixs_interference").unwrap();
+    assert_eq!(plane.fields.component.as_deref(), Some("interference"));
+    assert_eq!(plane.metadata.y_axis.quantity, "energy_transfer");
+    assert_eq!(plane.metadata.x_axis.energy_shift_ev, Some(-2.5));
+    assert_eq!(plane.intensities.shape, vec![plane.x.shape[0], plane.y.shape[0]]);
+    assert!(plane.intensities.to_f64_vec().iter().any(|v| *v < 0.0)); // signed
+    let total: Spectra2D = r.get("rixs_total").unwrap();
+    let direct: Spectra2D = r.get("rixs_direct").unwrap();
+    let (t, d, i) = (total.intensities.to_f64_vec(), direct.intensities.to_f64_vec(), plane.intensities.to_f64_vec());
+    assert!(t.iter().zip(&d).zip(&i).all(|((t, d), i)| (t - d - i).abs() < 1e-9));
+    let cut: SpectraXAS = r.get("cut_integrated").unwrap();
+    let c = cut.spectrum.cut.as_ref().unwrap();
+    assert_eq!((c.plane_ref.as_str(), c.fixed_axis.as_str(), c.type_.as_str()), ("rixs_total", "y", "integrated"));
+    assert_eq!(c.at_ev, None);
 }

@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_voigt_no_widths.qvf",
+  "description": "A voigt broadening with only a total fwhm; a Voigt profile names its Gaussian and Lorentzian widths. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

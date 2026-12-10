@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_component_unknown.qvf",
+  "description": "A spectra.2d section with component 'resonant'; a plane is the total, direct or interference plane. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

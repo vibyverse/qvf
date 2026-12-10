@@ -489,6 +489,90 @@ fn spectrum_payload_errors(sid: &str, payload: Option<&Value>) -> Vec<String> {
     errors
 }
 
+/// Relative tolerance of the equal-width rule of a histogram (spec § 5.4).
+const HISTOGRAM_SPACING_RTOL: f64 = 1e-6;
+
+/// Why `v` is not strictly monotonic (increasing or decreasing); `None` when it is.
+fn monotonic_problem(v: &[f64]) -> Option<String> {
+    if v.len() < 2 {
+        return None;
+    }
+    let rising = v[1] > v[0];
+    for k in 1..v.len() {
+        let step = v[k] - v[k - 1];
+        if step == 0.0 || (step > 0.0) != rising {
+            let order = if rising { "increasing" } else { "decreasing" };
+            return Some(format!("entries {} and {k} break the strictly {order} order", k - 1));
+        }
+    }
+    None
+}
+
+/// A 1-D spectrum with `sampling` `curve` or `histogram` has strictly monotonic `frequencies`,
+/// and the steps of a histogram are equal within a relative `HISTOGRAM_SPACING_RTOL` of the
+/// first (spec § 5.4). Mirrors python/qvf/_spectra.py.
+fn spectrum_sampling_errors(sid: &str, payload: Option<&Value>) -> Vec<String> {
+    let Some(p) = as_obj(payload) else { return vec![] };
+    let mode = match p.get("sampling").and_then(Value::as_str) {
+        Some(m @ ("curve" | "histogram")) => m,
+        _ => return vec![],
+    };
+    let Some(arr) = p.get("frequencies").and_then(Value::as_array) else { return vec![] };
+    let Some(v) = arr.iter().map(|x| x.as_f64().filter(|x| x.is_finite())).collect::<Option<Vec<f64>>>() else {
+        return vec![];
+    };
+    let sec = format!("section {}: spectrum", quote(sid));
+    if let Some(problem) = monotonic_problem(&v) {
+        return vec![format!("{sec} with sampling {} needs strictly monotonic frequencies; {problem} (spec § 5.4)", quote(mode))];
+    }
+    if mode == "histogram" && v.len() >= 3 {
+        let width = v[1] - v[0];
+        for k in 2..v.len() {
+            let step = v[k] - v[k - 1];
+            if (step - width).abs() > HISTOGRAM_SPACING_RTOL * width.abs() {
+                return vec![format!(
+                    "{sec} with sampling 'histogram' needs bins of one width within a relative 1e-06; the step from entry {} to {k} differs from the first bin width (spec § 5.4)",
+                    k - 1
+                )];
+            }
+        }
+    }
+    vec![]
+}
+
+/// The shape and axis rules of a `spectra.2d` section (spec § 5.4), as `(role, message)`:
+/// `intensities` is `[n_x, n_y]` with the extents of `x` and `y` (ranks are left to the schema),
+/// and the values of each axis, when read, are finite and strictly monotonic.
+fn plane_errors(sid: &str, members: &Obj, binaries: &HashMap<String, Vec<u8>>) -> Vec<(&'static str, String)> {
+    let mut errors = Vec::new();
+    let sec = format!("section {}: ", quote(sid));
+    if let (Some(sx), Some(sy), Some(si)) =
+        (shape_of(members.get("x")), shape_of(members.get("y")), shape_of(members.get("intensities")))
+    {
+        if sx.len() == 1 && sy.len() == 1 && si.len() == 2 && (si[0] != sx[0] || si[1] != sy[0]) {
+            errors.push((
+                "intensities",
+                format!(
+                    "{sec}intensities shape {} is not [n_x, n_y] = {}, the lengths of x and y (spec § 5.4)",
+                    show_vec(&si),
+                    show_vec(&[sx[0], sy[0]])
+                ),
+            ));
+        }
+    }
+    for role in ["x", "y"] {
+        let Some(v) = float64_values(binaries.get(&format!("plane:{role}")), members.get(role)) else { continue };
+        if let Some(bad) = v.iter().position(|x| !x.is_finite()) {
+            errors.push((role, format!("{sec}{role}[{bad}] is not finite; the axis values are finite (spec § 5.4)")));
+            continue;
+        }
+        if let Some(problem) = monotonic_problem(&v) {
+            errors.push((role, format!("{sec}{role} is not strictly monotonic; {problem} (spec § 5.4)")));
+        }
+    }
+    errors
+}
+
 /// The rules of the powder diffraction payloads that their definitions cannot express
 /// (spec § 5.17), as `(role, message)`: `x`, `intensities` and, when present, `uncertainties`
 /// of a `diffraction.powder` pattern have one shared length, and a `diffraction.reflections`
@@ -3280,6 +3364,49 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
             for msg in spectrum_payload_errors(sid, docs.get("spectrum")) {
                 out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "spectrum"), msg);
             }
+            // Sampled curves and histograms (spec § 5.4).
+            for msg in spectrum_sampling_errors(sid, docs.get("spectrum")) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "spectrum"), msg);
+            }
+        }
+        // A cut names its plane (spec § 5.4).
+        if level >= Level::References && is_spectrum_1d(kind) {
+            if let Some(cut) = as_obj(docs.get("spectrum")).and_then(|p| as_obj(p.get("cut"))) {
+                if let Some(r) = cut.get("plane_ref") {
+                    if str_of(Some(r)).and_then(|x| kinds_by_id.get(x)).map(String::as_str) != Some("spectra.2d") {
+                        out.push(
+                            Code::E_REF_UNRESOLVED,
+                            member_pointer(i, "spectrum"),
+                            format!(
+                                "section {}: spectrum cut.plane_ref {} does not name a spectra.2d section (spec § 5.4)",
+                                quote(sid),
+                                show(Some(r))
+                            ),
+                        );
+                    }
+                }
+            }
+        }
+        // Two-dimensional spectra: shape, axes and states (spec § 5.4).
+        if level >= Level::Semantics && kind == "spectra.2d" {
+            for (role, msg) in plane_errors(sid, members, &binaries) {
+                out.push(Code::E_MEMBER_MALFORMED, member_pointer(i, role), msg);
+            }
+        }
+        if level >= Level::References && kind == "spectra.2d" {
+            if let Some(r) = as_obj(docs.get("metadata")).and_then(|m| m.get("states_ref")) {
+                if str_of(Some(r)).and_then(|x| kinds_by_id.get(x)).map(String::as_str) != Some("excited_states") {
+                    out.push(
+                        Code::E_REF_UNRESOLVED,
+                        member_pointer(i, "metadata"),
+                        format!(
+                            "section {}: metadata states_ref {} does not name an excited_states section (spec § 5.4)",
+                            quote(sid),
+                            show(Some(r))
+                        ),
+                    );
+                }
+            }
         }
         if level >= Level::Semantics {
             for (role, msg) in diffraction_payload_errors(sid, kind, &docs) {
@@ -3860,6 +3987,9 @@ fn check_payload(c: &PayloadContext, docs: &mut Docs, binaries: &mut HashMap<Str
 
     if is_trajectory_kind(kind) && role == "energies" && fmt == "binary" {
         binaries.insert(role.to_string(), bytes.clone());
+    }
+    if kind == "spectra.2d" && (role == "x" || role == "y") && fmt == "binary" {
+        binaries.insert(format!("plane:{role}"), bytes.clone());
     }
     if kind == "run.record" && (role == "input" || role == "log") && decode_utf8(&bytes).is_err() {
         out.push(Code::E_UTF8, mwhere, format!("member {}: run.record {role} must decode as UTF-8", quote(mpath)));

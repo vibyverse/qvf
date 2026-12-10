@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_unknown_key.qvf",
+  "description": "A spectra.2d metadata with the root key 'contributions'; the payload is strict. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_y_quantity_unknown.qvf",
+  "description": "A spectra.2d y axis of quantity 'incident_energy'; y is the emission energy or the energy transfer. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

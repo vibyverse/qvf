@@ -115,6 +115,47 @@ int main(int argc, char** argv) {
             refused=throws([&]{cw.add(cross);});
             check(refused || !Reader::from_bytes(cw.to_bytes()).validate().ok,"cross sections carry no y_units");
         }
+        // Sampled spectra and a spectra.2d plane (QVF spec § 5.4) through the typed kinds.
+        {
+            Writer pw({"facade-test","1","spectra.2d"}); pw.set_auto_metadata(false);
+            kinds::Spectra2D plane; plane.id="plane"; plane.component="interference";
+            plane.group="rixs";
+            plane.metadata.x_axis.quantity="incident_energy";
+            plane.metadata.y_axis.quantity="energy_transfer";
+            kinds::Spectrum2DBroadening voigt; voigt.type="voigt";
+            voigt.fwhm_gaussian=0.3; voigt.fwhm_lorentzian=0.2;
+            plane.metadata.y_axis.broadening=voigt;
+            plane.metadata.intensity="arbitrary";
+            plane.x=tensor_f64({706.0,707.0,708.0},{3});
+            plane.y=tensor_f64({0.0,1.0,2.0,3.0},{4});
+            plane.intensities=tensor_f64({0.1,-0.2,0.1,0.0, 0.3,0.9,-0.4,0.1, 0.1,0.3,0.2,0.0},{3,4});
+            pw.add(plane);
+            kinds::SpectraGeneric cut; cut.id="cut"; cut.group="rixs";
+            cut.spectrum.frequencies={0.0,1.0,2.0,3.0}; cut.spectrum.intensities={0.3,0.9,-0.4,0.1};
+            cut.spectrum.x_units="ev"; cut.spectrum.sampling="curve";
+            kinds::SpectrumCut c; c.plane_ref="plane"; c.fixed_axis="x"; c.type="slice"; c.at_ev=707.0;
+            cut.spectrum.cut=c; pw.add(cut);
+            auto pr=Reader::from_bytes(pw.to_bytes());
+            check(pr.validate().ok,"typed spectra.2d archive validates");
+            auto back=pr.get<kinds::Spectra2D>("plane");
+            check(back.component && *back.component=="interference" &&
+                  back.metadata.y_axis.quantity=="energy_transfer" &&
+                  back.metadata.y_axis.broadening && back.metadata.y_axis.broadening->fwhm_lorentzian &&
+                  *back.metadata.y_axis.broadening->fwhm_lorentzian==0.2 &&
+                  back.intensities.view().shape==std::vector<int64_t>{3,4},
+                  "typed spectra.2d round trip");
+            auto cback=pr.get<kinds::SpectraGeneric>("cut");
+            check(cback.spectrum.sampling && *cback.spectrum.sampling=="curve" && cback.spectrum.cut &&
+                  cback.spectrum.cut->at_ev && *cback.spectrum.cut->at_ev==707.0,"typed cut round trip");
+            // A curve whose x values turn back, and an axis that is not monotonic.
+            Writer bw({"facade-test","1","spectra.2d"}); bw.set_auto_metadata(false);
+            kinds::Spectra2D bad=plane; bad.x=tensor_f64({706.0,708.0,707.0},{3}); bw.add(bad);
+            kinds::SpectraGeneric back_cut=cut; back_cut.spectrum.frequencies={0.0,2.0,1.0,3.0}; bw.add(back_cut);
+            auto report=Reader::from_bytes(bw.to_bytes()).validate();
+            std::set<std::string> got; for(const auto& f: report.findings) got.insert(f.code);
+            check(!report.ok && got==std::set<std::string>{"E_MEMBER_MALFORMED","E_PAYLOAD_SCHEMA"},
+                  "sampling order and plane axis rules");
+        }
         // Powder diffraction (QVF spec § 5.17) through the typed kinds.
         {
             Writer dw({"facade-test","1","diffraction"}); dw.set_auto_metadata(false); dw.add(structure());

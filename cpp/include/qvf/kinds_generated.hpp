@@ -434,6 +434,13 @@ inline constexpr RoleInfo kRoles65[] = {
 inline constexpr RoleInfo kRoles66[] = {
     {"impedance", true, Format::Json, nullptr, 0, -1, -1, "ElectrochemistryImpedancePayload", false},
 };
+// spectra.2d ($defs/SectionSpectra2D)
+inline constexpr RoleInfo kRoles67[] = {
+    {"metadata", true, Format::Json, nullptr, 0, -1, -1, "Spectrum2DPayload", false},
+    {"x", true, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"y", true, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"intensities", true, Format::Binary, kDtypes1, 1, 2, 2, "", false},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -505,8 +512,9 @@ inline constexpr KindInfo kKindInfos[] = {
     {"pores.size_distribution", tables::kRoles64, 1, false},
     {"electrochemistry.series", tables::kRoles65, 1, false},
     {"electrochemistry.impedance", tables::kRoles66, 1, false},
+    {"spectra.2d", tables::kRoles67, 4, false},
 };
-inline constexpr std::size_t kKindCount = 67;
+inline constexpr std::size_t kKindCount = 68;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -524,7 +532,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "properties.elastic", "properties.dielectric", "reaction.scheme", "preview", "spectra.xas",
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
     "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
-    "electrochemistry.series", "electrochemistry.impedance",
+    "electrochemistry.series", "electrochemistry.impedance", "spectra.2d",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -620,6 +628,7 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"pores.size_distribution", "distribution", "PoresSizeDistributionPayload"},
     {"electrochemistry.series", "series", "ElectrochemistrySeriesPayload"},
     {"electrochemistry.impedance", "impedance", "ElectrochemistryImpedancePayload"},
+    {"spectra.2d", "metadata", "Spectrum2DPayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 
@@ -683,9 +692,10 @@ enum class Unit {
     Angstrom4PerAmu,                    // angstrom4_per_amu
     Esu2Centimeter2E40,                 // esu2_cm2_e-40
     LiterPerMoleCentimeter,             // l_per_mol_cm
+    Angstrom2,                          // angstrom2
 };
 
-inline constexpr std::size_t kUnitCount = 48;
+inline constexpr std::size_t kUnitCount = 49;
 
 // Unit names, indexed by Unit.
 inline constexpr std::string_view kUnitNames[kUnitCount] = {
@@ -696,7 +706,7 @@ inline constexpr std::string_view kUnitNames[kUnitCount] = {
     "hartree_per_e", "hartree_per_e_bohr", "e_per_bohr3", "e_per_bohr4", "e_per_bohr5",
     "e_bohr", "e_bohr2", "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
     "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev", "angstrom4_per_amu", "esu2_cm2_e-40",
-    "l_per_mol_cm",
+    "l_per_mol_cm", "angstrom2",
 };
 
 // The deprecated spellings a {value, units} object still accepts

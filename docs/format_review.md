@@ -88,6 +88,7 @@ packaging, Fortran/platform qualification and fuzzing remain in the
 | Non-collinear magnetic moments | ✅ | `atom_properties` vector roles (P10, WP-24) |
 | Pore analysis: diameters, volumes and areas, pore network, size distribution | ✅ | `pores.summary`, `pores.network`, `pores.size_distribution`, provisional; accepted as provisional 2026-12-09 (#39), not yet released |
 | Electrochemical series (voltammograms, polarisation curves, transients, potentials against pH) and impedance spectra | ✅ | `electrochemistry.series`, `electrochemistry.impedance`, provisional; proposed 2026-12-09 (#33), not yet accepted or released |
+| Sampled curves, histograms and Voigt line shapes of 1-D spectra; two-dimensional spectra (RIXS planes) | ✅ | `sampling`, `broadening` `voigt` / `pseudo_voigt`, `cut` on `SpectrumPayload`; `spectra.2d`, provisional; accepted 2026-12-10 (#44, #48), not yet released |
 | **Provenance and container** | | |
 | Source, provenance, citations, run record, job spec | ✅ | |
 | FAIR metadata (title, authors, DOI, licence, uuid, created) | ✅ | root `metadata` (P03, WP-20) |

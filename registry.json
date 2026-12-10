@@ -108,7 +108,8 @@
     "pores.network",
     "pores.size_distribution",
     "electrochemistry.series",
-    "electrochemistry.impedance"
+    "electrochemistry.impedance",
+    "spectra.2d"
   ],
   "reserved_kinds": [
     "volume.orbital_projection",
@@ -148,6 +149,13 @@
     }
   ],
   "promotions": [
+    {
+      "kind": "spectra.2d",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Accepted as provisional by maintainer decision of 2026-12-10 (GOVERNANCE.md, record of 2026-12-10 on spectrum sampling, line shapes and two-dimensional spectra, vibyverse/qvf#48; Change process: clear ecosystem need + reference consumer). A spectrum over two energy axes, such as a RIXS plane: binary float64 members x (incident energy) and y (emission energy or energy transfer, as metadata.y_axis.quantity says), both in eV, strictly monotonic and finite, and intensities [n_x, n_y] row-major over (x, y); a strict JSON metadata payload with the axis quantities, the shift and the line shape already applied along each axis, the intensity convention (arbitrary or normalized), the X-ray core level and the excited states; the section field component names the plane (total, direct or interference, the last signed). One-dimensional cuts are separate spectra that name their plane through cut.plane_ref."
+    },
     {
       "kind": "electrochemistry.series",
       "from": null,

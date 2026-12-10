@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_unknown_key.qvf",
+  "description": "A cut with the unknown key 'width_ev'; the cut block is strict. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

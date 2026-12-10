@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_intensities_rank.qvf",
+  "description": "A spectra.2d section whose intensities are a flat [12] array; intensities are a two-dimensional [n_x, n_y] grid. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

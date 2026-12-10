@@ -172,7 +172,8 @@
         "e_per_bohr3", "e_per_bohr4", "e_per_bohr5", "e_bohr", "e_bohr2",
         "debye_angstrom", "debye_angstrom2", "e2_bohr2_per_hartree",
         "e3_bohr3_per_hartree2", "c_per_m2", "states_per_ev",
-        "angstrom4_per_amu", "esu2_cm2_e-40", "l_per_mol_cm"
+        "angstrom4_per_amu", "esu2_cm2_e-40", "l_per_mol_cm",
+        "angstrom2"
       ],
       "description": "A unit name of the QVF unit vocabulary, the controlled list of unit strings in QVF spec § 4.3 (Units and numeric conventions), which lists the same names in the same order with the quantity and definition of each. Names are case-sensitive. The compound names after `dimensionless` follow the spelling rule of QVF spec § 4.3 (Units and numeric conventions): they join unit names with `_`, put the denominator after one `_per_`, write a power as a trailing digit and a lone reciprocal as `-1`; each is one closed name, not an expression to parse. Every `units` object, `x_units`, `y_units` and `broadening.units` of a member payload, and the `units` of a {value, units} object, names its unit with one of these."
     },
@@ -412,6 +413,7 @@
         { "$ref": "#/$defs/SectionPoresSizeDistribution" },
         { "$ref": "#/$defs/SectionElectrochemistrySeries" },
         { "$ref": "#/$defs/SectionElectrochemistryImpedance" },
+        { "$ref": "#/$defs/SectionSpectra2D" },
         { "$ref": "#/$defs/SectionPropertiesElectric" },
         { "$ref": "#/$defs/SectionPropertiesElastic" },
         { "$ref": "#/$defs/SectionPropertiesDielectric" },
@@ -2112,19 +2114,60 @@
         "broadening": {
           "type": "object",
           "required": ["type"],
-          "description": "The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply.",
+          "description": "The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply. With `sampling` `curve` or `histogram` it is the shape already applied; with `lines` a recommendation for display; see QVF spec § 5.4 (Spectra). `voigt` requires `fwhm_gaussian` and `fwhm_lorentzian`, `pseudo_voigt` requires `eta` and `fwhm`; `fwhm_gaussian` and `fwhm_lorentzian` are allowed only with `voigt`, `eta` only with `pseudo_voigt`.",
           "properties": {
-            "type": { "enum": ["none", "gaussian", "lorentzian"] },
+            "type": {
+              "enum": ["none", "gaussian", "lorentzian", "voigt", "pseudo_voigt"],
+              "description": "The line shape. `voigt` is the convolution of a Gaussian of FWHM `fwhm_gaussian` with a Lorentzian of FWHM `fwhm_lorentzian`; `pseudo_voigt` is η L + (1 − η) G, a Lorentzian and a Gaussian of the same FWHM `fwhm`, as the `profile.function` of `diffraction.powder` names them."
+            },
             "fwhm": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "Full width at half maximum of the line shape."
+              "description": "Full width at half maximum of the line shape. REQUIRED for `pseudo_voigt`, where both components have this width; for `voigt` optional and informative, the total width of the convolution."
+            },
+            "fwhm_gaussian": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Full width at half maximum of the Gaussian component of a `voigt` line shape. REQUIRED for `voigt` and allowed only there."
+            },
+            "fwhm_lorentzian": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Full width at half maximum of the Lorentzian component of a `voigt` line shape. REQUIRED for `voigt` and allowed only there."
+            },
+            "eta": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Lorentzian fraction η of a `pseudo_voigt` line shape, η L + (1 − η) G. REQUIRED for `pseudo_voigt` and allowed only there."
             },
             "units": {
               "$ref": "#/$defs/UnitName",
-              "description": "Unit name of `fwhm`. Absent means the unit of the x axis."
+              "description": "Unit name of `fwhm`, `fwhm_gaussian` and `fwhm_lorentzian`. Absent means the unit of the x axis."
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": { "required": ["type"], "properties": { "type": { "const": "voigt" } } },
+              "then": { "required": ["fwhm_gaussian", "fwhm_lorentzian"] },
+              "else": { "not": { "anyOf": [ { "required": ["fwhm_gaussian"] }, { "required": ["fwhm_lorentzian"] } ] } },
+              "description": "A Voigt line shape names both component widths, and only a Voigt line shape has them."
+            },
+            {
+              "if": { "required": ["type"], "properties": { "type": { "const": "pseudo_voigt" } } },
+              "then": { "required": ["eta", "fwhm"] },
+              "else": { "not": { "required": ["eta"] } },
+              "description": "A pseudo-Voigt line shape names its Lorentzian fraction and its width, and only a pseudo-Voigt line shape has a Lorentzian fraction."
+            }
+          ]
+        },
+        "sampling": {
+          "enum": ["lines", "curve", "histogram"],
+          "description": "What the points are. `lines`: each point is one transition (a stick), and `broadening` is a recommendation for display. `curve`: the points sample a continuous function, and `broadening` is the line shape already applied; a consumer MUST NOT broaden the points again. `histogram`: each point is the content of a bin centred at its x value, the bins adjacent and of equal width; a consumer MUST NOT broaden the points. With `curve` or `histogram`, `frequencies` has at least two entries and is strictly monotonic, and a histogram's spacing is uniform within a relative 1e-6. Absent means not stated: the archive keeps the meaning it had before this field existed, and a consumer keeps its own reading; see QVF spec § 5.4 (Spectra)."
+        },
+        "cut": {
+          "$ref": "#/$defs/SpectrumCut",
+          "description": "The plane this spectrum is a cut of, when it is one: a one-dimensional section through a `spectra.2d` section at a fixed energy, or integrated over one of its axes; see QVF spec § 5.4 (Spectra)."
         },
         "temperature_k": {
           "type": "number",
@@ -2182,6 +2225,11 @@
           },
           "then": { "properties": { "y_units": { "const": "dimensionless" } } },
           "description": "Oscillator strengths and normalized or arbitrary intensities are pure numbers: a declared `y_units` is `dimensionless`; see QVF spec § 5.4 (Spectra)."
+        },
+        {
+          "if": { "required": ["sampling"], "properties": { "sampling": { "enum": ["curve", "histogram"] } } },
+          "then": { "properties": { "frequencies": { "minItems": 2 } } },
+          "description": "A sampled curve or a histogram has at least two points; that they are strictly monotonic, and a histogram's spacing uniform, is checked by a validator; see QVF spec § 5.4 (Spectra)."
         }
       ]
     },
@@ -7768,6 +7816,206 @@
           "then": { "required": ["circuit"] },
           "else": { "not": { "required": ["circuit"] } },
           "description": "An equivalent-circuit fit names its circuit, and no other model carries one."
+        }
+      ]
+    },
+    "SpectrumCut": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["plane_ref", "fixed_axis", "type"],
+      "description": "The `cut` block of a one-dimensional spectrum: the `spectra.2d` plane it was cut from, the axis of the plane held fixed, and whether the cut is a slice at one energy of that axis or an integral over it. The spectrum's own x values run along the other axis of the plane. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.4 (Spectra).",
+      "properties": {
+        "plane_ref": {
+          "type": "string",
+          "description": "Id of the `spectra.2d` section the spectrum is a cut of. It must name a section of kind `spectra.2d` in this archive."
+        },
+        "fixed_axis": {
+          "enum": ["x", "y"],
+          "description": "The axis of the plane held fixed: `x`, the incident energy, so the cut runs along the plane's y axis; or `y`, so it runs along the incident energy."
+        },
+        "type": {
+          "enum": ["slice", "integrated"],
+          "description": "`slice`: the plane's intensity at the energy `at_ev` of the fixed axis. `integrated`: the plane's intensity integrated, or summed, over the fixed axis."
+        },
+        "at_ev": {
+          "type": "number",
+          "description": "The energy of the fixed axis at which a `slice` is taken, in eV, on the scale of that axis after its `energy_shift_ev`. REQUIRED for `slice`, absent for `integrated`."
+        },
+        "range_ev": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "The interval of the fixed axis an `integrated` cut covers, lower bound first, in eV. Absent means the whole axis, or not stated. Allowed only for `integrated`."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "slice" } } },
+          "then": { "required": ["at_ev"], "not": { "required": ["range_ev"] } },
+          "else": { "not": { "required": ["at_ev"] } },
+          "description": "A slice names its energy; an integrated cut names none."
+        }
+      ]
+    },
+    "SectionSpectra2D": {
+      "description": "A spectrum over two energy axes, such as a resonant inelastic X-ray scattering (RIXS) plane: the incident energy along x, the emission energy or the energy transfer along y, and the intensity at each grid node as the binary member `intensities` [n_x, n_y], row-major over (x, y). The axes are the binary members `x` and `y`, in eV; the JSON member `metadata`, whose payload is `#/$defs/Spectrum2DPayload`, says what they and the intensities are. The section field `component` names the plane: `total`, `direct` or `interference`. Provisional. See QVF spec § 5.4 (Spectra).",
+      "properties": {
+        "kind": { "const": "spectra.2d" },
+        "component": {
+          "enum": ["total", "direct", "interference"],
+          "description": "Which plane the section holds: the total intensity, its direct part, or the interference part (total minus direct, signed). Absent means `total`. The planes of one calculation share `group`."
+        },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["metadata", "x", "y", "intensities"],
+          "properties": {
+            "metadata": { "$ref": "#/$defs/JsonMember" },
+            "x": { "$ref": "#/$defs/Spectrum2DAxisMember" },
+            "y": { "$ref": "#/$defs/Spectrum2DAxisMember" },
+            "intensities": { "$ref": "#/$defs/Spectrum2DIntensitiesMember" }
+          }
+        }
+      }
+    },
+    "Spectrum2DAxisMember": {
+      "description": "One axis of a `spectra.2d` section: float64 [n], strictly monotonic and finite, in eV; see QVF spec § 5.4 (Spectra).",
+      "allOf": [
+        { "$ref": "#/$defs/BinaryMember" },
+        {
+          "properties": {
+            "dtype": { "const": "float64" },
+            "shape": { "minItems": 1, "maxItems": 1 }
+          }
+        }
+      ]
+    },
+    "Spectrum2DIntensitiesMember": {
+      "description": "The intensities of a `spectra.2d` section: float64 [n_x, n_y], row-major over (x, y), the extents those of the members `x` and `y`; see QVF spec § 5.4 (Spectra).",
+      "allOf": [
+        { "$ref": "#/$defs/BinaryMember" },
+        {
+          "properties": {
+            "dtype": { "const": "float64" },
+            "shape": { "minItems": 2, "maxItems": 2 }
+          }
+        }
+      ]
+    },
+    "Spectrum2DPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["x_axis", "y_axis", "intensity"],
+      "description": "The JSON payload named by a `spectra.2d` section's `metadata` member: what the two axes are, the shift and the line shape applied along each, what the intensities are, and the core level probed. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. The axes are in eV, fixed by the kind. The intensities sample a continuous function: the broadening of each axis is already applied, and a consumer MUST NOT broaden them again. See QVF spec § 5.4 (Spectra).",
+      "properties": {
+        "technique": {
+          "enum": ["rixs", "rxes"],
+          "description": "The technique as the producer names it: resonant inelastic X-ray scattering or resonant X-ray emission spectroscopy. A label only: `y_axis.quantity` says what the y axis is."
+        },
+        "x_axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity"],
+          "description": "The x axis, the member `x`.",
+          "properties": {
+            "quantity": {
+              "const": "incident_energy",
+              "description": "The energy of the incident photon, in eV."
+            },
+            "energy_shift_ev": {
+              "type": "number",
+              "description": "Constant shift in eV already added to every x value. Absent means not stated; 0 means unshifted."
+            },
+            "broadening": { "$ref": "#/$defs/Spectrum2DBroadening", "description": "The line shape applied along x." }
+          }
+        },
+        "y_axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["quantity"],
+          "description": "The y axis, the member `y`.",
+          "properties": {
+            "quantity": {
+              "enum": ["emission_energy", "energy_transfer"],
+              "description": "`emission_energy`: the energy of the emitted photon, in eV. `energy_transfer`: the incident minus the emitted photon energy (the energy loss), in eV."
+            },
+            "energy_shift_ev": {
+              "type": "number",
+              "description": "Constant shift in eV already added to every y value. Absent means not stated; 0 means unshifted."
+            },
+            "broadening": { "$ref": "#/$defs/Spectrum2DBroadening", "description": "The line shape applied along y." }
+          }
+        },
+        "intensity": {
+          "enum": ["arbitrary", "normalized"],
+          "description": "What `intensities` holds: intensities on an arbitrary scale, or normalized by the producer. Both are pure numbers; an interference plane is signed."
+        },
+        "xray": {
+          "$ref": "#/$defs/XraySpectrumBlock",
+          "not": { "required": ["intensity"] },
+          "description": "The core level and the absorbing atoms, `$defs/XraySpectrumBlock`, without its `intensity`: the payload's own `intensity` says what the intensities are."
+        },
+        "states_ref": {
+          "type": "string",
+          "description": "Id of the `excited_states` section whose states are the intermediate or final states of the plane. It must name a section of kind `excited_states` in this archive."
+        },
+        "temperature_k": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Temperature the spectrum refers to, in kelvin."
+        }
+      }
+    },
+    "Spectrum2DBroadening": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["type"],
+      "description": "The line shape applied along one axis of a `spectra.2d` plane, with the vocabulary of the one-dimensional `broadening`; widths are full widths at half maximum in eV. See QVF spec § 5.4 (Spectra). Strict: only these keys and keys that begin with `x_`.",
+      "properties": {
+        "type": {
+          "enum": ["none", "gaussian", "lorentzian", "voigt", "pseudo_voigt"],
+          "description": "The line shape, as `broadening.type` of a one-dimensional spectrum."
+        },
+        "fwhm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Full width at half maximum, in eV. REQUIRED for `pseudo_voigt`; for `voigt` optional and informative."
+        },
+        "fwhm_gaussian": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "FWHM of the Gaussian component of a `voigt` line shape, in eV. REQUIRED for `voigt` and allowed only there."
+        },
+        "fwhm_lorentzian": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "FWHM of the Lorentzian component of a `voigt` line shape, in eV. REQUIRED for `voigt` and allowed only there."
+        },
+        "eta": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Lorentzian fraction η of a `pseudo_voigt` line shape. REQUIRED for `pseudo_voigt` and allowed only there."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "voigt" } } },
+          "then": { "required": ["fwhm_gaussian", "fwhm_lorentzian"] },
+          "else": { "not": { "anyOf": [ { "required": ["fwhm_gaussian"] }, { "required": ["fwhm_lorentzian"] } ] } },
+          "description": "A Voigt line shape names both component widths, and only a Voigt line shape has them."
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "pseudo_voigt" } } },
+          "then": { "required": ["eta", "fwhm"] },
+          "else": { "not": { "required": ["eta"] } },
+          "description": "A pseudo-Voigt line shape names its Lorentzian fraction and its width, and only a pseudo-Voigt line shape has a Lorentzian fraction."
         }
       ]
     },

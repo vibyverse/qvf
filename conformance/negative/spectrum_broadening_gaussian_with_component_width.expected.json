@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_gaussian_with_component_width.qvf",
+  "description": "A gaussian broadening with fwhm_gaussian; the component widths belong to a voigt broadening only. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

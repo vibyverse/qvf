@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_lorentzian_with_eta.qvf",
+  "description": "A lorentzian broadening with eta; the Lorentzian fraction belongs to a pseudo_voigt broadening only. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

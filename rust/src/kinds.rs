@@ -1278,7 +1278,28 @@ pub struct SpectrumPayloadBroadening {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fwhm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm_gaussian: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm_lorentzian: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub units: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpectrumCut {
+    pub plane_ref: String,
+    pub fixed_axis: String,
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_ev: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range_ev: Option<[f64; 2]>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -1338,6 +1359,10 @@ pub struct SpectrumPayload {
     pub peaks: Option<Vec<SpectrumPeak>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broadening: Option<SpectrumPayloadBroadening>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sampling: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<SpectrumCut>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature_k: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4413,6 +4438,105 @@ pub struct ElectrochemistryImpedancePayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectra2DFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structure_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectrum2DBroadening {
+    #[serde(rename = "type")]
+    pub type_: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm_gaussian: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fwhm_lorentzian: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eta: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectrum2DPayloadXAxis {
+    pub quantity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy_shift_ev: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadening: Option<Spectrum2DBroadening>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectrum2DPayloadYAxis {
+    pub quantity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy_shift_ev: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadening: Option<Spectrum2DBroadening>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectrum2DPayloadXray {
+    pub edge: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atom_indices: Option<Vec<i64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_orbital: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intensity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub energy_shift_ev: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spectrum2DPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub technique: Option<String>,
+    pub x_axis: Spectrum2DPayloadXAxis,
+    pub y_axis: Spectrum2DPayloadYAxis,
+    pub intensity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub xray: Option<Spectrum2DPayloadXray>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub states_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature_k: Option<f64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -6716,6 +6840,43 @@ impl TypedKind for ElectrochemistryImpedance {
     }
 }
 
+/// A `spectra.2d` section with typed members (`SectionSpectra2D`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spectra2D {
+    /// The section fields other than `kind` and `members`.
+    pub fields: Spectra2DFields,
+    pub metadata: Spectrum2DPayload,
+    pub x: Tensor,
+    pub y: Tensor,
+    pub intensities: Tensor,
+}
+
+impl TypedKind for Spectra2D {
+    const KIND: &'static str = "spectra.2d";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let metadata = json_member(reader, section, "metadata")?;
+        let x = tensor_member(reader, section, "x")?;
+        let y = tensor_member(reader, section, "y")?;
+        let intensities = tensor_member(reader, section, "intensities")?;
+        Ok(Self { fields: section_fields(section)?, metadata, x, y, intensities, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_json(writer, &id, "metadata", &self.metadata)?;
+        put_tensor(writer, &id, "x", &self.x)?;
+        put_tensor(writer, &id, "y", &self.y)?;
+        put_tensor(writer, &id, "intensities", &self.intensities)?;
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -6787,6 +6948,7 @@ pub enum AnyKind {
     PoresSizeDistribution(PoresSizeDistribution),
     ElectrochemistrySeries(ElectrochemistrySeries),
     ElectrochemistryImpedance(ElectrochemistryImpedance),
+    Spectra2D(Spectra2D),
 }
 
 impl AnyKind {
@@ -6860,6 +7022,7 @@ impl AnyKind {
             PoresSizeDistribution::KIND => AnyKind::PoresSizeDistribution(PoresSizeDistribution::from_section(reader, section)?),
             ElectrochemistrySeries::KIND => AnyKind::ElectrochemistrySeries(ElectrochemistrySeries::from_section(reader, section)?),
             ElectrochemistryImpedance::KIND => AnyKind::ElectrochemistryImpedance(ElectrochemistryImpedance::from_section(reader, section)?),
+            Spectra2D::KIND => AnyKind::Spectra2D(Spectra2D::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -6934,6 +7097,7 @@ impl AnyKind {
             AnyKind::PoresSizeDistribution(_) => PoresSizeDistribution::KIND,
             AnyKind::ElectrochemistrySeries(_) => ElectrochemistrySeries::KIND,
             AnyKind::ElectrochemistryImpedance(_) => ElectrochemistryImpedance::KIND,
+            AnyKind::Spectra2D(_) => Spectra2D::KIND,
         }
     }
 
@@ -7007,6 +7171,7 @@ impl AnyKind {
             AnyKind::PoresSizeDistribution(v) => v.id(),
             AnyKind::ElectrochemistrySeries(v) => v.id(),
             AnyKind::ElectrochemistryImpedance(v) => v.id(),
+            AnyKind::Spectra2D(v) => v.id(),
         }
     }
 
@@ -7080,6 +7245,7 @@ impl AnyKind {
             AnyKind::PoresSizeDistribution(v) => v.to_writer(writer),
             AnyKind::ElectrochemistrySeries(v) => v.to_writer(writer),
             AnyKind::ElectrochemistryImpedance(v) => v.to_writer(writer),
+            AnyKind::Spectra2D(v) => v.to_writer(writer),
         }
     }
 }

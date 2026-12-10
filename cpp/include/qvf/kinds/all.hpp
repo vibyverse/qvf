@@ -1779,6 +1779,9 @@ struct SpectrumPeak {
 struct SpectrumPayloadBroadening {
     std::string type{};
     std::optional<double> fwhm{};
+    std::optional<double> fwhm_gaussian{};
+    std::optional<double> fwhm_lorentzian{};
+    std::optional<double> eta{};
     std::optional<std::string> units{};
     std::map<std::string, Json> extra;
     Json to_json() const {
@@ -1787,6 +1790,12 @@ struct SpectrumPayloadBroadening {
         codec::put(out, "type", type);
         if (out.has("fwhm")) throw std::invalid_argument("use the typed field, not extra: fwhm");
         if (fwhm) codec::put(out, "fwhm", *fwhm);
+        if (out.has("fwhm_gaussian")) throw std::invalid_argument("use the typed field, not extra: fwhm_gaussian");
+        if (fwhm_gaussian) codec::put(out, "fwhm_gaussian", *fwhm_gaussian);
+        if (out.has("fwhm_lorentzian")) throw std::invalid_argument("use the typed field, not extra: fwhm_lorentzian");
+        if (fwhm_lorentzian) codec::put(out, "fwhm_lorentzian", *fwhm_lorentzian);
+        if (out.has("eta")) throw std::invalid_argument("use the typed field, not extra: eta");
+        if (eta) codec::put(out, "eta", *eta);
         if (out.has("units")) throw std::invalid_argument("use the typed field, not extra: units");
         if (units) codec::put(out, "units", *units);
         return out;
@@ -1796,8 +1805,45 @@ struct SpectrumPayloadBroadening {
         SpectrumPayloadBroadening out;
         out.type = codec::get<std::string>(j, "type");
         if (j.has("fwhm")) out.fwhm.emplace(codec::get<double>(j, "fwhm"));
+        if (j.has("fwhm_gaussian")) out.fwhm_gaussian.emplace(codec::get<double>(j, "fwhm_gaussian"));
+        if (j.has("fwhm_lorentzian")) out.fwhm_lorentzian.emplace(codec::get<double>(j, "fwhm_lorentzian"));
+        if (j.has("eta")) out.eta.emplace(codec::get<double>(j, "eta"));
         if (j.has("units")) out.units.emplace(codec::get<std::string>(j, "units"));
-        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "fwhm" && kv.first != "units") out.extra[kv.first] = kv.second;
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "fwhm" && kv.first != "fwhm_gaussian" && kv.first != "fwhm_lorentzian" && kv.first != "eta" && kv.first != "units") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct SpectrumCut {
+    std::string plane_ref{};
+    std::string fixed_axis{};
+    std::string type{};
+    std::optional<double> at_ev{};
+    std::optional<std::array<double, 2>> range_ev{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("plane_ref")) throw std::invalid_argument("use the typed field, not extra: plane_ref");
+        codec::put(out, "plane_ref", plane_ref);
+        if (out.has("fixed_axis")) throw std::invalid_argument("use the typed field, not extra: fixed_axis");
+        codec::put(out, "fixed_axis", fixed_axis);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("at_ev")) throw std::invalid_argument("use the typed field, not extra: at_ev");
+        if (at_ev) codec::put(out, "at_ev", *at_ev);
+        if (out.has("range_ev")) throw std::invalid_argument("use the typed field, not extra: range_ev");
+        if (range_ev) codec::put(out, "range_ev", *range_ev);
+        return out;
+    }
+    static SpectrumCut from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SpectrumCut out;
+        out.plane_ref = codec::get<std::string>(j, "plane_ref");
+        out.fixed_axis = codec::get<std::string>(j, "fixed_axis");
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("at_ev")) out.at_ev.emplace(codec::get<double>(j, "at_ev"));
+        if (j.has("range_ev")) out.range_ev.emplace(codec::get<std::array<double, 2>>(j, "range_ev"));
+        for (const auto& kv : j.items()) if (kv.first != "plane_ref" && kv.first != "fixed_axis" && kv.first != "type" && kv.first != "at_ev" && kv.first != "range_ev") out.extra[kv.first] = kv.second;
         return out;
     }
 };
@@ -1892,6 +1938,8 @@ struct SpectrumPayload {
     std::optional<std::string> y_units{};
     std::optional<std::vector<SpectrumPeak>> peaks{};
     std::optional<SpectrumPayloadBroadening> broadening{};
+    std::optional<std::string> sampling{};
+    std::optional<SpectrumCut> cut{};
     std::optional<double> temperature_k{};
     std::optional<SpectrumPayloadRaman> raman{};
     std::optional<SpectrumPayloadUvvis> uvvis{};
@@ -1914,6 +1962,10 @@ struct SpectrumPayload {
         if (peaks) codec::put(out, "peaks", *peaks);
         if (out.has("broadening")) throw std::invalid_argument("use the typed field, not extra: broadening");
         if (broadening) codec::put(out, "broadening", *broadening);
+        if (out.has("sampling")) throw std::invalid_argument("use the typed field, not extra: sampling");
+        if (sampling) codec::put(out, "sampling", *sampling);
+        if (out.has("cut")) throw std::invalid_argument("use the typed field, not extra: cut");
+        if (cut) codec::put(out, "cut", *cut);
         if (out.has("temperature_k")) throw std::invalid_argument("use the typed field, not extra: temperature_k");
         if (temperature_k) codec::put(out, "temperature_k", *temperature_k);
         if (out.has("raman")) throw std::invalid_argument("use the typed field, not extra: raman");
@@ -1936,12 +1988,14 @@ struct SpectrumPayload {
         if (j.has("y_units")) out.y_units.emplace(codec::get<std::string>(j, "y_units"));
         if (j.has("peaks")) out.peaks.emplace(codec::get<std::vector<SpectrumPeak>>(j, "peaks"));
         if (j.has("broadening")) out.broadening.emplace(codec::get<SpectrumPayloadBroadening>(j, "broadening"));
+        if (j.has("sampling")) out.sampling.emplace(codec::get<std::string>(j, "sampling"));
+        if (j.has("cut")) out.cut.emplace(codec::get<SpectrumCut>(j, "cut"));
         if (j.has("temperature_k")) out.temperature_k.emplace(codec::get<double>(j, "temperature_k"));
         if (j.has("raman")) out.raman.emplace(codec::get<SpectrumPayloadRaman>(j, "raman"));
         if (j.has("uvvis")) out.uvvis.emplace(codec::get<SpectrumPayloadUvvis>(j, "uvvis"));
         if (j.has("xray")) out.xray.emplace(codec::get<XraySpectrumBlock>(j, "xray"));
         if (j.has("states_ref")) out.states_ref.emplace(codec::get<std::string>(j, "states_ref"));
-        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "intensities" && kv.first != "x" && kv.first != "x_units" && kv.first != "y_units" && kv.first != "peaks" && kv.first != "broadening" && kv.first != "temperature_k" && kv.first != "raman" && kv.first != "uvvis" && kv.first != "xray" && kv.first != "states_ref") out.extra[kv.first] = kv.second;
+        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "intensities" && kv.first != "x" && kv.first != "x_units" && kv.first != "y_units" && kv.first != "peaks" && kv.first != "broadening" && kv.first != "sampling" && kv.first != "cut" && kv.first != "temperature_k" && kv.first != "raman" && kv.first != "uvvis" && kv.first != "xray" && kv.first != "states_ref") out.extra[kv.first] = kv.second;
         return out;
     }
 };
@@ -6752,6 +6806,176 @@ struct ElectrochemistryImpedancePayload {
     }
 };
 
+struct Spectrum2DBroadening {
+    std::string type{};
+    std::optional<double> fwhm{};
+    std::optional<double> fwhm_gaussian{};
+    std::optional<double> fwhm_lorentzian{};
+    std::optional<double> eta{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("fwhm")) throw std::invalid_argument("use the typed field, not extra: fwhm");
+        if (fwhm) codec::put(out, "fwhm", *fwhm);
+        if (out.has("fwhm_gaussian")) throw std::invalid_argument("use the typed field, not extra: fwhm_gaussian");
+        if (fwhm_gaussian) codec::put(out, "fwhm_gaussian", *fwhm_gaussian);
+        if (out.has("fwhm_lorentzian")) throw std::invalid_argument("use the typed field, not extra: fwhm_lorentzian");
+        if (fwhm_lorentzian) codec::put(out, "fwhm_lorentzian", *fwhm_lorentzian);
+        if (out.has("eta")) throw std::invalid_argument("use the typed field, not extra: eta");
+        if (eta) codec::put(out, "eta", *eta);
+        return out;
+    }
+    static Spectrum2DBroadening from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Spectrum2DBroadening out;
+        out.type = codec::get<std::string>(j, "type");
+        if (j.has("fwhm")) out.fwhm.emplace(codec::get<double>(j, "fwhm"));
+        if (j.has("fwhm_gaussian")) out.fwhm_gaussian.emplace(codec::get<double>(j, "fwhm_gaussian"));
+        if (j.has("fwhm_lorentzian")) out.fwhm_lorentzian.emplace(codec::get<double>(j, "fwhm_lorentzian"));
+        if (j.has("eta")) out.eta.emplace(codec::get<double>(j, "eta"));
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "fwhm" && kv.first != "fwhm_gaussian" && kv.first != "fwhm_lorentzian" && kv.first != "eta") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct Spectrum2DPayloadXAxis {
+    std::string quantity = "incident_energy";
+    std::optional<double> energy_shift_ev{};
+    std::optional<Spectrum2DBroadening> broadening{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("energy_shift_ev")) throw std::invalid_argument("use the typed field, not extra: energy_shift_ev");
+        if (energy_shift_ev) codec::put(out, "energy_shift_ev", *energy_shift_ev);
+        if (out.has("broadening")) throw std::invalid_argument("use the typed field, not extra: broadening");
+        if (broadening) codec::put(out, "broadening", *broadening);
+        return out;
+    }
+    static Spectrum2DPayloadXAxis from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Spectrum2DPayloadXAxis out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        if (j.has("energy_shift_ev")) out.energy_shift_ev.emplace(codec::get<double>(j, "energy_shift_ev"));
+        if (j.has("broadening")) out.broadening.emplace(codec::get<Spectrum2DBroadening>(j, "broadening"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "energy_shift_ev" && kv.first != "broadening") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct Spectrum2DPayloadYAxis {
+    std::string quantity{};
+    std::optional<double> energy_shift_ev{};
+    std::optional<Spectrum2DBroadening> broadening{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("quantity")) throw std::invalid_argument("use the typed field, not extra: quantity");
+        codec::put(out, "quantity", quantity);
+        if (out.has("energy_shift_ev")) throw std::invalid_argument("use the typed field, not extra: energy_shift_ev");
+        if (energy_shift_ev) codec::put(out, "energy_shift_ev", *energy_shift_ev);
+        if (out.has("broadening")) throw std::invalid_argument("use the typed field, not extra: broadening");
+        if (broadening) codec::put(out, "broadening", *broadening);
+        return out;
+    }
+    static Spectrum2DPayloadYAxis from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Spectrum2DPayloadYAxis out;
+        out.quantity = codec::get<std::string>(j, "quantity");
+        if (j.has("energy_shift_ev")) out.energy_shift_ev.emplace(codec::get<double>(j, "energy_shift_ev"));
+        if (j.has("broadening")) out.broadening.emplace(codec::get<Spectrum2DBroadening>(j, "broadening"));
+        for (const auto& kv : j.items()) if (kv.first != "quantity" && kv.first != "energy_shift_ev" && kv.first != "broadening") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct Spectrum2DPayloadXray {
+    std::string edge{};
+    std::optional<std::string> element{};
+    std::optional<std::vector<int64_t>> atom_indices{};
+    std::optional<std::string> core_orbital{};
+    std::optional<std::string> line{};
+    std::optional<std::string> intensity{};
+    std::optional<double> energy_shift_ev{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("edge")) throw std::invalid_argument("use the typed field, not extra: edge");
+        codec::put(out, "edge", edge);
+        if (out.has("element")) throw std::invalid_argument("use the typed field, not extra: element");
+        if (element) codec::put(out, "element", *element);
+        if (out.has("atom_indices")) throw std::invalid_argument("use the typed field, not extra: atom_indices");
+        if (atom_indices) codec::put(out, "atom_indices", *atom_indices);
+        if (out.has("core_orbital")) throw std::invalid_argument("use the typed field, not extra: core_orbital");
+        if (core_orbital) codec::put(out, "core_orbital", *core_orbital);
+        if (out.has("line")) throw std::invalid_argument("use the typed field, not extra: line");
+        if (line) codec::put(out, "line", *line);
+        if (out.has("intensity")) throw std::invalid_argument("use the typed field, not extra: intensity");
+        if (intensity) codec::put(out, "intensity", *intensity);
+        if (out.has("energy_shift_ev")) throw std::invalid_argument("use the typed field, not extra: energy_shift_ev");
+        if (energy_shift_ev) codec::put(out, "energy_shift_ev", *energy_shift_ev);
+        return out;
+    }
+    static Spectrum2DPayloadXray from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Spectrum2DPayloadXray out;
+        out.edge = codec::get<std::string>(j, "edge");
+        if (j.has("element")) out.element.emplace(codec::get<std::string>(j, "element"));
+        if (j.has("atom_indices")) out.atom_indices.emplace(codec::get<std::vector<int64_t>>(j, "atom_indices"));
+        if (j.has("core_orbital")) out.core_orbital.emplace(codec::get<std::string>(j, "core_orbital"));
+        if (j.has("line")) out.line.emplace(codec::get<std::string>(j, "line"));
+        if (j.has("intensity")) out.intensity.emplace(codec::get<std::string>(j, "intensity"));
+        if (j.has("energy_shift_ev")) out.energy_shift_ev.emplace(codec::get<double>(j, "energy_shift_ev"));
+        for (const auto& kv : j.items()) if (kv.first != "edge" && kv.first != "element" && kv.first != "atom_indices" && kv.first != "core_orbital" && kv.first != "line" && kv.first != "intensity" && kv.first != "energy_shift_ev") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct Spectrum2DPayload {
+    std::optional<std::string> technique{};
+    Spectrum2DPayloadXAxis x_axis{};
+    Spectrum2DPayloadYAxis y_axis{};
+    std::string intensity{};
+    std::optional<Spectrum2DPayloadXray> xray{};
+    std::optional<std::string> states_ref{};
+    std::optional<double> temperature_k{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("technique")) throw std::invalid_argument("use the typed field, not extra: technique");
+        if (technique) codec::put(out, "technique", *technique);
+        if (out.has("x_axis")) throw std::invalid_argument("use the typed field, not extra: x_axis");
+        codec::put(out, "x_axis", x_axis);
+        if (out.has("y_axis")) throw std::invalid_argument("use the typed field, not extra: y_axis");
+        codec::put(out, "y_axis", y_axis);
+        if (out.has("intensity")) throw std::invalid_argument("use the typed field, not extra: intensity");
+        codec::put(out, "intensity", intensity);
+        if (out.has("xray")) throw std::invalid_argument("use the typed field, not extra: xray");
+        if (xray) codec::put(out, "xray", *xray);
+        if (out.has("states_ref")) throw std::invalid_argument("use the typed field, not extra: states_ref");
+        if (states_ref) codec::put(out, "states_ref", *states_ref);
+        if (out.has("temperature_k")) throw std::invalid_argument("use the typed field, not extra: temperature_k");
+        if (temperature_k) codec::put(out, "temperature_k", *temperature_k);
+        return out;
+    }
+    static Spectrum2DPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        Spectrum2DPayload out;
+        if (j.has("technique")) out.technique.emplace(codec::get<std::string>(j, "technique"));
+        out.x_axis = codec::get<Spectrum2DPayloadXAxis>(j, "x_axis");
+        out.y_axis = codec::get<Spectrum2DPayloadYAxis>(j, "y_axis");
+        out.intensity = codec::get<std::string>(j, "intensity");
+        if (j.has("xray")) out.xray.emplace(codec::get<Spectrum2DPayloadXray>(j, "xray"));
+        if (j.has("states_ref")) out.states_ref.emplace(codec::get<std::string>(j, "states_ref"));
+        if (j.has("temperature_k")) out.temperature_k.emplace(codec::get<double>(j, "temperature_k"));
+        for (const auto& kv : j.items()) if (kv.first != "technique" && kv.first != "x_axis" && kv.first != "y_axis" && kv.first != "intensity" && kv.first != "xray" && kv.first != "states_ref" && kv.first != "temperature_k") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -8359,6 +8583,33 @@ struct ElectrochemistryImpedance : SectionFields {
     }
 };
 
+struct Spectra2D : SectionFields {
+    static constexpr std::string_view kind = "spectra.2d";
+    Spectra2D() { id = "spectra_2d"; }
+    Spectrum2DPayload metadata{};
+    TensorData x{};
+    TensorData y{};
+    TensorData intensities{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        json.push_back({"metadata", codec::Value<Spectrum2DPayload>::encode(metadata)});
+        binary.push_back({"x", x});
+        binary.push_back({"y", y});
+        binary.push_back({"intensities", intensities});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static Spectra2D from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        Spectra2D out; out.load(section);
+        out.metadata = codec::Value<Spectrum2DPayload>::decode(reader.json(section, "metadata"));
+        out.x = TensorData(reader.tensor(section, "x"));
+        out.y = TensorData(reader.tensor(section, "y"));
+        out.intensities = TensorData(reader.tensor(section, "intensities"));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -8428,6 +8679,7 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "pores.size_distribution") return writer.add(PoresSizeDistribution::from_section(reader, section));
     if (*section.kind == "electrochemistry.series") return writer.add(ElectrochemistrySeries::from_section(reader, section));
     if (*section.kind == "electrochemistry.impedance") return writer.add(ElectrochemistryImpedance::from_section(reader, section));
+    if (*section.kind == "spectra.2d") return writer.add(Spectra2D::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_fixed_axis_unknown.qvf",
+  "description": "A cut with fixed_axis 'z'; a plane has the axes x and y. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

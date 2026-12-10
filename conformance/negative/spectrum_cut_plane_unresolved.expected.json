@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_plane_unresolved.qvf",
+  "description": "A spectrum whose cut names a plane that does not exist. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_REF_UNRESOLVED",
+      "severity": "error"
+    }
+  ]
+}

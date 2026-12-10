@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_no_x_axis.qvf",
+  "description": "A spectra.2d metadata without x_axis; a plane says what its axes are. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

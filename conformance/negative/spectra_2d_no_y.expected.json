@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_no_y.qvf",
+  "description": "A spectra.2d section without its y member; a plane has metadata, x, y and intensities. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

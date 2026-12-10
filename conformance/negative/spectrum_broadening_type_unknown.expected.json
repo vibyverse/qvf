@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_broadening_type_unknown.qvf",
+  "description": "A broadening of type 'sinc'; the line shapes are none, gaussian, lorentzian, voigt and pseudo_voigt. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

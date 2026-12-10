@@ -1,0 +1,111 @@
+{
+  "archive": "spectrum_sampling_vibronic.qvf",
+  "description": "A vibronic absorption band written as sampled curves: the total, Franck-Condon and Herzberg-Teller columns of one calculation as three spectra.uvvis sections of one group, each named by its component, with the pseudo-Voigt line shape already applied; the lines under the band as a fourth section with sampling lines and a recommended Voigt line shape; and a fluorescence curve, which has no kind of its own, in spectra.generic with descending x values. The values are synthetic, computed from pseudo-Voigt and Gaussian bands (spec \u00a7 5.4).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.generic",
+    "spectra.uvvis"
+  ],
+  "checks": [
+    {
+      "section": "abs_total",
+      "member": "spectrum",
+      "json_pointer": [
+        "sampling"
+      ],
+      "equals": "curve"
+    },
+    {
+      "section": "abs_total",
+      "member": "spectrum",
+      "json_pointer": [
+        "broadening",
+        "type"
+      ],
+      "equals": "pseudo_voigt"
+    },
+    {
+      "section": "abs_total",
+      "member": "spectrum",
+      "json_pointer": [
+        "broadening",
+        "eta"
+      ],
+      "equals": 0.35,
+      "tol": 1e-12
+    },
+    {
+      "section": "abs_total",
+      "member": "spectrum",
+      "json_pointer": [
+        "intensities",
+        20
+      ],
+      "equals": 12837.716304,
+      "tol": 1e-09
+    },
+    {
+      "section": "abs_ht",
+      "member": "spectrum",
+      "json_pointer": [
+        "intensities",
+        24
+      ],
+      "equals": 984.168605,
+      "tol": 1e-09
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        1,
+        "component"
+      ],
+      "equals": "fc"
+    },
+    {
+      "manifest_pointer": [
+        "sections",
+        2,
+        "group"
+      ],
+      "equals": "vibronic absorption"
+    },
+    {
+      "section": "abs_lines",
+      "member": "spectrum",
+      "json_pointer": [
+        "sampling"
+      ],
+      "equals": "lines"
+    },
+    {
+      "section": "abs_lines",
+      "member": "spectrum",
+      "json_pointer": [
+        "broadening",
+        "type"
+      ],
+      "equals": "voigt"
+    },
+    {
+      "section": "abs_lines",
+      "member": "spectrum",
+      "json_pointer": [
+        "broadening",
+        "fwhm_lorentzian"
+      ],
+      "equals": 300.0,
+      "tol": 1e-12
+    },
+    {
+      "section": "fluorescence",
+      "member": "spectrum",
+      "json_pointer": [
+        "frequencies",
+        0
+      ],
+      "equals": 26000.0,
+      "tol": 1e-09
+    }
+  ]
+}

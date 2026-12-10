@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_axis_units.qvf",
+  "description": "A spectra.2d x axis that declares units 'cm-1'; the axes are in eV, fixed by the kind, and the axis object is strict. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

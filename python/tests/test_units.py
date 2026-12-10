@@ -65,7 +65,7 @@ def _table_after(text, heading):
 def test_module_reads_the_schema_vocabulary():
     assert UNITS == tuple(DEFS["UnitName"]["enum"])
     assert LEGACY_UNITS == tuple(DEFS["LegacyUnitName"]["enum"])
-    assert len(UNITS) == len(set(UNITS)) == 48
+    assert len(UNITS) == len(set(UNITS)) == 49
     assert not set(UNITS) & set(LEGACY_UNITS)
 
 

@@ -122,8 +122,9 @@ def test_kinds_and_payload_definitions():
         assert kind in KINDS
         assert PAYLOAD_DEFS[(kind, role)] == name
         assert _pores.ROLES[kind] == role
-    # Units are fixed by the field names: the vocabulary of § 4.3 gains none.
-    assert "angstrom" in UNITS and "angstrom2" not in UNITS
+    # Units are fixed by the field names: the pore kinds add no unit name
+    # (`angstrom2` came later, for σ-profiles, spec § 5.4).
+    assert "angstrom" in UNITS
 
 
 def test_round_trip_and_structure_digest(tmp_path):

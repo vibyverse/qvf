@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_histogram_not_monotonic.qvf",
+  "description": "A histogram whose x values turn back; its bin centres are strictly monotonic. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

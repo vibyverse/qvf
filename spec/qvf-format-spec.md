@@ -919,6 +919,7 @@ units as the contract (they may convert for display).
 | `electrochemistry.series.x` / `.y` | fixed by `axis.quantity` and `value.quantity`: V, s, V/s, mol/L, K, or dimensionless for the pH / A, A/cm², A/g, V, F, F/cm² or F/g (§ 5.19) |
 | `electrochemistry.impedance` frequencies / real and imaginary parts | Hz / Ω, or Ω·cm² for an area-specific impedance, fixed by `impedance.quantity`; the sign of the imaginary part as `impedance.imaginary_convention` declares (§ 5.19) |
 | `electrochemistry.*` potentials, amplitudes / scan rates / areas, masses / concentrations / temperatures | V and A / V/s / cm², g / mol/L / K, fixed by the field names (§ 5.19) |
+| `spectra.2d.x` / `.y` / `.intensities` | eV / eV / dimensionless (`arbitrary` or `normalized`, § 5.4); shifts and widths in eV, fixed by the kind |
 | `vibrations.metadata.frequencies` | cm⁻¹ |
 | `wavefunction.gto.basis.shells[].exponents` | bohr⁻² |
 | `wavefunction.gto.mo_metadata.energies` | Hartree |
@@ -1008,6 +1009,7 @@ units; it changes none: every unit of the table above keeps its meaning.
 | `angstrom4_per_amu` | Raman scattering activity | 1 Å⁴ u⁻¹ |
 | `esu2_cm2_e-40` | rotatory strength | 10⁻⁴⁰ esu² cm² |
 | `l_per_mol_cm` | molar absorption coefficient ε, its circular-dichroism difference Δε | 1 L mol⁻¹ cm⁻¹ = 0.1 m² mol⁻¹ |
+| `angstrom2` | area | 1 Å² = 10⁻²⁰ m²; for example the surface area per bin of a σ-profile (§ 5.4) |
 
 **Compound names.** The names after `dimensionless` name compound units,
 and their spelling follows the names before them: unit names are joined
@@ -1228,6 +1230,7 @@ subsections give the payload shapes that matter for interoperability.
 | `pores.size_distribution` (provisional) | `distribution` (JSON, `$defs/PoresSizeDistributionPayload`); the section field `structure_ref` is required (§ 5.18) |
 | `electrochemistry.series` (provisional) | `series` (JSON, `$defs/ElectrochemistrySeriesPayload`) (§ 5.19) |
 | `electrochemistry.impedance` (provisional) | `impedance` (JSON, `$defs/ElectrochemistryImpedancePayload`) (§ 5.19) |
+| `spectra.2d` (provisional) | `metadata` (JSON, `$defs/Spectrum2DPayload`) + `x` + `y` (float64 [n], eV) + `intensities` (float64 [n_x, n_y]); optional section field `component` (§ 5.4) |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -2634,11 +2637,13 @@ check this.
 
 ### 5.4 Spectra
 
-Every `spectra.*` section carries exactly one JSON member, `spectrum`. The eight
-one-dimensional kinds share one payload, `$defs/SpectrumPayload`;
-`spectra.nmr`, `spectra.epr` and `spectra.mossbauer` carry object-shaped
-parameter sets, `$defs/NmrSpectrumPayload`, `$defs/EprSpectrumPayload` and
-`$defs/MossbauerSpectrumPayload`.
+Every `spectra.*` section except `spectra.2d` carries exactly one JSON
+member, `spectrum`. The eight one-dimensional kinds share one payload,
+`$defs/SpectrumPayload`; `spectra.nmr`, `spectra.epr` and
+`spectra.mossbauer` carry object-shaped parameter sets,
+`$defs/NmrSpectrumPayload`, `$defs/EprSpectrumPayload` and
+`$defs/MossbauerSpectrumPayload`. `spectra.2d`, a spectrum over two energy
+axes, carries its grid as binary members (*Two-dimensional spectra* below).
 
 Each payload definition in § 5 has one of three strictness levels:
 
@@ -2666,12 +2671,14 @@ A consumer ignores keys it does not know in an open object.
 | `x_units` | unit name (§ 4.3) | no | Unit of `frequencies` and `x`. | — |
 | `y_units` | unit name (§ 4.3) | no | Unit of `intensities`. | — |
 | `peaks` | object[] | no | Annotated peaks: `x` (number, required), `y` (number), `width` (number ≥ 0, full width at half maximum), `label` (string), `assignment` (`{mode_index?, state_index?, atom_index?}`, integers ≥ 0). | `x`, `width` as `frequencies`; `y` as `intensities` |
-| `broadening` | object | no | The line shape the producer applied, or recommends: `type` (required: `none`, `gaussian` or `lorentzian`), `fwhm` (number > 0), `units` (unit name). | `fwhm` in `units`, else in the x unit |
+| `sampling` | string | no | What the points are: `lines`, `curve` or `histogram` (*Sampling* below). Absent means not stated. | — |
+| `broadening` | object | no | The line shape, applied or recommended as `sampling` says: `type` (required: `none`, `gaussian`, `lorentzian`, `voigt` or `pseudo_voigt`), `fwhm` (number > 0), `fwhm_gaussian` and `fwhm_lorentzian` (numbers > 0, `voigt` only), `eta` (number in [0, 1], `pseudo_voigt` only), `units` (unit name) (*Line shapes* below). | widths in `units`, else in the x unit |
 | `temperature_k` | number > 0 | no | Temperature the spectrum refers to. | K |
 | `raman` | object | no | `laser_nm` (number > 0): excitation wavelength; `depolarization_ratios` (number[]): one per line, in `frequencies` order. | nm; dimensionless |
 | `uvvis` | object | no | `x_axis` (`energy_ev` or `wavelength_nm`): the x quantity the producer recommends for display. It does not change the stored values. | — |
 | `xray` | object | no | The core level, the absorbing or emitting atoms and the intensity quantity of an X-ray spectrum, `$defs/XraySpectrumBlock`, **strict** (see *X-ray absorption and emission* below). | — |
 | `states_ref` | string | no | `id` of the `excited_states` section (§ 5.12) whose states the peaks' `assignment.state_index` values name. | — |
+| `cut` | object | no | The `spectra.2d` plane this spectrum is a cut of, `$defs/SpectrumCut`, **strict** (*Two-dimensional spectra* below). | — |
 
 **The x axis.** `frequencies` carries the x axis in the unit § 4.3 gives the
 kind (cm⁻¹ for `spectra.ir`, eV for `spectra.uvvis`, `spectra.xas` and
@@ -2716,6 +2723,106 @@ structure: the absorbing or emitting atom of an X-ray line.
 The `raman` and `uvvis` blocks are meaningful only in the kind they name, and
 the `xray` block only in `spectra.xas` and `spectra.xes`.
 
+**Sampling.** `sampling` says what the points of a spectrum are:
+
+* `lines` — each point is one transition, a stick at its x value with its
+  line strength. `broadening`, when present, is the line shape the producer
+  recommends for display; a consumer may apply it, or one its user chooses.
+* `curve` — the points sample a continuous function, the spectrum as the
+  producer computed or measured it. `broadening`, when present, is the line
+  shape already applied. A consumer **MUST NOT** broaden the points again;
+  it draws them as a polyline or interpolates between them.
+* `histogram` — each point is the content of one bin centred at its x
+  value; the bins are adjacent and have one width, the spacing of the x
+  values. A consumer **MUST NOT** broaden the points; it draws them as steps
+  or as a polyline.
+
+With `curve` or `histogram`, `frequencies` **MUST** hold at least two values
+and be strictly monotonic, increasing or decreasing, and the steps of a
+histogram **MUST** be equal within a relative 10⁻⁶ of the first step. The
+payload definition checks the two-point minimum; a validator checks the
+order and the spacing separately (§ 6). The values of a JSON payload are
+finite. With `lines`, the order of the points is free. A histogram with bins
+of different widths has no carrier in v1 (§ 9).
+
+**Without `sampling`.** The field is new, and an archive without it keeps
+the meaning it had before the field existed: this specification does not
+say whether its points are lines, a curve or a histogram, and a consumer
+keeps the reading it applied before, for example lines for a short list of
+IR frequencies and a curve for a dense, evenly spaced UV-Vis envelope.
+`sampling` has no default, for any kind. Producers **SHOULD** write it.
+
+**Line shapes.** `broadening.type` names the profile of one line, with the
+names `profile.function` of `diffraction.powder` uses (§ 5.17):
+
+* `gaussian` and `lorentzian`, of full width at half maximum `fwhm`;
+* `voigt`, the convolution of a Gaussian of FWHM `fwhm_gaussian` with a
+  Lorentzian of FWHM `fwhm_lorentzian`. Both widths are **required** for
+  `voigt` and allowed only there; `fwhm`, when given, is the total FWHM of
+  the convolution and only informative;
+* `pseudo_voigt`, η L + (1 − η) G: a Lorentzian L and a Gaussian G of the
+  same FWHM `fwhm`, with `eta` the Lorentzian fraction η in [0, 1]. `eta`
+  and `fwhm` are **required** for `pseudo_voigt`, and `eta` is allowed only
+  there;
+* `none`, no line shape: sticks, or a curve the producer did not broaden.
+
+Every width is a FWHM, in `units`, else in the x unit. A producer converts
+other width conventions: a half width at half maximum doubles, and a
+Gaussian standard deviation σ gives FWHM = 2 √(2 ln 2) σ ≈ 2.3548 σ. The
+total width of a Voigt profile follows from its two widths to about 0.02 %
+by f_V ≈ 0.5346 f_L + √(0.2166 f_L² + f_G²) (J. J. Olivero, R. L.
+Longbothum, *J. Quant. Spectrosc. Radiat. Transfer* **17**, 233 (1977)); a
+validator does not check `fwhm` against it. The payload definition encodes
+which widths each type needs, so a missing or misplaced width is
+`E_PAYLOAD_SCHEMA` (§ 6).
+
+**Widths that vary with x.** Some programs broaden with a width that depends
+on the energy, proportional to √E or one width per energy range.
+`broadening` holds one width per component and no width model. A producer
+that wrote such a curve writes `sampling: curve`, which already keeps a
+consumer from broadening it again, and omits `broadening` or gives its
+`type` without a width where the type allows that; it may describe its
+width model in a key of its own that begins with `x_`. A width model field
+is left to a later revision (§ 9).
+
+**Several columns.** A program that writes several y columns over one x
+axis, such as a total spectrum and its Franck-Condon and Herzberg-Teller
+parts, the parts of two orders, or polarization components, writes one
+section per column. The sections share one `group` (§ 4.1), and the section
+field `component` names each column. Producers **SHOULD** use these names
+where they apply: `total`, `fc` (Franck-Condon), `ht` (Herzberg-Teller),
+`order_1`, `order_2`, `x`, `y`, `z`; the field stays free text. The payload
+has no field for several y series.
+
+**Lines under a curve.** The transitions under a broadened curve go into the
+curve's `peaks`, or into a second section with `sampling: lines` in the same
+`group`.
+
+**Optical emission.** `spectra.uvvis` is an absorption spectrum.
+Fluorescence and phosphorescence spectra have no kind of their own in v1: a
+producer carries them in `spectra.generic` with `x_units`, `y_units`,
+`sampling` and a `label` that names the process, so that no consumer reads
+them as absorption (§ 9).
+
+**σ-profiles.** The σ-profile of a COSMO-type solvation model, the surface
+area of a molecule's cavity against its screening charge density σ, is a
+histogram in `spectra.generic`: `sampling: histogram`, the σ values of the
+bin centres in `frequencies` with `x_units: "c_per_m2"`, and the area in
+each bin in `intensities` with `y_units: "angstrom2"`. Programs print σ in
+e/Å²; 1 e/Å² = 16.02176634 C/m² exactly, and the producer converts.
+
+**Sampled curves of common programs.** ORCA's ESD module (vibronic
+absorption, fluorescence and phosphorescence, resonance Raman) and its
+`orca_mapspc` utility write broadened spectra as sampled curves, which map
+to `sampling: curve` with the line shape and widths they applied;
+`orca_mapspc` also writes the lines under a curve, which map to `peaks` or
+to a `lines` section. The ESD absorption curve is a `spectra.uvvis` in
+`x_units: "cm-1"` and `y_units: "l_per_mol_cm"`, its emission curves are
+`spectra.generic` as above, and its total, Franck-Condon and Herzberg-Teller
+columns are three sections of one `group`. These mappings follow the ORCA
+manual; the header and column layout of the files written by ORCA 7.0.0 has
+not been checked against a real file, and a converter confirms it first.
+
 #### X-ray absorption and emission: `spectra.xas` and `spectra.xes`
 
 `spectra.xas` is an X-ray absorption spectrum (XANES, NEXAFS, pre-edge), and
@@ -2745,10 +2852,11 @@ is absent. The payload definition encodes both rules, so a contradiction is
 `y_units` declares, or not stated.
 
 **Lines and states.** A calculation that resolves transitions writes them as
-sticks: `frequencies` and `intensities` hold one entry per transition, and
-`broadening` names the line shape a consumer applies. One that writes an
-envelope writes the broadened curve and the `broadening` it applied, and
-`peaks` may annotate the transitions under it. A transition that is an excited
+sticks: `frequencies` and `intensities` hold one entry per transition, with
+`sampling: lines`, and `broadening` names the line shape a consumer applies.
+One that writes an envelope writes the broadened curve with
+`sampling: curve` and the `broadening` it applied, and `peaks` may annotate
+the transitions under it. A transition that is an excited
 state of an `excited_states` section (§ 5.12), as in TDDFT with a restricted
 excitation window, CVS-ADC, CVS-EOM-CC or DFT/ROCIS, names the state through
 `states_ref` and `peaks[].assignment.state_index`. A ΔSCF transition, the
@@ -2856,6 +2964,112 @@ producer forms ΔE_Q and η from the EFG eigenvalues and the nuclear quadrupole
 moment it used. A validator checks only the payload definition: it does not
 recompute δ from `calibration`, ΔE_Q from `efg_au`, or the sum of the
 populations.
+
+#### Two-dimensional spectra: `spectra.2d`
+
+`spectra.2d` is a spectrum over two energy axes. Its first use is resonant
+inelastic X-ray scattering (RIXS) and resonant X-ray emission (RXES): the
+intensity over the energy of the incident photon and either the energy of
+the emitted photon or the energy transfer. The kind is **provisional**
+(§ 7.5), accepted as such by the maintainer on 2026-12-10 (GOVERNANCE.md,
+record of that date). Producers write it once a toolkit release carries it.
+
+| Member | Format | Required | Content |
+|---|---|:--:|---|
+| `metadata` | JSON | **yes** | `$defs/Spectrum2DPayload`, **strict** (below). |
+| `x` | float64 [n_x] | **yes** | The incident photon energies, in eV. |
+| `y` | float64 [n_y] | **yes** | The emitted photon energies or the energy transfers, in eV, as `metadata.y_axis.quantity` says. |
+| `intensities` | float64 [n_x, n_y] | **yes** | The intensity at each grid node: entry [i, j] is the intensity at (`x`[i], `y`[j]), row-major over (x, y). |
+
+**The grid.** `x` and `y` each hold at least one value, finite and strictly
+monotonic, increasing or decreasing; the spacing is free, so a non-uniform
+grid needs nothing more. `intensities` **MUST** have the shape
+[len(`x`), len(`y`)]. A validator checks the shape from the manifest and
+reads the two axes to check their values (§ 6). The grid is binary because a
+plane holds 10⁴ to 10⁶ values. The intensities **SHOULD** be finite, and a
+validator does not read them; they need not be non-negative, and an
+interference plane is signed.
+
+**Units.** Both axes, the shifts and the widths are in eV, fixed by the kind:
+the payload has no `units` object and no `x_units`, and a producer converts
+other energy units first. The intensities are pure numbers, as `intensity`
+says.
+
+**Planes.** The section field `component` (§ 4.1) names the plane:
+`total`, the full intensity; `direct`, its direct part; or `interference`,
+total minus direct. Absent means `total`, and the schema refuses other
+values. The planes of one calculation are separate sections that share one
+`group`, one section per component, and **SHOULD** satisfy
+total = direct + interference at every node. A validator checks neither the
+one plane per component nor the sum.
+
+`$defs/Spectrum2DPayload`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `technique` | string | no | `rixs` or `rxes`, as the producer names the technique. A label only: `y_axis.quantity` says what the y axis is. | — |
+| `x_axis` | object | **yes** | The x axis: `quantity` (**required**, `incident_energy`), `energy_shift_ev` and `broadening` (below). | — |
+| `y_axis` | object | **yes** | The y axis: `quantity` (**required**, `emission_energy` or `energy_transfer`), `energy_shift_ev` and `broadening`. | — |
+| `intensity` | string | **yes** | What `intensities` holds: `arbitrary` (an arbitrary scale) or `normalized` (normalized by the producer). Both are pure numbers. | — |
+| `xray` | object | no | The core level, the element and the absorbing atoms, `$defs/XraySpectrumBlock` (*X-ray absorption and emission* above) without its `intensity`, which `intensity` replaces here. | — |
+| `states_ref` | string | no | `id` of the `excited_states` section (§ 5.12) whose states are the intermediate or final states of the plane. | — |
+| `temperature_k` | number > 0 | no | Temperature the spectrum refers to. | K |
+
+**Axes.** `energy_transfer` is the incident minus the emitted photon energy,
+the energy the sample keeps, positive for a loss. `energy_shift_ev` is the
+constant shift already added to every value of its axis; absent means not
+stated, 0 unshifted. A plane against the emission energy and one against the
+energy transfer are two sections, and each says which it is; they may share
+a `group`.
+
+**Line shapes.** Each axis's `broadening`, `$defs/Spectrum2DBroadening`,
+**strict**, is the line shape already applied along that axis, with the
+fields and rules of a one-dimensional `broadening` (*Line shapes* above):
+`type` (**required**), `fwhm`, `fwhm_gaussian`, `fwhm_lorentzian` and `eta`,
+widths in eV and no `units`. A plane is a sampled function: a consumer
+**MUST NOT** broaden it again, and the kind has no `sampling` field.
+
+**Cuts.** A one-dimensional cut through a plane is a section of its own,
+not a member of the plane: a slice at one energy of one axis, or the plane
+integrated over one axis, drawn against the other axis. Its kind follows
+from what its x values are:
+
+* along the emitted photon energy (the incident energy held fixed):
+  `spectra.xes`;
+* along the incident energy (the y axis held fixed): `spectra.xas`;
+* along the energy transfer (the incident energy held fixed):
+  `spectra.generic` with `x_units: "ev"`.
+
+The cut is a sampled curve, `sampling: curve`, and names its plane in the
+`cut` block, `$defs/SpectrumCut`, **strict**:
+
+| Field | Type | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `plane_ref` | string | **yes** | `id` of the `spectra.2d` section the spectrum is a cut of. | — |
+| `fixed_axis` | string | **yes** | The axis of the plane held fixed: `x` (the incident energy, so the cut runs along y) or `y` (so it runs along the incident energy). | — |
+| `type` | string | **yes** | `slice`, the plane at the energy `at_ev` of the fixed axis, or `integrated`, the plane integrated or summed over the fixed axis. | — |
+| `at_ev` | number | for `slice` | The energy of the fixed axis at which the slice is taken, on the scale of that axis after its shift. Absent for `integrated`. | eV |
+| `range_ev` | number[2] | no | The interval of the fixed axis an `integrated` cut covers, lower bound first. Absent means the whole axis, or not stated. Allowed only for `integrated`. | eV |
+
+A cut **SHOULD** share its plane's `group` and `component`. The
+contributions of single final or intermediate states to a cut are further
+cut sections with the same `cut` block, each with a `label` that names its
+state; the payload has no member for several contributions. A validator
+checks that `plane_ref` names a `spectra.2d` section. It does not recompute
+a cut from its plane, or check that `at_ev` lies on the fixed axis.
+
+**ORCA.** `orca_mapspc` with `RIXS` or `RIXSSOC`, run on a ROCIS, DFT/ROCIS
+or CASSCF/NEVPT2 calculation with `DoRIXS`, writes three planes (total,
+direct and interference, `<name>.total_rixs.dat`, `.direct_rixs.dat` and
+`.interference_rixs.dat` by the ORCA manual), integrated cuts and cuts at
+user-chosen energies. They map to three `spectra.2d` sections of one
+`group` with the matching `component`, and to cut sections. **Unconfirmed:**
+the column layout of the plane files (x, y, I triples with blank lines
+between rows, or a matrix), the header lines of the cut files, which axis
+each integrated cut integrates over, and the units the program prints with
+its axis options are not in the manual and have not been read off a file
+written by ORCA 7.0.0. This kind does not depend on them, and a converter
+confirms them on a real file first.
 
 ### 5.5 Trajectories, reactions, vibrations
 
@@ -5638,6 +5852,13 @@ Members and kind-specific rules:
 * A one-dimensional spectrum's `states_ref`, when present, names an
   `excited_states` section, and every `peaks[].assignment.state_index` is the
   `index` of one of its states (§ 5.4).
+* A one-dimensional spectrum's `cut.plane_ref`, when present, names a
+  `spectra.2d` section, and the `states_ref` of a `spectra.2d` section's
+  `metadata`, when present, names an `excited_states` section (§ 5.4). A
+  violation is `E_REF_UNRESOLVED`.
+* `spectra.2d` (§ 5.4): `intensities` has the shape [n_x, n_y] of the
+  members `x` and `y`, and the values of `x` and of `y` are finite and
+  strictly monotonic. A violation is `E_MEMBER_MALFORMED`.
 * A `volume.transition_density` section's `excited_states_ref`, when present,
   names an `excited_states` section, and its `state_index` is the `index` of
   one of its states (§ 5.2).
@@ -5732,6 +5953,11 @@ Members and kind-specific rules:
 * A one-dimensional spectrum's `frequencies`, `intensities` and, when
   present, `x` have the same length — a part of `SpectrumPayload` that JSON
   Schema cannot express (§ 5.4).
+* A one-dimensional spectrum with `sampling` `curve` or `histogram` has
+  strictly monotonic `frequencies`, increasing or decreasing, and the steps
+  of a `histogram` are equal within a relative 10⁻⁶ of the first: two rules
+  its payload definition cannot express (§ 5.4). A violation is
+  `E_PAYLOAD_SCHEMA`.
 * A `diffraction.powder` pattern's `x`, `intensities` and, when present,
   `uncertainties` have the same length, and every `two_theta_deg` of a
   `diffraction.reflections` row has one entry per line of the payload's
@@ -6041,7 +6267,8 @@ These are acknowledged limitations of v1, not defects:
    example zero-point-corrected energies) and an isotope-aware thermochemistry
    are additive revisions, left until a producer needs them.
 10. **X-ray and Mössbauer units.** The unit vocabulary of § 4.3 has no name
-   for an area (the megabarn of an X-ray cross section), a velocity (the mm/s
+   for the megabarn of an X-ray cross section (its one area unit,
+   `angstrom2`, came later, for σ-profiles), a velocity (the mm/s
    of a Mössbauer spectrum) or a magnetic flux density (the tesla of a
    hyperfine field). `spectra.xas` and `spectra.xes` therefore state a cross
    section through `xray.intensity` without `y_units`, and `spectra.mossbauer`
@@ -6073,7 +6300,6 @@ These are acknowledged limitations of v1, not defects:
    impedance, series with two varying conditions, binary members for long
    transients, and a shared source definition for measured data of every
    kind are left to later, additive revisions.
-
 14. **Ghost atoms and named regions.** The per-atom `ghost` field and the
    `regions` of a `structure` payload (§ 5.1) are provisional, accepted by
    the maintainer on 2026-12-10. Link-atom positions stored in the whole
@@ -6082,6 +6308,19 @@ These are acknowledged limitations of v1, not defects:
    names meanwhile), regions that change along a trajectory, a check of a
    region's `charge` and `multiplicity` against its atoms, and ghost flags
    on the atoms of a trajectory's own `metadata` are left to later, additive
+   revisions.
+15. **Spectrum sampling and two-dimensional spectra.** `sampling`, the
+   Voigt and pseudo-Voigt line shapes and the cut block of one-dimensional
+   spectra, and the kind `spectra.2d` (§ 5.4), are accepted by the
+   maintainer on 2026-12-10; `spectra.2d` is provisional. A default for an
+   absent `sampling`, histograms with bins of different widths (bin edges),
+   several y series in one payload, a model for widths that vary with x, a
+   kind or field for optical emission (today `spectra.generic`), a kind of
+   its own for σ-profiles, the unit name `e_per_angstrom2`, cross sections
+   as a plane's intensity, axes of a plane other than photon energies (2D
+   IR or 2D electronic spectra), a contributions member of a cut, and the
+   checks that the planes of one group hold one plane per component and
+   that total = direct + interference are left to later, additive
    revisions.
 
 ---
@@ -6378,17 +6617,17 @@ finding about a member's payload points at the member spec that declares it.
 | `E_RESERVED_ID` | error | § 3.1, § 3.4 | A section `id` is `auto_open`, `bookmarks`, `camera` or `crossfade`. |
 | `E_KIND_UNKNOWN` | error | § 7.3 | A `kind` is neither canonical nor `x_<vendor>.*`. |
 | `E_CRITICAL_UNDECLARED` | error | § 7.4 | A `critical: true` vendor section's namespace is not declared in root `extensions`. |
-| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
+| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.4, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; the `intensities` of a `spectra.2d` section are not [n_x, n_y] or its `x` or `y` values are not finite and strictly monotonic; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
 | `E_MEMBER_MISSING` | error | § 4.2 | A declared member `path` is not in the archive. |
 | `E_SHA256_MISMATCH` | error | § 4.2 | A member's bytes do not match its `sha256`. |
 | `E_JSON_INVALID` | error | § 4.2 | A JSON member is not UTF-8 JSON. |
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19), or a one-dimensional spectrum with `sampling` `curve` or `histogram` has x values that are not strictly monotonic, or a histogram's bins differ in width (§ 5.4). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge`, the sum taken over the atoms that are not ghosts (`ghost: true`), is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
-| `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, an orbital pair's `density_ref` a `volume.difference` section, or a fragment's `region` a region of the section's structure; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |
+| `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, an orbital pair's `density_ref` a `volume.difference` section, or a fragment's `region` a region of the section's structure; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section; or a spectrum's `cut.plane_ref` does not name a `spectra.2d` section, or a `spectra.2d` `metadata.states_ref` an `excited_states` section. |
 | `E_FILES_INDEX` | error | § 5.8 | A `run.record` `files` index names a role with no member in the section. |
 | `W_UNIT_UNKNOWN` | warning | § 4.3 | A declared unit is not a unit name: a value of a payload's `units` object (of an `excited_states` payload's `meta.units`), a one-dimensional spectrum's `x_units`, `y_units` or `broadening.units`, the `units` of a `volume.series` `axis`, or the `units` of a `{value, units}` object in `provenance` that is not a legacy spelling either. A validator with a JSON Schema engine also reports `E_SCHEMA` or `E_PAYLOAD_SCHEMA` for it. |
 | `E_ROOT_INCONSISTENT` | error | § 3.6, § 5.1, § 5.3, § 5.13 | Two statements of the same quantity differ: an energy of `energies` stated for the method `provenance.method` names differs from `provenance.scf_energy`, or `energies.components.zpve` from `thermochemistry.zpve_eh`, by more than 1e-8 hartree; a `wavefunction.gto` `basis.n_electrons` differs from `provenance.n_electrons`; the `dipole` of a `properties.electric` section differs from the root `dipole_moment` by more than 1e-6 debye; or, in an archive with one `structure` section, its `charge` or `multiplicity` differs from `provenance.charge` or `provenance.multiplicity`. |

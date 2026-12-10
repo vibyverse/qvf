@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_xray_intensity.qvf",
+  "description": "A spectra.2d xray block with intensity; the payload's own intensity says what the values are. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

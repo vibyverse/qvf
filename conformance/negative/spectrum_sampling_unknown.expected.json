@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_sampling_unknown.qvf",
+  "description": "A spectrum with sampling 'envelope'; sampling is lines, curve or histogram. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

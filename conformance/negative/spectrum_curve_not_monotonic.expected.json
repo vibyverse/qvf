@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_curve_not_monotonic.qvf",
+  "description": "A sampled curve whose x values go up, down and up again; the points of a curve are strictly monotonic. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

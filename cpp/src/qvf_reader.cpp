@@ -645,6 +645,105 @@ inline bool float64_values(const Json* member, const std::vector<uint8_t>* bytes
     return true;
 }
 
+// The rules of the spectrum payloads that JSON Schema cannot express (spec
+// § 5.4). Mirrors python/qvf/_spectra.py.
+constexpr double kHistogramSpacingRtol = 1e-6;
+
+// Why `v` is not strictly monotonic (increasing or decreasing); empty when it
+// is. Fewer than two values are monotonic.
+inline std::string monotonic_problem(const std::vector<double>& v) {
+    if (v.size() < 2) return "";
+    const bool rising = v[1] > v[0];
+    for (size_t k = 1; k < v.size(); ++k) {
+        const double step = v[k] - v[k - 1];
+        if (step == 0 || (step > 0) != rising)
+            return "entries " + std::to_string(k - 1) + " and " + std::to_string(k) +
+                   " break the strictly " + (rising ? "increasing" : "decreasing") + " order";
+    }
+    return "";
+}
+
+// A 1-D spectrum with `sampling` `curve` or `histogram` has strictly monotonic
+// `frequencies`, and the steps of a histogram are equal within a relative
+// kHistogramSpacingRtol of the first (spec § 5.4).
+inline std::vector<std::string> spectrum_sampling_errors(const std::string& sid,
+                                                         const Json* payload) {
+    std::vector<std::string> errs;
+    if (!payload || !payload->is_object()) return errs;
+    const Json* sampling = schema::find_last(*payload, "sampling");
+    if (!sampling || !sampling->is_string()) return errs;
+    const std::string mode = sampling->as_string();
+    if (mode != "curve" && mode != "histogram") return errs;
+    const Json* freqs = schema::find_last(*payload, "frequencies");
+    if (!freqs || !freqs->is_array()) return errs;
+    std::vector<double> v;
+    for (const Json& x : freqs->elements()) {
+        if (!x.is_number() || !std::isfinite(x.as_double())) return errs;
+        v.push_back(x.as_double());
+    }
+    const std::string sec = "section " + quote_str(sid) + ": spectrum";
+    const std::string problem = monotonic_problem(v);
+    if (!problem.empty()) {
+        errs.push_back(sec + " with sampling " + quote_str(mode) +
+                       " needs strictly monotonic frequencies; " + problem + " (spec § 5.4)");
+        return errs;
+    }
+    if (mode == "histogram" && v.size() >= 3) {
+        const double width = v[1] - v[0];
+        for (size_t k = 2; k < v.size(); ++k) {
+            const double step = v[k] - v[k - 1];
+            if (std::fabs(step - width) > kHistogramSpacingRtol * std::fabs(width)) {
+                errs.push_back(sec + " with sampling 'histogram' needs bins of one width "
+                                     "within a relative 1e-06; the step from entry " +
+                               std::to_string(k - 1) + " to " + std::to_string(k) +
+                               " differs from the first bin width (spec § 5.4)");
+                break;
+            }
+        }
+    }
+    return errs;
+}
+
+// The shape and axis rules of a spectra.2d section (spec § 5.4): intensities
+// are [n_x, n_y] with the extents of x and y (ranks are left to the schema),
+// and the values of each axis, when read, are finite and strictly monotonic.
+// Returns (role, message) pairs.
+inline std::vector<std::pair<std::string, std::string>> plane_errors(
+    const std::string& sid, const Json& members, const std::vector<uint8_t>* x_bytes,
+    const std::vector<uint8_t>* y_bytes) {
+    std::vector<std::pair<std::string, std::string>> errs;
+    if (!members.is_object()) return errs;
+    const std::string sec = "section " + quote_str(sid) + ": ";
+    std::vector<int64_t> sx, sy, si;
+    if (shape_of(get(members, "x"), sx) && shape_of(get(members, "y"), sy) &&
+        shape_of(get(members, "intensities"), si) && sx.size() == 1 && sy.size() == 1 &&
+        si.size() == 2 && (si[0] != sx[0] || si[1] != sy[0]))
+        errs.emplace_back("intensities", sec + "intensities shape " + dims_str(si) +
+                                             " is not [n_x, n_y] = [" + std::to_string(sx[0]) +
+                                             ", " + std::to_string(sy[0]) +
+                                             "], the lengths of x and y (spec § 5.4)");
+    const std::pair<const char*, const std::vector<uint8_t>*> axes[2] = {{"x", x_bytes},
+                                                                          {"y", y_bytes}};
+    for (const auto& axis : axes) {
+        std::vector<double> v;
+        if (!float64_values(get(members, axis.first), axis.second, v)) continue;
+        size_t bad = v.size();
+        for (size_t k = 0; k < v.size() && bad == v.size(); ++k)
+            if (!std::isfinite(v[k])) bad = k;
+        if (bad != v.size()) {
+            errs.emplace_back(axis.first, sec + axis.first + "[" + std::to_string(bad) +
+                                              "] is not finite; the axis values are finite "
+                                              "(spec § 5.4)");
+            continue;
+        }
+        const std::string problem = monotonic_problem(v);
+        if (!problem.empty())
+            errs.emplace_back(axis.first, sec + axis.first + " is not strictly monotonic; " +
+                                              problem + " (spec § 5.4)");
+    }
+    return errs;
+}
+
 // Shape and consistency rules of a `trajectory` or `reaction.path` section:
 // coords float32 only with metadata.precision "float32" (and precision, when
 // present, naming the dtype); against a [n_frames, n_atoms, 3] coords (another
@@ -3855,6 +3954,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         bool have_overlap = false;
         std::vector<uint8_t> energies_bytes;  // trajectory-family energies member
         bool have_energies_bytes = false;
+        std::map<std::string, std::vector<uint8_t>> plane_axis_bytes;  // spectra.2d x, y
         if (members) {
             for (const auto& kv : members->items()) {
                 const std::string& role = kv.first;
@@ -4042,6 +4142,9 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                     energies_bytes = bytes;
                     have_energies_bytes = true;
                 }
+                if (semantics && kind == "spectra.2d" && (role == "x" || role == "y") &&
+                    fmt == "binary")
+                    plane_axis_bytes[role] = bytes;
                 if (kind == "run.record" && (role == "input" || role == "log") &&
                     !valid_utf8(bytes))
                     f.error("E_UTF8", mwhere,
@@ -4061,6 +4164,43 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
             for (const auto& msg :
                  spectrum_payload_errors(sid, it != docs.end() ? &it->second : nullptr))
                 f.error("E_PAYLOAD_SCHEMA", member_pointer(i, "spectrum"), msg);
+            // Sampled curves and histograms (spec § 5.4).
+            for (const auto& msg :
+                 spectrum_sampling_errors(sid, it != docs.end() ? &it->second : nullptr))
+                f.error("E_PAYLOAD_SCHEMA", member_pointer(i, "spectrum"), msg);
+            // A cut names its plane (spec § 5.4).
+            if (it != docs.end())
+                if (const Json* cut = get(it->second, "cut"))
+                    if (const Json* ref = get(*cut, "plane_ref")) {
+                        auto kind_it = ref->is_string() ? kinds_by_id.find(ref->as_string())
+                                                        : kinds_by_id.end();
+                        if (kind_it == kinds_by_id.end() || kind_it->second != "spectra.2d")
+                            f.error("E_REF_UNRESOLVED", member_pointer(i, "spectrum"),
+                                    "section " + quote_str(sid) + ": spectrum cut.plane_ref " +
+                                        show(*ref) +
+                                        " does not name a spectra.2d section (spec § 5.4)");
+                    }
+        }
+
+        // Two-dimensional spectra: shape, axes and states (spec § 5.4).
+        if (kind == "spectra.2d" && members) {
+            auto xb = plane_axis_bytes.find("x");
+            auto yb = plane_axis_bytes.find("y");
+            for (const auto& e :
+                 plane_errors(sid, *members, xb != plane_axis_bytes.end() ? &xb->second : nullptr,
+                              yb != plane_axis_bytes.end() ? &yb->second : nullptr))
+                f.error("E_MEMBER_MALFORMED", member_pointer(i, e.first), e.second);
+            auto it = docs.find("metadata");
+            if (it != docs.end())
+                if (const Json* ref = get(it->second, "states_ref")) {
+                    auto kind_it = ref->is_string() ? kinds_by_id.find(ref->as_string())
+                                                    : kinds_by_id.end();
+                    if (kind_it == kinds_by_id.end() || kind_it->second != "excited_states")
+                        f.error("E_REF_UNRESOLVED", member_pointer(i, "metadata"),
+                                "section " + quote_str(sid) + ": metadata states_ref " +
+                                    show(*ref) +
+                                    " does not name an excited_states section (spec § 5.4)");
+                }
         }
 
         // Powder diffraction: one array length; one angle per line (spec § 5.17).

@@ -243,6 +243,35 @@ express, so every validator reports them with or without a schema engine:
 `electrochemistry_impedance_length_mismatch.qvf` and
 `electrochemistry_impedance_imaginary_length_mismatch.qvf`.
 
+The sampling, line shapes and cuts of one-dimensional spectra and the
+provisional kind `spectra.2d` of spec § 5.4 have four archives. Their
+values are synthetic: Gaussian, Lorentzian and pseudo-Voigt bands, a
+two-peak σ histogram and Lorentzian resonances on a grid:
+
+| Archive | Kinds | What its checks touch |
+|---|---|---|
+| `spectrum_sampling_vibronic.qvf` | `spectra.uvvis`, `spectra.generic` | the total, Franck-Condon and Herzberg-Teller columns of one vibronic band as three sampled curves of one `group`, named by `component`, with a pseudo-Voigt line shape applied; the lines under it with `sampling: lines` and a recommended Voigt line shape; a fluorescence curve in `spectra.generic` with descending x values |
+| `spectrum_sigma_profile.qvf` | `spectra.generic` | a σ-profile as a histogram, σ in `c_per_m2` and areas in `angstrom2` |
+| `spectra_2d_rixs_planes.qvf` | `spectra.2d`, `spectra.generic`, `spectra.xas` | the total, direct and (signed) interference planes of one RIXS calculation against the energy transfer, with the line shape and shift of each axis; a slice at one incident energy and the plane integrated over the energy transfer, each naming the total plane in `cut` |
+| `spectra_2d_emission_axis.qvf` | `spectra.2d`, `spectra.xes` | one plane against the emission energy with a descending incident axis and no `component` (the total), and an emission cut |
+
+Their negative counterparts are the `spectrum_*` and `spectra_2d_*`
+archives, one per rule: an unknown `sampling`, a curve of one point, a
+Voigt or pseudo-Voigt line shape without its widths or `eta`, a component
+width or `eta` on another line shape, a cut without its energy or with an
+energy it may not have, an unknown cut key or axis, and a plane's payload
+without an axis, its quantity or its intensity convention, with a wrong
+quantity, declared units or an unknown key, all `E_PAYLOAD_SCHEMA`; a
+plane without one of its members, a flat or float32 member or an unknown
+component, `E_SCHEMA`; a cut or a plane naming no section of the right
+kind, `E_REF_UNRESOLVED`. The rules that JSON Schema cannot express are
+reported with or without a schema engine: `spectrum_curve_not_monotonic.qvf`,
+`spectrum_curve_repeated_x.qvf`, `spectrum_histogram_not_uniform.qvf` and
+`spectrum_histogram_not_monotonic.qvf` (`E_PAYLOAD_SCHEMA`), and
+`spectra_2d_intensities_shape_mismatch.qvf`,
+`spectra_2d_x_not_monotonic.qvf`, `spectra_2d_y_repeated.qvf` and
+`spectra_2d_y_not_finite.qvf` (`E_MEMBER_MALFORMED`).
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and

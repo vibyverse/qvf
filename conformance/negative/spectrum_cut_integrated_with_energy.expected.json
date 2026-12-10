@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_integrated_with_energy.qvf",
+  "description": "An integrated cut with at_ev; an integrated cut has no single energy. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

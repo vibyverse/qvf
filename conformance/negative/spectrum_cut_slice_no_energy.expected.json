@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_cut_slice_no_energy.qvf",
+  "description": "A slice cut without at_ev; a slice names the energy it is taken at. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1433,6 +1433,24 @@ def _every_option_writer() -> QvfWriter:
         impedance={"quantity": "impedance", "imaginary_convention": "im_z"},
         calculation={"basis": "fit", "method": "R(CR) with fitted elements"},
         section_id="echem_impedance_fit")
+    # Sampled spectra and two-dimensional spectra (spec § 5.4).
+    w.add_spectrum_2d(
+        [706.0, 707.0, 708.0], [0.0, 1.0, 2.0, 3.0],
+        [[0.1, 0.2, 0.1, 0.0], [0.3, 0.9, 0.4, 0.1], [0.1, 0.3, 0.2, 0.0]],
+        y_quantity="energy_transfer", intensity="arbitrary", component="total",
+        technique="rixs", x_broadening={"type": "lorentzian", "fwhm": 0.4},
+        y_broadening={"type": "voigt", "fwhm_gaussian": 0.3, "fwhm_lorentzian": 0.2},
+        x_shift_ev=-2.5, y_shift_ev=0.0, xray={"edge": "L3", "element": "Fe"},
+        states_ref="tddft", temperature_k=10.0, group="rixs", label="RIXS plane",
+        section_id="rixs_plane")
+    w.add_spectrum(
+        "spectra.generic",
+        payload={"frequencies": [0.0, 1.0, 2.0, 3.0], "intensities": [0.3, 0.9, 0.4, 0.1],
+                 "x_units": "ev", "sampling": "curve",
+                 "broadening": {"type": "pseudo_voigt", "fwhm": 0.3, "eta": 0.5},
+                 "cut": {"plane_ref": "rixs_plane", "fixed_axis": "x", "type": "slice",
+                         "at_ev": 707.0}},
+        label="RIXS cut", section_id="rixs_cut", component="total", group="rixs")
     w.annotate_section("wf_rhf", structure_ref=sid, run_ref="run", group="orbitals")
     w.annotate_section("demo", structure_ref=sid, group="vendor")
     w.set_metadata(title="every option", description="writer coverage",

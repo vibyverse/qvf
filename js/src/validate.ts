@@ -358,6 +358,86 @@ function spectrumPayloadErrors(sid: string, payload: unknown): string[] {
   return errors;
 }
 
+/** Relative tolerance of the equal-width rule of a histogram (spec § 5.4). */
+const HISTOGRAM_SPACING_RTOL = 1e-6;
+
+/** Why `v` is not strictly monotonic (increasing or decreasing); null when it is. */
+function monotonicProblem(v: readonly number[]): string | null {
+  if (v.length < 2) return null;
+  const rising = (v[1] as number) > (v[0] as number);
+  for (let k = 1; k < v.length; k++) {
+    const step = (v[k] as number) - (v[k - 1] as number);
+    if (step === 0 || step > 0 !== rising) {
+      return `entries ${k - 1} and ${k} break the strictly ${rising ? "increasing" : "decreasing"} order`;
+    }
+  }
+  return null;
+}
+
+/**
+ * A 1-D spectrum with `sampling` `curve` or `histogram` has strictly monotonic
+ * `frequencies`, and the steps of a histogram are equal within a relative
+ * `HISTOGRAM_SPACING_RTOL` of the first (spec § 5.4). Mirrors
+ * python/qvf/_spectra.py.
+ */
+function spectrumSamplingErrors(sid: string, payload: unknown): string[] {
+  if (!isObject(payload)) return [];
+  const mode = payload.sampling;
+  if (mode !== "curve" && mode !== "histogram") return [];
+  const f = payload.frequencies;
+  if (!Array.isArray(f) || !f.every(isNumber)) return [];
+  const v = f as number[];
+  const sec = `section ${quote(sid)}: spectrum`;
+  const problem = monotonicProblem(v);
+  if (problem !== null) {
+    return [`${sec} with sampling ${quote(mode)} needs strictly monotonic frequencies; ${problem} (spec § 5.4)`];
+  }
+  if (mode === "histogram" && v.length >= 3) {
+    const width = (v[1] as number) - (v[0] as number);
+    for (let k = 2; k < v.length; k++) {
+      const step = (v[k] as number) - (v[k - 1] as number);
+      if (Math.abs(step - width) > HISTOGRAM_SPACING_RTOL * Math.abs(width)) {
+        return [
+          `${sec} with sampling 'histogram' needs bins of one width within a relative 1e-06; the step from entry ${k - 1} to ${k} differs from the first bin width (spec § 5.4)`,
+        ];
+      }
+    }
+  }
+  return [];
+}
+
+/**
+ * The shape and axis rules of a `spectra.2d` section (spec § 5.4), as
+ * `[role, message]`: `intensities` is `[n_x, n_y]` with the extents of `x` and
+ * `y` (ranks are left to the schema), and the values of each axis, when read,
+ * are finite and strictly monotonic.
+ */
+function planeErrors(sid: string, members: Record<string, unknown>, binaries: Map<string, Uint8Array>): Array<[string, string]> {
+  const errors: Array<[string, string]> = [];
+  const sec = `section ${quote(sid)}: `;
+  const sx = shapeOf(members.x);
+  const sy = shapeOf(members.y);
+  const si = shapeOf(members.intensities);
+  if (sx && sy && si && sx.length === 1 && sy.length === 1 && si.length === 2 && (si[0] !== sx[0] || si[1] !== sy[0])) {
+    errors.push([
+      "intensities",
+      `${sec}intensities shape [${si.join(", ")}] is not [n_x, n_y] = [${sx[0]}, ${sy[0]}], the lengths of x and y (spec § 5.4)`,
+    ]);
+  }
+  for (const role of ["x", "y"]) {
+    const v = float64Values(binaries.get(`plane:${role}`), members[role]);
+    if (v === null) continue;
+    const bad = v.findIndex((x) => !Number.isFinite(x));
+    if (bad >= 0) {
+      errors.push([role, `${sec}${role}[${bad}] is not finite; the axis values are finite (spec § 5.4)`]);
+      continue;
+    }
+    const problem = monotonicProblem(v);
+    if (problem !== null) errors.push([role, `${sec}${role} is not strictly monotonic; ${problem} (spec § 5.4)`]);
+  }
+  return errors;
+}
+
 /**
  * The rules of the powder diffraction payloads that their definitions cannot
  * express (spec § 5.17), as `[role, message]`: `x`, `intensities` and, when
@@ -2734,6 +2814,45 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       for (const msg of spectrumPayloadErrors(sid, docs.get("spectrum"))) {
         out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "spectrum"), msg);
       }
+      // Sampled curves and histograms (spec § 5.4).
+      for (const msg of spectrumSamplingErrors(sid, docs.get("spectrum"))) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "spectrum"), msg);
+      }
+    }
+    // A cut names its plane (spec § 5.4).
+    if (rank >= AT_REFERENCES && isSpectrum1d(kind)) {
+      const spectrum = docs.get("spectrum");
+      const cut = isObject(spectrum) ? spectrum.cut : undefined;
+      if (isObject(cut) && has(cut, "plane_ref")) {
+        const ref = cut.plane_ref;
+        if (typeof ref !== "string" || kindsById.get(ref) !== "spectra.2d") {
+          out.error(
+            "E_REF_UNRESOLVED",
+            memberPointer(i, "spectrum"),
+            `section ${quote(sid)}: spectrum cut.plane_ref ${show(ref)} does not name a spectra.2d section (spec § 5.4)`,
+          );
+        }
+      }
+    }
+
+    // Two-dimensional spectra: shape, axes and states (spec § 5.4).
+    if (rank >= AT_SEMANTICS && kind === "spectra.2d" && isObject(members)) {
+      for (const [role, msg] of planeErrors(sid, members, binaries)) {
+        out.error("E_MEMBER_MALFORMED", memberPointer(i, role), msg);
+      }
+    }
+    if (rank >= AT_REFERENCES && kind === "spectra.2d") {
+      const meta = docs.get("metadata");
+      if (isObject(meta) && has(meta, "states_ref")) {
+        const ref = meta.states_ref;
+        if (typeof ref !== "string" || kindsById.get(ref) !== "excited_states") {
+          out.error(
+            "E_REF_UNRESOLVED",
+            memberPointer(i, "metadata"),
+            `section ${quote(sid)}: metadata states_ref ${show(ref)} does not name an excited_states section (spec § 5.4)`,
+          );
+        }
+      }
     }
 
     // Powder diffraction: one array length; one angle per line (spec § 5.17).
@@ -3211,6 +3330,7 @@ async function checkPayload(c: PayloadContext): Promise<void> {
   }
 
   if (TRAJECTORY_KINDS.has(kind) && role === "energies" && fmt === "binary") binaries.set(role, bytes);
+  if (kind === "spectra.2d" && (role === "x" || role === "y") && fmt === "binary") binaries.set(`plane:${role}`, bytes);
 
   if (kind === "run.record" && (role === "input" || role === "log") && !isValidUtf8(bytes)) {
     out.error("E_UTF8", mwhere, `member ${quote(mpath)}: run.record ${role} must decode as UTF-8`);

@@ -1,0 +1,10 @@
+{
+  "archive": "spectra_2d_x_not_monotonic.qvf",
+  "description": "A spectra.2d section whose incident energies are 706, 708, 707 eV; an axis is strictly monotonic. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

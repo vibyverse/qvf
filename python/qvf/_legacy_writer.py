@@ -1285,6 +1285,12 @@ def _positive_int(value: Any, what: str, minimum: int = 1) -> int:
     return int(value)
 
 
+def _is_real(value: Any) -> bool:
+    """``value`` is a finite real number (not a bool)."""
+    return (not isinstance(value, bool) and isinstance(value, numbers.Real)
+            and math.isfinite(float(value)))
+
+
 def _real_number(value: Any, what: str, minimum: float | None = None) -> float:
     """``value`` as a finite float (at least ``minimum`` when given)."""
     if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
@@ -4102,7 +4108,9 @@ class QvfWriter:
                     peaks: Sequence[Mapping[str, Any]] | None = None,
                     broadening: Mapping[str, Any] | None = None,
                     label: str | None = None,
-                    section_id: str | None = None) -> str:
+                    section_id: str | None = None,
+                    component: str | None = None,
+                    group: str | None = None) -> str:
         """Add a ``spectra.*`` section (spec § 5.4).
 
         For the 1-D kinds (``spectra.ir`` / ``.raman`` / ``.uvvis`` / ``.ecd`` /
@@ -4112,7 +4120,13 @@ class QvfWriter:
         / ``y_units`` are unit names of spec § 4.3 (an unknown one raises
         ``ValueError``), declared, never converted; ``peaks`` (``{x, y?,
         width?, label?, assignment?}``) and ``broadening`` (``{type, fwhm?,
-        units?}``) are written as given. Alternatively pass the whole
+        fwhm_gaussian?, fwhm_lorentzian?, eta?, units?}``) are written as
+        given. A payload's ``sampling`` (``lines``, ``curve`` or
+        ``histogram``), its ``broadening`` line shape and its ``cut`` block,
+        which names an added ``spectra.2d`` section, are checked against
+        spec § 5.4. ``component`` names the column of a multi-column
+        spectrum (``total``, ``fc``, ``ht``, ...) and ``group`` the sections
+        that belong together (spec § 4.1). Alternatively pass the whole
         ``payload`` dict, which is how the other optional blocks (``x``,
         ``temperature_k``, ``raman``, ``uvvis``, ``xray``) are written and the
         only form for ``spectra.nmr``, ``spectra.epr`` and
@@ -4180,6 +4194,7 @@ class QvfWriter:
                     raise ValueError(f"{kind}: states_ref {ref!r} must name an "
                                      f"added excited_states section "
                                      f"(spec § 5.4)")
+            self._check_sampling_and_cut(kind, body)
         sid = section_id or kind.replace(".", "_")
         self._check_new_id(sid)
         member = self._json_member(f"spectra/{sid}.json", body)
@@ -4187,7 +4202,196 @@ class QvfWriter:
                                    "members": {"spectrum": member}}
         if label is not None:
             section["label"] = label
+        for key, value in (("component", component), ("group", group)):
+            if value is not None:
+                if not isinstance(value, str):
+                    raise ValueError(f"{kind}: {key} must be a string")
+                section[key] = value
         return self._push(section)
+
+    def _check_sampling_and_cut(self, kind: str, body: dict[str, Any]) -> None:
+        """The ``sampling``, ``broadening`` and ``cut`` rules of a 1-D
+        spectrum payload (spec § 5.4); raises ``ValueError``."""
+        from . import _spectra
+        sampling = body.get("sampling")
+        if "sampling" in body and sampling not in ("lines", "curve", "histogram"):
+            raise ValueError(f"{kind}: sampling {sampling!r} is not one of "
+                             f"lines, curve, histogram (spec § 5.4)")
+        if sampling in ("curve", "histogram") and len(body["frequencies"]) < 2:
+            raise ValueError(f"{kind}: a spectrum with sampling {sampling!r} "
+                             f"needs at least two points (spec § 5.4)")
+        problems = _spectra.sampling_errors(kind, body)
+        if problems:
+            raise ValueError(problems[0])
+        if "broadening" in body:
+            problem = _spectra.broadening_problem(body["broadening"])
+            if problem is not None:
+                raise ValueError(f"{kind}: {problem} (spec § 5.4)")
+        if "cut" in body:
+            cut = body["cut"]
+            if not isinstance(cut, Mapping):
+                raise ValueError(f"{kind}: cut must be a mapping (spec § 5.4)")
+            allowed = ("plane_ref", "fixed_axis", "type", "at_ev", "range_ev")
+            unknown = [k for k in cut if k not in allowed
+                       and not str(k).startswith("x_")]
+            if unknown:
+                raise ValueError(f"{kind}: cut has unknown keys {unknown}; it "
+                                 f"takes {', '.join(allowed)} (spec § 5.4)")
+            if cut.get("fixed_axis") not in ("x", "y"):
+                raise ValueError(f"{kind}: cut fixed_axis must be 'x' or 'y' "
+                                 f"(spec § 5.4)")
+            if cut.get("type") == "slice":
+                if not _is_real(cut.get("at_ev")) or "range_ev" in cut:
+                    raise ValueError(f"{kind}: a slice cut needs at_ev and no "
+                                     f"range_ev (spec § 5.4)")
+            elif cut.get("type") == "integrated":
+                if "at_ev" in cut:
+                    raise ValueError(f"{kind}: an integrated cut has no at_ev "
+                                     f"(spec § 5.4)")
+            else:
+                raise ValueError(f"{kind}: cut type must be 'slice' or "
+                                 f"'integrated' (spec § 5.4)")
+            kinds = {s["id"]: s["kind"] for s in self._sections}
+            problems = _spectra.cut_errors(kind, body, kinds)
+            if problems:
+                raise ValueError(problems[0].replace(
+                    "does not name", "must name an added"))
+
+    def add_spectrum_2d(self, x: Sequence[float], y: Sequence[float],
+                        intensities: Any, *, y_quantity: str,
+                        intensity: str,
+                        component: str | None = None,
+                        technique: str | None = None,
+                        x_broadening: Mapping[str, Any] | None = None,
+                        y_broadening: Mapping[str, Any] | None = None,
+                        x_shift_ev: float | None = None,
+                        y_shift_ev: float | None = None,
+                        xray: Mapping[str, Any] | None = None,
+                        states_ref: str | None = None,
+                        temperature_k: float | None = None,
+                        group: str | None = None,
+                        label: str | None = None,
+                        section_id: str = "spectra_2d") -> str:
+        """Add a ``spectra.2d`` section (spec § 5.4, provisional): a spectrum
+        over two energy axes, such as one RIXS plane.
+
+        ``x`` is the incident energy and ``y`` the emission energy or the
+        energy transfer, as ``y_quantity`` (``emission_energy`` or
+        ``energy_transfer``) says, both in eV, finite and strictly monotonic;
+        ``intensities`` is ``[len(x), len(y)]``, row-major over (x, y).
+        ``intensity`` is ``arbitrary`` or ``normalized``. ``component`` names
+        the plane (``total``, ``direct`` or ``interference``); the planes of
+        one calculation share ``group``. ``x_broadening`` / ``y_broadening``
+        are the line shapes already applied along each axis (``{type, fwhm?,
+        fwhm_gaussian?, fwhm_lorentzian?, eta?}``, widths in eV), and
+        ``x_shift_ev`` / ``y_shift_ev`` the constant shifts already added.
+        ``xray`` is the ``$defs/XraySpectrumBlock`` without ``intensity``, and
+        ``states_ref`` names an ``excited_states`` section already added.
+        Anything else raises ``ValueError``."""
+        from . import _spectra
+        from .validate import _load_payload_validator
+        self._check_new_id(section_id)
+        what = f"spectra.2d {section_id!r}"
+        xs = [float(v) for v in x]
+        ys = [float(v) for v in y]
+        for role, values in (("x", xs), ("y", ys)):
+            if not values:
+                raise ValueError(f"{what}: {role} needs at least one value")
+            if not all(math.isfinite(v) for v in values):
+                raise ValueError(f"{what}: {role} values must be finite "
+                                 f"(spec § 5.4)")
+            problem = _spectra.monotonic_problem(values)
+            if problem is not None:
+                raise ValueError(f"{what}: {role} is not strictly monotonic; "
+                                 f"{problem} (spec § 5.4)")
+        grid = np.asarray(intensities, dtype=np.float64)
+        if grid.shape != (len(xs), len(ys)):
+            raise ValueError(f"{what}: intensities shape {list(grid.shape)} is "
+                             f"not [n_x, n_y] = {[len(xs), len(ys)]} "
+                             f"(spec § 5.4)")
+        if component is not None and component not in ("total", "direct",
+                                                        "interference"):
+            raise ValueError(f"{what}: component {component!r} is not one of "
+                             f"total, direct, interference (spec § 5.4)")
+        if y_quantity not in ("emission_energy", "energy_transfer"):
+            raise ValueError(f"{what}: y_quantity {y_quantity!r} is not "
+                             f"emission_energy or energy_transfer (spec § 5.4)")
+        if intensity not in ("arbitrary", "normalized"):
+            raise ValueError(f"{what}: intensity {intensity!r} is not "
+                             f"arbitrary or normalized (spec § 5.4)")
+        if technique is not None and technique not in ("rixs", "rxes"):
+            raise ValueError(f"{what}: technique {technique!r} is not rixs or "
+                             f"rxes (spec § 5.4)")
+        meta: dict[str, Any] = {}
+        if technique is not None:
+            meta["technique"] = technique
+        axes = {"x_axis": ({"quantity": "incident_energy"}, x_shift_ev,
+                           x_broadening),
+                "y_axis": ({"quantity": y_quantity}, y_shift_ev, y_broadening)}
+        for key, (axis, shift, broadening) in axes.items():
+            if shift is not None:
+                if not _is_real(shift):
+                    raise ValueError(f"{what}: {key} shift must be a number")
+                axis["energy_shift_ev"] = float(shift)
+            if broadening is not None:
+                b = dict(broadening)
+                unknown = [k for k in b if k not in (
+                    "type", "fwhm", "fwhm_gaussian", "fwhm_lorentzian", "eta")
+                    and not str(k).startswith("x_")]
+                if unknown:
+                    raise ValueError(f"{what}: {key} broadening has unknown "
+                                     f"keys {unknown}; its widths are in eV "
+                                     f"(spec § 5.4)")
+                problem = _spectra.broadening_problem(b)
+                if problem is not None:
+                    raise ValueError(f"{what}: {key} {problem} (spec § 5.4)")
+                axis["broadening"] = b
+            meta[key] = axis
+        meta["intensity"] = intensity
+        if xray is not None:
+            block = dict(xray)
+            if "intensity" in block:
+                raise ValueError(f"{what}: the xray block of a spectra.2d "
+                                 f"section has no intensity; the payload's "
+                                 f"intensity says what the values are "
+                                 f"(spec § 5.4)")
+            meta["xray"] = block
+        if states_ref is not None:
+            target = next((s for s in self._sections if s["id"] == states_ref),
+                          None)
+            if target is None or target["kind"] != "excited_states":
+                raise ValueError(f"{what}: states_ref {states_ref!r} must name "
+                                 f"an added excited_states section "
+                                 f"(spec § 5.4)")
+            meta["states_ref"] = states_ref
+        if temperature_k is not None:
+            if not (_is_real(temperature_k) and temperature_k > 0):
+                raise ValueError(f"{what}: temperature_k must be a number > 0")
+            meta["temperature_k"] = float(temperature_k)
+        validator = _load_payload_validator("Spectrum2DPayload")
+        if validator is not None:
+            error = next(iter(validator.iter_errors(meta)), None)
+            if error is not None:
+                where = "/".join(str(p) for p in error.absolute_path)
+                raise ValueError(f"{what} metadata{'/' + where if where else ''}: "
+                                 f"{error.message} (spec § 5.4)")
+        members = {
+            "metadata": self._json_member(f"{section_id}/metadata.json", meta),
+            "x": self._binary_member(f"{section_id}/x.bin",
+                                     np.asarray(xs, dtype=np.float64), "float64"),
+            "y": self._binary_member(f"{section_id}/y.bin",
+                                     np.asarray(ys, dtype=np.float64), "float64"),
+            "intensities": self._binary_member(f"{section_id}/intensities.bin",
+                                               grid, "float64"),
+        }
+        section: dict[str, Any] = {"id": self._reserve_id(section_id),
+                                   "kind": "spectra.2d"}
+        if component is not None:
+            section["component"] = component
+        if group is not None:
+            section["group"] = group
+        section["members"] = members
+        return self._push(section, label=label)
 
     def add_xray_spectrum(self, kind: str, energies: Sequence[float],
                           intensities: Sequence[float], *, edge: str,

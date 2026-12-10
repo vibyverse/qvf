@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_histogram_not_uniform.qvf",
+  "description": "A histogram whose last bin is wider than the others; the bins of a histogram have one width. (spec \u00a7 5.4)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

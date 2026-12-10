@@ -89,6 +89,7 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`pores.size_distribution`](#kind-pores-size-distribution)
 - [`electrochemistry.series`](#kind-electrochemistry-series)
 - [`electrochemistry.impedance`](#kind-electrochemistry-impedance)
+- [`spectra.2d`](#kind-spectra-2d)
 
 <a id="kind-structure"></a>
 
@@ -1754,32 +1755,39 @@ One-dimensional UV-Vis absorption spectrum. The `spectrum` member's JSON payload
 |---|---|---|---|---|---|
 | `spectrum` | yes | json |  |  | [`SpectrumPayload`](#def-spectrumpayload) |
 
-**Example** (from `conformance/corpus/units_declared.qvf`, long arrays shortened)
+**Example** (from `conformance/corpus/spectrum_sampling_vibronic.qvf`, long arrays shortened)
 
 Manifest section:
 
 ```json
 {
-  "id": "uvvis_nm",
+  "id": "abs_total",
   "kind": "spectra.uvvis",
   "members": {
     "spectrum": {
-      "path": "spectra/uvvis_nm.json",
+      "path": "spectra/abs_total.json",
       "format": "json",
-      "sha256": "1bcd226526aa7cab292df9fc55b99ccb465696ecf5bfb5fe0cdd888068a4b3a8"
+      "sha256": "d8df9ac88d88c2628850113ca67bdfb9aa7eb71b29adb3e604293713ca12c9ce",
+      "size": 2620
     }
-  }
+  },
+  "label": "absorption, total (synthetic)",
+  "component": "total",
+  "group": "vibronic absorption"
 }
 ```
 
-`spectrum` payload (`spectra/uvvis_nm.json`):
+`spectrum` payload (`spectra/abs_total.json`):
 
 ```json
 {
-  "frequencies": [167.6, 128.3, 112.9],
-  "intensities": [0.052, 0.11, 0.301],
-  "x_units": "nm",
-  "y_units": "dimensionless"
+  "frequencies": [18000.0, 18100.0, 18200.0, "… 78 more"],
+  "intensities": [270.899388, 295.862589, 324.579962, "… 78 more"],
+  "x_units": "cm-1",
+  "y_units": "l_per_mol_cm",
+  "sampling": "curve",
+  "broadening": {"type": "pseudo_voigt", "fwhm": 900.0, "eta": 0.35},
+  "temperature_k": 298.15
 }
 ```
 
@@ -2001,33 +2009,35 @@ One-dimensional spectrum of a kind QVF does not name. The `spectrum` member's JS
 |---|---|---|---|---|---|
 | `spectrum` | yes | json |  |  | [`SpectrumPayload`](#def-spectrumpayload) |
 
-**Example** (from `conformance/corpus/spectra_all.qvf`, long arrays shortened)
+**Example** (from `conformance/corpus/spectrum_sigma_profile.qvf`, long arrays shortened)
 
 Manifest section:
 
 ```json
 {
-  "id": "spectra_generic",
+  "id": "sigma_profile",
   "kind": "spectra.generic",
   "members": {
     "spectrum": {
-      "path": "spectra/spectra_generic.json",
+      "path": "spectra/sigma_profile.json",
       "format": "json",
-      "sha256": "ef53f29b72f298ff311877c8fe7658ed69dc13773760efa80ab0e314848d14a9"
+      "sha256": "d09c32b3af01ff8090be3e98888b776323aecd6395bebbb55ba55419e496b23c",
+      "size": 1704
     }
   },
-  "label": "Photoelectron spectrum"
+  "label": "σ-profile (synthetic)"
 }
 ```
 
-`spectrum` payload (`spectra/spectra_generic.json`):
+`spectrum` payload (`spectra/sigma_profile.json`):
 
 ```json
 {
-  "frequencies": [11.7, 12.9, 15.5],
-  "intensities": [1.0, 0.82, 0.35],
-  "x_units": "ev",
-  "y_units": "dimensionless"
+  "frequencies": [-0.4005441585, -0.3845223922, -0.3685006258, "… 48 more"],
+  "intensities": [0.0, 0.0, 0.0, "… 48 more"],
+  "x_units": "c_per_m2",
+  "y_units": "angstrom2",
+  "sampling": "histogram"
 }
 ```
 
@@ -3613,41 +3623,35 @@ One-dimensional X-ray emission spectrum (core-to-core or valence-to-core), with 
 |---|---|---|---|---|---|
 | `spectrum` | yes | json |  |  | [`SpectrumPayload`](#def-spectrumpayload) |
 
-**Example** (from `conformance/corpus/spectra_xas_tddft.qvf`, long arrays shortened)
+**Example** (from `conformance/corpus/spectra_2d_emission_axis.qvf`, long arrays shortened)
 
 Manifest section:
 
 ```json
 {
-  "id": "spectra_xes",
+  "id": "rxes_cut",
   "kind": "spectra.xes",
   "members": {
     "spectrum": {
-      "path": "spectra/spectra_xes.json",
+      "path": "spectra/rxes_cut.json",
       "format": "json",
-      "sha256": "fcfbad10cc49eca04e15fe9b26e6a474f26bb813f896c2adce419b52c9a1e65c",
-      "size": 368
+      "sha256": "7f0c0ec045397ed1d3c633eaf5b4e00d4791265a13ad10073566ec0f10549dc9",
+      "size": 708
     }
   },
-  "label": "Fe Kβ valence-to-core"
+  "label": "emission at 7113 eV (synthetic)"
 }
 ```
 
-`spectrum` payload (`spectra/spectra_xes.json`):
+`spectrum` payload (`spectra/rxes_cut.json`):
 
 ```json
 {
-  "frequencies": [7095.4, 7101.8, 7106.9, 7108.3],
-  "intensities": [0.08, 0.21, 0.64, 1.0],
-  "xray": {
-    "edge": "K",
-    "element": "Fe",
-    "atom_indices": [0],
-    "core_orbital": "1s",
-    "line": "Kβ2,5",
-    "intensity": "normalized"
-  },
-  "broadening": {"type": "gaussian", "fwhm": 2.5}
+  "frequencies": [7040.0, 7041.0, 7042.0, "… 13 more"],
+  "intensities": [0.0076923077, 0.01, 0.0135135135, "… 13 more"],
+  "sampling": "curve",
+  "xray": {"edge": "K", "element": "Fe", "line": "Kα1", "intensity": "normalized"},
+  "cut": {"plane_ref": "rxes", "fixed_axis": "x", "type": "slice", "at_ev": 7113.0}
 }
 ```
 
@@ -4351,6 +4355,89 @@ Manifest section:
       "description": "A Randles circuit. Its element values are those of the circuit; no rate constant or exchange current is derived from them here."
     }
   ]
+}
+```
+
+<a id="kind-spectra-2d"></a>
+
+## `spectra.2d`
+
+Schema definition: `$defs/SectionSpectra2D`.
+
+A spectrum over two energy axes, such as a resonant inelastic X-ray scattering (RIXS) plane: the incident energy along x, the emission energy or the energy transfer along y, and the intensity at each grid node as the binary member `intensities` [n_x, n_y], row-major over (x, y). The axes are the binary members `x` and `y`, in eV; the JSON member `metadata`, whose payload is `#/$defs/Spectrum2DPayload`, says what they and the intensities are. The section field `component` names the plane: `total`, `direct` or `interference`. Provisional. See QVF spec § 5.4 (Spectra).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `metadata` | yes | json |  |  | [`Spectrum2DPayload`](#def-spectrum2dpayload) |
+| `x` | yes | binary | `float64` | 1 |  |
+| `y` | yes | binary | `float64` | 1 |  |
+| `intensities` | yes | binary | `float64` | 2 |  |
+
+**Section fields**
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `component` |  | one of `"total"` \| `"direct"` \| `"interference"` | Which plane the section holds: the total intensity, its direct part, or the interference part (total minus direct, signed). Absent means `total`. The planes of one calculation share `group`. |
+
+**Example** (from `conformance/corpus/spectra_2d_emission_axis.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "rxes",
+  "kind": "spectra.2d",
+  "label": "Fe K RXES (synthetic)",
+  "members": {
+    "metadata": {
+      "path": "rxes/metadata.json",
+      "format": "json",
+      "sha256": "2b47828a1b1a04df58e62ac4d095188fc7dc16f3b36845fdfd9e1b970f95e219",
+      "size": 332
+    },
+    "x": {
+      "path": "rxes/x.bin",
+      "format": "binary",
+      "sha256": "fcaa03e0a4ee374e0cc7e0be7313c3aa1bc5822b305dcf06b15142fe67dcf0d0",
+      "dtype": "float64",
+      "shape": [9],
+      "size": 72
+    },
+    "y": {
+      "path": "rxes/y.bin",
+      "format": "binary",
+      "sha256": "1308b81b04993957be0178031911b43b0129f62b0ebef26276e0169d84251c6c",
+      "dtype": "float64",
+      "shape": [16],
+      "size": 128
+    },
+    "intensities": {
+      "path": "rxes/intensities.bin",
+      "format": "binary",
+      "sha256": "19d1cf2cd46b73b85b5a4f34e8cfe05cdca83deb960ee9bae0555524676ece9d",
+      "dtype": "float64",
+      "shape": [9, 16],
+      "size": 1152
+    }
+  }
+}
+```
+
+`metadata` payload (`rxes/metadata.json`):
+
+```json
+{
+  "technique": "rxes",
+  "x_axis": {"quantity": "incident_energy"},
+  "y_axis": {
+    "quantity": "emission_energy",
+    "broadening": {"type": "pseudo_voigt", "fwhm": 2.0, "eta": 0.5}
+  },
+  "intensity": "normalized",
+  "xray": {"edge": "K", "element": "Fe"},
+  "temperature_k": 10.0
 }
 ```
 
@@ -5086,6 +5173,24 @@ The JSON payload named by a `scf_history` section's `iterations` member: one rec
 | `iterations` | yes | array of object |  |
 | `converged` |  | boolean | Whether the SCF met its convergence criteria. Absent means not stated. |
 
+<a id="def-spectrum2dpayload"></a>
+
+### `Spectrum2DPayload`
+
+Used by: [`spectra.2d`](#kind-spectra-2d).
+
+The JSON payload named by a `spectra.2d` section's `metadata` member: what the two axes are, the shift and the line shape applied along each, what the intensities are, and the core level probed. Strict: only the listed keys and keys that begin with `x_`, at the root and in every listed object. The axes are in eV, fixed by the kind. The intensities sample a continuous function: the broadening of each axis is already applied, and a consumer MUST NOT broaden them again. See QVF spec § 5.4 (Spectra).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `technique` |  | one of `"rixs"` \| `"rxes"` | The technique as the producer names it: resonant inelastic X-ray scattering or resonant X-ray emission spectroscopy. A label only: `y_axis.quantity` says what the y axis is. |
+| `x_axis` | yes | object | The x axis, the member `x`. |
+| `y_axis` | yes | object | The y axis, the member `y`. |
+| `intensity` | yes | one of `"arbitrary"` \| `"normalized"` | What `intensities` holds: intensities on an arbitrary scale, or normalized by the producer. Both are pure numbers; an interference plane is signed. |
+| `xray` |  | any | The core level and the absorbing atoms, `$defs/XraySpectrumBlock`, without its `intensity`: the payload's own `intensity` says what the intensities are. |
+| `states_ref` |  | string | Id of the `excited_states` section whose states are the intermediate or final states of the plane. It must name a section of kind `excited_states` in this archive. |
+| `temperature_k` |  | number | Temperature the spectrum refers to, in kelvin. |
+
 <a id="def-spectrumpayload"></a>
 
 ### `SpectrumPayload`
@@ -5099,10 +5204,12 @@ The JSON payload named by the `spectrum` member of a one-dimensional spectrum se
 | `frequencies` | yes | array of number | The x value of every point or line. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `x_units` when present. |
 | `intensities` | yes | array of number | The y value of each entry of `frequencies`, in the same order. Unit: the kind's unit from QVF spec § 4.3 (Units and numeric conventions), or `y_units` when present. |
 | `x` |  | array of number | Optional alias of `frequencies` under a quantity-neutral name: the same values in the same order. `frequencies` stays REQUIRED; a consumer may read either. |
-| `x_units` |  | one of 48 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
-| `y_units` |  | one of 48 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `x_units` |  | one of 49 values | Unit name of `frequencies` and `x`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
+| `y_units` |  | one of 49 values | Unit name of `intensities`. Absent means the kind's unit from QVF spec § 4.3 (Units and numeric conventions). |
 | `peaks` |  | array of [`SpectrumPeak`](#def-spectrumpeak) | Annotated peaks, in the units of `frequencies` and `intensities`. |
-| `broadening` |  | object | The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply. |
+| `broadening` |  | object | The line shape the producer applied to turn discrete lines into an envelope, or recommends a consumer to apply. With `sampling` `curve` or `histogram` it is the shape already applied; with `lines` a recommendation for display; see QVF spec § 5.4 (Spectra). `voigt` requires `fwhm_gaussian` and `fwhm_lorentzian`, `pseudo_voigt` requires `eta` and `fwhm`; `fwhm_gaussian` and `fwhm_lorentzian` are allowed only with `voigt`, `eta` only with `pseudo_voigt`. |
+| `sampling` |  | one of `"lines"` \| `"curve"` \| `"histogram"` | What the points are. `lines`: each point is one transition (a stick), and `broadening` is a recommendation for display. `curve`: the points sample a continuous function, and `broadening` is the line shape already applied; a consumer MUST NOT broaden the points again. `histogram`: each point is the content of a bin centred at its x value, the bins adjacent and of equal width; a consumer MUST NOT broaden the points. With `curve` or `histogram`, `frequencies` has at least two entries and is strictly monotonic, and a histogram's spacing is uniform within a relative 1e-6. Absent means not stated: the archive keeps the meaning it had before this field existed, and a consumer keeps its own reading; see QVF spec § 5.4 (Spectra). |
+| `cut` |  | [`SpectrumCut`](#def-spectrumcut) | The plane this spectrum is a cut of, when it is one: a one-dimensional section through a `spectra.2d` section at a fixed energy, or integrated over one of its axes; see QVF spec § 5.4 (Spectra). |
 | `temperature_k` |  | number | Temperature the spectrum refers to, in kelvin. |
 | `raman` |  | object | Raman-specific data, meaningful in a `spectra.raman` payload. |
 | `uvvis` |  | object | UV-Vis-specific data, meaningful in a `spectra.uvvis` payload. |
@@ -5230,7 +5337,7 @@ The JSON payload named by the `axis` member of a `volume.series` section (conven
 |---|---|---|---|
 | `kind` | yes | one of `"time"` \| `"frame"` \| `"state"` \| `"custom"` | What indexes the slabs: `time` (the values are times), `frame` (0-based frame indices of the trajectory or reaction path named by `trajectory_ref`), `state` (electronic states, the values being state indices or energies) or `custom` (anything else, which `labels` describe). |
 | `values` | yes | array of number | The axis value of each slab, in slab order. It has n entries, n being the leading extent of `data`, which validators check. |
-| `units` |  | one of 48 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
+| `units` |  | one of 49 values | Unit of `values`, a unit name. Absent means the values are pure numbers (`dimensionless`), as frame and state indices are; a time axis should declare its unit (`fs` or `ps`). |
 | `labels` |  | array of string | Display label of each slab, n entries, e.g. "S1" for an excited state. |
 | `trajectory_ref` |  | string | Id of the `trajectory` or `reaction.path` section whose frames the slabs belong to; the frame indices of a `frame` axis index its `coords`. It must name a section of one of those two kinds. |
 
@@ -6109,6 +6216,34 @@ Vendor-namespace section. The `kind` must start with `x_<vendor>`; member shape 
 | `kind` |  | string |  |
 | `members` |  | object |  |
 
+<a id="def-spectrum2dbroadening"></a>
+
+### `Spectrum2DBroadening`
+
+The line shape applied along one axis of a `spectra.2d` plane, with the vocabulary of the one-dimensional `broadening`; widths are full widths at half maximum in eV. See QVF spec § 5.4 (Spectra). Strict: only these keys and keys that begin with `x_`.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `type` | yes | one of `"none"` \| `"gaussian"` \| `"lorentzian"` \| `"voigt"` \| `"pseudo_voigt"` | The line shape, as `broadening.type` of a one-dimensional spectrum. |
+| `fwhm` |  | number | Full width at half maximum, in eV. REQUIRED for `pseudo_voigt`; for `voigt` optional and informative. |
+| `fwhm_gaussian` |  | number | FWHM of the Gaussian component of a `voigt` line shape, in eV. REQUIRED for `voigt` and allowed only there. |
+| `fwhm_lorentzian` |  | number | FWHM of the Lorentzian component of a `voigt` line shape, in eV. REQUIRED for `voigt` and allowed only there. |
+| `eta` |  | number | Lorentzian fraction η of a `pseudo_voigt` line shape. REQUIRED for `pseudo_voigt` and allowed only there. |
+
+<a id="def-spectrumcut"></a>
+
+### `SpectrumCut`
+
+The `cut` block of a one-dimensional spectrum: the `spectra.2d` plane it was cut from, the axis of the plane held fixed, and whether the cut is a slice at one energy of that axis or an integral over it. The spectrum's own x values run along the other axis of the plane. Strict: only these keys and keys that begin with `x_`. See QVF spec § 5.4 (Spectra).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `plane_ref` | yes | string | Id of the `spectra.2d` section the spectrum is a cut of. It must name a section of kind `spectra.2d` in this archive. |
+| `fixed_axis` | yes | one of `"x"` \| `"y"` | The axis of the plane held fixed: `x`, the incident energy, so the cut runs along the plane's y axis; or `y`, so it runs along the incident energy. |
+| `type` | yes | one of `"slice"` \| `"integrated"` | `slice`: the plane's intensity at the energy `at_ev` of the fixed axis. `integrated`: the plane's intensity integrated, or summed, over the fixed axis. |
+| `at_ev` |  | number | The energy of the fixed axis at which a `slice` is taken, in eV, on the scale of that axis after its `energy_shift_ev`. REQUIRED for `slice`, absent for `integrated`. |
+| `range_ev` |  | array[2] of number | The interval of the fixed axis an `integrated` cut covers, lower bound first, in eV. Absent means the whole axis, or not stated. Allowed only for `integrated`. |
+
 <a id="def-spectrumpeak"></a>
 
 ### `SpectrumPeak`
@@ -6200,7 +6335,7 @@ Fixed units: `energies` = `hartree`, `coords` = `angstrom`, `times` = `fs`, `tim
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `value` | yes | number |  |
-| `units` | yes | one of 48 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
+| `units` | yes | one of 49 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
 
 <a id="def-vibrationsdisplacementconvention"></a>
 
