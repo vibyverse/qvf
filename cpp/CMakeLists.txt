@@ -25,6 +25,9 @@ if(MSVC)
   # text). Without /utf-8 MSVC reads them in the active ANSI code page, which
   # raises warning C4819 on some locales (an error under /WX).
   add_compile_options(/utf-8)
+  # The single-header example includes every generated kind; MSVC needs
+  # /bigobj once its object file passes 65,279 sections (C1128).
+  add_compile_options(/bigobj)
 endif()
 
 # --- fuzzing (off by default) -------------------------------------------------
