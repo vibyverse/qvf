@@ -4340,11 +4340,11 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                 f.error("E_STRUCTURE_PERIODICITY", mwhere, msg);
                             for (const auto& msg : adp_errors(sid, doc))
                                 f.error("E_MEMBER_MALFORMED", mwhere, msg);
-                            for (const auto& e : region_findings(sid, doc)) {
-                                if (std::string(e.code) == "W_REGION_LINK_BOUNDARY")
-                                    f.warning(e.code, mwhere, e.message);
+                            for (const auto& finding : region_findings(sid, doc)) {
+                                if (std::string(finding.code) == "W_REGION_LINK_BOUNDARY")
+                                    f.warning(finding.code, mwhere, finding.message);
                                 else
-                                    f.error(e.code, mwhere, e.message);
+                                    f.error(finding.code, mwhere, finding.message);
                             }
                             const Json* atoms = get(doc, "atoms");
                             if (atoms && atoms->is_array()) {
