@@ -92,6 +92,112 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-10: Anharmonic vibrational data (VPT2) (#45)
+
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#45). The maintainer's answer to "may I
+implement qvf#43–#49 and record them as accepted provisional kinds for a
+following qvf release?" was: "Yes, accept and implement". This is an
+extension of two released definitions with new *optional* fields, not a new
+kind: `$defs/VibrationsMetadataPayload` gains `anharmonic` and
+`$defs/SpectrumPeak.assignment` gains `modes`. The additions are accepted as
+the text, schema, corpus and implementation on the branch describe them and
+are provisional for the period in which the kinds of #43–#49 are: a later
+revision may still change them additively. The open questions of the
+request were settled by the proposer, conservatively and additively, as
+below, and stay open for that period. No release carries the fields yet.
+
+**Proposal.**
+
+1. `anharmonic` (`$defs/VibrationsAnharmonic`, strict) in the typed-open
+   `vibrations` `metadata` payload: `method` (required: `vpt2`, `gvpt2`,
+   `vscf`, `vci` or an `x_` name) and at least one of `fundamentals`
+   ((number or null)[n_modes], cm⁻¹), `constants` (the symmetric
+   n_modes × n_modes matrix x_ij, cm⁻¹, null for a pair not treated),
+   `bands` and `zpve` (`{value, units}`); optionally
+   `fundamental_ir_intensities` ((number or null)[n_modes], km·mol⁻¹),
+   `resonances` (`$defs/AnharmonicResonance`: `type` `fermi`,
+   `darling_dennison` or `x_`; `modes`, two or more distinct indices) and
+   `thresholds_cm` (the producer's thresholds by its own names, cm⁻¹).
+   A band (`$defs/AnharmonicBand`, strict) is `modes` (required,
+   `$defs/VibrationalQuantum`: `{mode_index, quanta ≥ 1}`),
+   `wavenumber_cm` (required), `ir_intensity_km_mol` (number or null) and
+   `label`. `frequencies` stays harmonic.
+2. `assignment.modes` on a spectrum peak: the same `{mode_index, quanta}`
+   list, so a peak of an IR or Raman spectrum names 2ν3 or ν1 + ν3. A peak
+   carries `mode_index` or `modes`, not both (schema: `not` both required).
+3. Rules that JSON Schema cannot express, checked by the Python, C++,
+   JavaScript and Rust validators and reported as `E_PAYLOAD_SCHEMA` (no
+   finding code is added), with n_modes the leading dimension of the
+   section's `displacements` shape: `fundamentals` and
+   `fundamental_ir_intensities` have n_modes entries; `constants` is
+   n_modes × n_modes and symmetric (both `null`, or within
+   1e-6 × max(1, |x_ij|, |x_ji|) cm⁻¹); a mode whose harmonic frequency is
+   negative (imaginary) has a `null` fundamental; every band and resonance
+   mode index is below n_modes; a band lists each mode once and has two or
+   more quanta; a peak's `assignment.modes` lists each mode once. **No
+   `qvf_version` bump.**
+
+**Decisions taken as proposer, and why.**
+
+* *Mode numbering (open question 1).* The format is defined in terms of the
+  section's own modes: every index is 0-based in the order of
+  `displacements`. A producer maps its own numbering. **The ORCA mapping is
+  unconfirmed**: the request saw only an ORCA 6.1.1 output, which counts
+  bands' modes from 0, and whether that count includes the six (five)
+  translations and rotations that the `.hess` lists must be read off a real
+  ORCA 7.0.0 VPT2 output and `.vpt2` file, which the request says are still
+  needed. No converter is part of this change, so nothing depends on it yet.
+* *The convention of the constants* is stated, E(v) = E₀ + Σ ω_i (v_i + ½)
+  + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½), with x_ij stored at both [i][j] and
+  [j][i]. Programs differ by factors of ½ on the off-diagonal terms; a
+  producer converts. Which convention ORCA prints is unconfirmed.
+* *Rotational and vibration-rotation constants, centrifugal distortion,
+  vibrationally averaged properties (open question 2)* are left out. They
+  are properties of the molecule rather than of its modes, the use case of
+  the request (fundamentals beside the harmonic modes, overtone and
+  combination bands as sticks) does not need them, and they would need a
+  rotational-constant unit and an axis convention of their own. A later
+  additive block or property kind can carry them; the strict block refuses
+  them meanwhile, so no unchecked spelling settles in.
+* *ORCA's "eps" column (open question 3)* is not stored: its meaning (a
+  molar absorption coefficient?) is unconfirmed without a real ORCA 7.0.0
+  file, and the band's IR intensity in km·mol⁻¹ is the quantity the
+  spectrum kinds already use. A field can be added once the column is
+  known.
+* *In `vibrations`, not a separate kind (open question 4).* The anharmonic
+  values are per mode of one section and are read beside its harmonic
+  frequencies; a separate kind would need a `vibrations_ref` and a rule
+  tying its mode count to another section.
+* *`null` entries.* A mode or pair the method did not treat is `null`,
+  which differs from zero; an imaginary mode's fundamental must be `null`
+  because VPT2 has no anharmonic fundamental for it.
+* *`zpve` takes any energy unit* through `{value, units}`; VPT2 programs
+  print it in cm⁻¹ or hartree. It is not compared with
+  `energies.components.zpve`, which may be harmonic.
+* *Whether a peak's modes exist is not checked*, as for `mode_index`: a
+  spectrum does not name its `vibrations` section, and an archive may hold
+  several.
+
+**Open questions, kept for the provisional period.** (a) The ORCA mode
+numbering and the convention of its x_ij (above). (b) The "eps" column.
+(c) Rotational constants and averaged properties: a block here or a kind of
+their own. (d) A typed list of resonance types beyond Fermi and
+Darling-Dennison (Coriolis, 1-1). (e) Whether a band should also carry its
+harmonic wavenumber and the variational mixing coefficients of a GVPT2
+polyad. (f) Whether `mode_index` together with `modes` should be allowed
+when they agree, instead of refused.
+
+**Compatibility.** Additive: both definitions are typed-open, so an archive
+valid before stays valid unless it already used the key `anharmonic` in a
+`vibrations` payload, or `modes` in a peak assignment, with another shape;
+no frozen positive, negative or legacy archive does. The Python writer's
+`add_vibrations` and `add_spectrum` refuse a payload that breaks the rules;
+the generated C++ and Rust typed records gain the fields. The corpus gains
+`vibrations_anharmonic.qvf` (synthetic values: the bands follow from chosen
+ω_i and x_ij by the term values above) and 22 negative archives named
+`vibrations_anharmonic_*` and `spectrum_peak_*`.
+
 ### 2026-12-10: Spectrum sampling, line shapes and two-dimensional spectra (#44, #48)
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-10 under

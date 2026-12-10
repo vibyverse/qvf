@@ -272,6 +272,21 @@ reported with or without a schema engine: `spectrum_curve_not_monotonic.qvf`,
 `spectra_2d_x_not_monotonic.qvf`, `spectra_2d_y_repeated.qvf` and
 `spectra_2d_y_not_finite.qvf` (`E_MEMBER_MALFORMED`).
 
+The anharmonic block of a `vibrations` payload and a peak's
+`assignment.modes` (spec § 5.4, § 5.5, provisional) have one archive,
+`vibrations_anharmonic.qvf`: a water-sized section with VPT2 fundamentals,
+the symmetric matrix of anharmonic constants, the anharmonic zero-point
+energy, an overtone and three combination bands, a Darling-Dennison
+resonance and thresholds, and an IR stick spectrum whose peaks name the
+fundamentals by `mode_index` and the other bands by `modes`. The values are
+synthetic: the bands follow from chosen harmonic wavenumbers and constants
+by the second-order term values. Their negative counterparts are the
+`vibrations_anharmonic_*` and `spectrum_peak_*` archives, one per rule, all
+`E_PAYLOAD_SCHEMA`; those that break a rule JSON Schema cannot express (array
+lengths, symmetry, imaginary fundamentals, mode indices, repeated modes,
+fewer than two quanta in a band) are reported with or without a schema
+engine.
+
 The negative corpus holds one archive per rule of that section:
 `elastic_not_symmetric.qvf`, `dielectric_static_mismatch.qvf` and
 `dielectric_born_atom_count.qvf` (`E_MEMBER_MALFORMED`) and

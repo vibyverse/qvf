@@ -7186,6 +7186,113 @@ def build_spectra_sampling_2d():
        "values are synthetic, Lorentzian times pseudo-Voigt (spec § 5.4).")
 
 
+def build_vibrations_anharmonic():
+    """vibrations_anharmonic: the anharmonic block of a vibrations section and
+    peaks that name overtones and combination bands (spec § 5.4, § 5.5).
+    Every number is synthetic: harmonic wavenumbers and anharmonic constants
+    of the size of a water molecule's, chosen here, and the fundamentals,
+    overtones and combination bands computed from them by the second-order
+    term values E(v) = Σ ω_i (v_i + ½) + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½). No
+    program produced them."""
+    omega = [1648.0, 3832.0, 3943.0]
+    x = [[-16.8, -17.0, -19.2],
+         [-17.0, -42.6, -165.0],
+         [-19.2, -165.0, -46.4]]
+    n = 3
+
+    def term(v):
+        return (sum(omega[i] * (v[i] + 0.5) for i in range(n))
+                + sum(x[i][j] * (v[i] + 0.5) * (v[j] + 0.5)
+                      for i in range(n) for j in range(i, n)))
+
+    e0 = term([0, 0, 0])
+
+    def band(v):
+        return round(term(v) - e0, 4)
+
+    fundamentals = [band([1 if k == i else 0 for k in range(n)])
+                    for i in range(n)]
+    zpve_cm = e0
+    rows = [([2, 0, 0], "2ν1", 0.9), ([1, 1, 0], "ν1 + ν2", 0.3),
+            ([1, 0, 1], "ν1 + ν3", 4.1), ([0, 1, 1], "ν2 + ν3", 2.2)]
+    bands = []
+    for v, label, inten in rows:
+        modes = [{"mode_index": i, "quanta": q} for i, q in enumerate(v) if q]
+        bands.append({"modes": modes, "wavenumber_cm": band(v),
+                      "ir_intensity_km_mol": inten, "label": label})
+    atoms = [{"symbol": "O", "position": [0.0, 0.0, 0.1173], "atomic_number": 8},
+             {"symbol": "H", "position": [0.0, 0.7572, -0.4692], "atomic_number": 1},
+             {"symbol": "H", "position": [0.0, -0.7572, -0.4692], "atomic_number": 1}]
+    disp = np.array([
+        [[0.0, 0.0, -0.07], [0.0, -0.42, 0.56], [0.0, 0.42, 0.56]],
+        [[0.0, 0.0, 0.05], [0.0, 0.58, -0.40], [0.0, -0.58, -0.40]],
+        [[0.0, 0.07, 0.0], [0.0, -0.55, 0.43], [0.0, -0.55, -0.43]]])
+    w = QvfWriter(_PROGRAM, _VERSION, "water-vpt2-synthetic")
+    w.add_structure(atoms)
+    w.add_vibrations({
+        "frequencies": omega, "ir_intensities": [72.0, 4.5, 58.0],
+        "n_modes": 3, "symbols": ["O", "H", "H"],
+        "anharmonic": {
+            "method": "vpt2",
+            "fundamentals": fundamentals,
+            "fundamental_ir_intensities": [69.5, 3.1, 52.7],
+            "constants": x,
+            "zpve": {"value": round(zpve_cm, 4), "units": "cm-1"},
+            "bands": bands,
+            "resonances": [{"type": "darling_dennison", "modes": [1, 2]}],
+            "thresholds_cm": {"fermi_threshold": 200.0,
+                              "min_frequency": 100.0}}},
+        disp)
+    sticks = fundamentals + [b["wavenumber_cm"] for b in bands]
+    heights = [69.5, 3.1, 52.7] + [b["ir_intensity_km_mol"] for b in bands]
+    peaks = [{"x": fundamentals[i], "y": heights[i], "label": f"ν{i + 1}",
+              "assignment": {"mode_index": i}} for i in range(n)]
+    peaks += [{"x": b["wavenumber_cm"], "y": b["ir_intensity_km_mol"],
+               "label": b["label"], "assignment": {"modes": b["modes"]}}
+              for b in bands]
+    w.add_spectrum("spectra.ir", frequencies=sticks, intensities=heights,
+                   peaks=peaks, label="anharmonic IR sticks (synthetic)",
+                   section_id="ir_anharmonic")
+    _write("vibrations_anharmonic", w, [
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "method"], "equals": "vpt2"},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["frequencies", 1], "equals": 3832.0, "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "fundamentals", 0],
+         "equals": fundamentals[0], "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "fundamentals", 2],
+         "equals": fundamentals[2], "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "constants", 1, 2],
+         "equals": -165.0, "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "constants", 2, 1],
+         "equals": -165.0, "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "bands", 0, "modes", 0, "quanta"],
+         "equals": 2},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "bands", 2, "wavenumber_cm"],
+         "equals": bands[2]["wavenumber_cm"], "tol": 1e-9},
+        {"section": "vibrations", "member": "metadata",
+         "json_pointer": ["anharmonic", "zpve", "units"], "equals": "cm-1"},
+        {"section": "ir_anharmonic", "member": "spectrum",
+         "json_pointer": ["peaks", 5, "assignment", "modes", 1, "mode_index"],
+         "equals": 2},
+    ], "A water-sized vibrations section with a VPT2 anharmonic block: the "
+       "anharmonic fundamentals beside the harmonic frequencies, the "
+       "symmetric matrix of anharmonic constants x_ij, the anharmonic "
+       "zero-point energy, an overtone (2ν1) and three combination bands "
+       "with their mode quanta, a Darling-Dennison resonance and the "
+       "thresholds; and an IR stick spectrum whose peaks name the "
+       "fundamentals by mode_index and the overtone and combination bands by "
+       "assignment.modes. The values are synthetic: the bands follow from "
+       "the chosen ω_i and x_ij by the second-order term values (spec § 5.4, "
+       "§ 5.5).")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -7205,3 +7312,4 @@ if __name__ == "__main__":
     build_electrochemistry()
     build_ghosts_and_regions()
     build_spectra_sampling_2d()
+    build_vibrations_anharmonic()

@@ -1,0 +1,125 @@
+{
+  "archive": "vibrations_anharmonic.qvf",
+  "description": "A water-sized vibrations section with a VPT2 anharmonic block: the anharmonic fundamentals beside the harmonic frequencies, the symmetric matrix of anharmonic constants x_ij, the anharmonic zero-point energy, an overtone (2\u03bd1) and three combination bands with their mode quanta, a Darling-Dennison resonance and the thresholds; and an IR stick spectrum whose peaks name the fundamentals by mode_index and the overtone and combination bands by assignment.modes. The values are synthetic: the bands follow from the chosen \u03c9_i and x_ij by the second-order term values (spec \u00a7 5.4, \u00a7 5.5).",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "spectra.ir",
+    "structure",
+    "vibrations"
+  ],
+  "checks": [
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "method"
+      ],
+      "equals": "vpt2"
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "frequencies",
+        1
+      ],
+      "equals": 3832.0,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "fundamentals",
+        0
+      ],
+      "equals": 1596.3,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "fundamentals",
+        2
+      ],
+      "equals": 3758.1,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "constants",
+        1,
+        2
+      ],
+      "equals": -165.0,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "constants",
+        2,
+        1
+      ],
+      "equals": -165.0,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "bands",
+        0,
+        "modes",
+        0,
+        "quanta"
+      ],
+      "equals": 2
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "bands",
+        2,
+        "wavenumber_cm"
+      ],
+      "equals": 5335.2,
+      "tol": 1e-09
+    },
+    {
+      "section": "vibrations",
+      "member": "metadata",
+      "json_pointer": [
+        "anharmonic",
+        "zpve",
+        "units"
+      ],
+      "equals": "cm-1"
+    },
+    {
+      "section": "ir_anharmonic",
+      "member": "spectrum",
+      "json_pointer": [
+        "peaks",
+        5,
+        "assignment",
+        "modes",
+        1,
+        "mode_index"
+      ],
+      "equals": 2
+    }
+  ]
+}

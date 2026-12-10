@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_resonance_type_unknown.qvf",
+  "description": "A resonance of type 'coriolis', not fermi, darling_dennison or an x_ name (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

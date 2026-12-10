@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_fundamentals_length.qvf",
+  "description": "Two anharmonic fundamentals for a section of three modes (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

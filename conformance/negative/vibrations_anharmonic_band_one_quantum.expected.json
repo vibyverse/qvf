@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_band_one_quantum.qvf",
+  "description": "A band of one quantum of one mode, which is a fundamental, not an overtone or combination band (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

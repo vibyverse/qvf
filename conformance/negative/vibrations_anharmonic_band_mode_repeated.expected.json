@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_band_mode_repeated.qvf",
+  "description": "A band listing mode 0 twice; each mode appears once with its quanta (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

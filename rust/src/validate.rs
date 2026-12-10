@@ -573,6 +573,141 @@ fn plane_errors(sid: &str, members: &Obj, binaries: &HashMap<String, Vec<u8>>) -
     errors
 }
 
+/// The rules of a list of `{mode_index, quanta}` that JSON Schema cannot express (spec § 5.4,
+/// § 5.5): each mode below `n_modes` (when known), each mode once, and at least
+/// `minimum_total` quanta in all.
+fn quanta_errors(where_: &str, modes: Option<&Value>, n_modes: Option<i128>, minimum_total: i128, errors: &mut Vec<String>) {
+    let Some(modes) = modes.and_then(Value::as_array) else { return };
+    let mut seen = std::collections::HashSet::new();
+    let mut total: i128 = 0;
+    let mut complete = true;
+    for q in modes {
+        let mode = strict_int(q.get("mode_index")).filter(|v| *v >= 0);
+        let quanta = strict_int(q.get("quanta")).filter(|v| *v >= 0);
+        let (Some(mode), Some(quanta)) = (mode, quanta) else {
+            complete = false;
+            continue;
+        };
+        if let Some(n) = n_modes {
+            if mode >= n {
+                errors.push(format!("{where_} names mode {mode} but the section has {n} modes (spec § 5.5)"));
+            }
+        }
+        if !seen.insert(mode) {
+            errors.push(format!(
+                "{where_} lists mode {mode} more than once; each mode appears once with its number of quanta (spec § 5.5)"
+            ));
+        }
+        total += quanta;
+    }
+    if complete && !modes.is_empty() && total < minimum_total {
+        errors.push(format!("{where_} has {total} quantum in all; an overtone or combination band has two or more (spec § 5.5)"));
+    }
+}
+
+/// The rules of the `anharmonic` block of a `vibrations` `metadata` payload that its definition
+/// cannot express (spec § 5.5); `n_modes` is the leading dimension of `displacements`.
+fn anharmonic_errors(sid: &str, payload: Option<&Value>, n_modes: Option<i128>) -> Vec<String> {
+    let mut errors = Vec::new();
+    let Some(p) = as_obj(payload) else { return errors };
+    let Some(block) = as_obj(p.get("anharmonic")) else { return errors };
+    let sec = format!("section {}: anharmonic", quote(sid));
+    for key in ["fundamentals", "fundamental_ir_intensities"] {
+        if let (Some(n), Some(v)) = (n_modes, block.get(key).and_then(Value::as_array)) {
+            if v.len() as i128 != n {
+                errors.push(format!(
+                    "{sec}.{key} has {} entries but the section has {n} modes; there is one per mode (spec § 5.5)",
+                    v.len()
+                ));
+            }
+        }
+    }
+    let fundamentals = block.get("fundamentals").and_then(Value::as_array);
+    let frequencies = p.get("frequencies").and_then(Value::as_array);
+    if let (Some(f), Some(h)) = (fundamentals, frequencies) {
+        for (k, (harmonic, value)) in h.iter().zip(f.iter()).enumerate() {
+            if harmonic.as_f64().is_some_and(|x| x.is_finite() && x < 0.0) && !value.is_null() {
+                errors.push(format!(
+                    "{sec}.fundamentals[{k}] is not null but mode {k} is imaginary; its fundamental is null (spec § 5.5)"
+                ));
+            }
+        }
+    }
+    if let Some(c) = block.get("constants").and_then(Value::as_array) {
+        let n = c.len();
+        let rows: Vec<&Vec<Value>> = c.iter().filter_map(Value::as_array).collect();
+        let square = rows.len() == n && rows.iter().all(|r| r.len() == n);
+        if !square || n_modes.is_some_and(|m| m != n as i128) {
+            errors.push(format!(
+                "{sec}.constants is not a square n_modes x n_modes matrix ({n} rows); it has one row and column per mode (spec § 5.5)"
+            ));
+        } else {
+            'outer: for a in 0..n {
+                for b in (a + 1)..n {
+                    let (x, y) = (&rows[a][b], &rows[b][a]);
+                    let bad = if x.is_null() || y.is_null() {
+                        x.is_null() != y.is_null()
+                    } else {
+                        match (x.as_f64(), y.as_f64()) {
+                            (Some(u), Some(v)) if u.is_finite() && v.is_finite() => {
+                                (u - v).abs() > 1e-6 * 1f64.max(u.abs()).max(v.abs())
+                            }
+                            _ => false,
+                        }
+                    };
+                    if bad {
+                        errors.push(format!(
+                            "{sec}.constants is not symmetric: entries ({a}, {b}) and ({b}, {a}) differ (spec § 5.5)"
+                        ));
+                        break 'outer;
+                    }
+                }
+            }
+        }
+    }
+    if let Some(bands) = block.get("bands").and_then(Value::as_array) {
+        for (k, band) in bands.iter().enumerate() {
+            if band.is_object() {
+                quanta_errors(&format!("{sec}.bands[{k}].modes"), band.get("modes"), n_modes, 2, &mut errors);
+            }
+        }
+    }
+    if let (Some(n), Some(res)) = (n_modes, block.get("resonances").and_then(Value::as_array)) {
+        for (k, r) in res.iter().enumerate() {
+            for m in r.get("modes").and_then(Value::as_array).into_iter().flatten() {
+                if let Some(m) = strict_int(Some(m)) {
+                    if m >= n {
+                        errors.push(format!(
+                            "{sec}.resonances[{k}].modes names mode {m} but the section has {n} modes (spec § 5.5)"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    errors
+}
+
+/// A spectrum peak's `assignment.modes` lists each mode once (spec § 5.4).
+fn peak_mode_errors(sid: &str, payload: Option<&Value>) -> Vec<String> {
+    let mut errors = Vec::new();
+    let Some(peaks) = as_obj(payload).and_then(|p| p.get("peaks")).and_then(Value::as_array) else {
+        return errors;
+    };
+    for (k, peak) in peaks.iter().enumerate() {
+        if let Some(a) = as_obj(peak.get("assignment")) {
+            quanta_errors(
+                &format!("section {}: spectrum peaks[{k}].assignment.modes", quote(sid)),
+                a.get("modes"),
+                None,
+                1,
+                &mut errors,
+            );
+        }
+    }
+    errors
+}
+
 /// The rules of the powder diffraction payloads that their definitions cannot express
 /// (spec § 5.17), as `(role, message)`: `x`, `intensities` and, when present, `uncertainties`
 /// of a `diffraction.powder` pattern have one shared length, and a `diffraction.reflections`
@@ -3368,6 +3503,9 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
             for msg in spectrum_sampling_errors(sid, docs.get("spectrum")) {
                 out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "spectrum"), msg);
             }
+            for msg in peak_mode_errors(sid, docs.get("spectrum")) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "spectrum"), msg);
+            }
         }
         // A cut names its plane (spec § 5.4).
         if level >= Level::References && is_spectrum_1d(kind) {
@@ -3406,6 +3544,12 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
                         ),
                     );
                 }
+            }
+        }
+        if level >= Level::Semantics && kind == "vibrations" {
+            let n_modes = shape_of(members.get("displacements")).and_then(|s| s.first().copied()).map(|d| d as i128);
+            for msg in anharmonic_errors(sid, docs.get("metadata"), n_modes) {
+                out.push(Code::E_PAYLOAD_SCHEMA, member_pointer(i, "metadata"), msg);
             }
         }
         if level >= Level::Semantics {

@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_peak_modes_repeated.qvf",
+  "description": "A spectrum peak whose assignment.modes lists mode 0 twice; 2\u03bd1 is one entry with quanta 2 (spec \u00a7 5.4).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1193,6 +1193,60 @@ pub struct VibrationsDisplacementConvention {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VibrationalQuantum {
+    pub mode_index: i64,
+    pub quanta: i64,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AnharmonicBand {
+    pub modes: Vec<VibrationalQuantum>,
+    pub wavenumber_cm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::typed::double_option")]
+    pub ir_intensity_km_mol: Option<Option<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AnharmonicResonance {
+    #[serde(rename = "type")]
+    pub type_: String,
+    pub modes: Vec<i64>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VibrationsAnharmonic {
+    pub method: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fundamentals: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fundamental_ir_intensities: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constants: Option<Vec<Vec<Option<f64>>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zpve: Option<ValueWithUnits>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bands: Option<Vec<AnharmonicBand>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resonances: Option<Vec<AnharmonicResonance>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thresholds_cm: Option<BTreeMap<String, f64>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VibrationsMetadataPayload {
     pub frequencies: Vec<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1217,6 +1271,8 @@ pub struct VibrationsMetadataPayload {
     pub displacement_convention: Option<VibrationsDisplacementConvention>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atom_masses_amu: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anharmonic: Option<VibrationsAnharmonic>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -1250,6 +1306,8 @@ pub struct SpectrumPeakAssignment {
     pub state_index: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub atom_index: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modes: Option<Vec<VibrationalQuantum>>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,

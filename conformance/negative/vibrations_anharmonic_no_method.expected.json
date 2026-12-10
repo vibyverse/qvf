@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_no_method.qvf",
+  "description": "An anharmonic block without method (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

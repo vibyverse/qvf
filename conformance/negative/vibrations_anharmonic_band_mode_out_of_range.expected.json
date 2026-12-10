@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_band_mode_out_of_range.qvf",
+  "description": "A combination band naming mode 3 in a section of three modes (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

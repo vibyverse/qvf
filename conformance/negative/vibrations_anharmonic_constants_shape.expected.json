@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_constants_shape.qvf",
+  "description": "A 2 x 2 anharmonic constants matrix for a section of three modes (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -439,6 +439,119 @@ function planeErrors(sid: string, members: Record<string, unknown>, binaries: Ma
 }
 
 /**
+ * The rules of a list of `{mode_index, quanta}` that JSON Schema cannot express
+ * (spec § 5.4, § 5.5): each mode below `nModes` (when known), each mode once,
+ * and at least `minimumTotal` quanta in all.
+ */
+function quantaErrors(where: string, modes: unknown, nModes: number | null, minimumTotal: number): string[] {
+  if (!Array.isArray(modes)) return [];
+  const errors: string[] = [];
+  const seen = new Set<number>();
+  let total = 0;
+  let complete = true;
+  for (const q of modes) {
+    const mode = isObject(q) ? q.mode_index : undefined;
+    const quanta = isObject(q) ? q.quanta : undefined;
+    if (!isInt(mode) || !isInt(quanta) || mode < 0 || quanta < 0) {
+      complete = false;
+      continue;
+    }
+    if (nModes !== null && mode >= nModes) {
+      errors.push(`${where} names mode ${mode} but the section has ${nModes} modes (spec § 5.5)`);
+    }
+    if (seen.has(mode)) {
+      errors.push(`${where} lists mode ${mode} more than once; each mode appears once with its number of quanta (spec § 5.5)`);
+    }
+    seen.add(mode);
+    total += quanta;
+  }
+  if (complete && modes.length > 0 && total < minimumTotal) {
+    errors.push(`${where} has ${total} quantum in all; an overtone or combination band has two or more (spec § 5.5)`);
+  }
+  return errors;
+}
+
+const finiteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * The rules of the `anharmonic` block of a `vibrations` `metadata` payload
+ * that its definition cannot express (spec § 5.5); `nModes` is the leading
+ * dimension of `displacements`, or null when unknown.
+ */
+function anharmonicErrors(sid: string, payload: unknown, nModes: number | null): string[] {
+  if (!isObject(payload) || !isObject(payload.anharmonic)) return [];
+  const block = payload.anharmonic;
+  const sec = `section ${quote(sid)}: anharmonic`;
+  const errors: string[] = [];
+  for (const key of ["fundamentals", "fundamental_ir_intensities"]) {
+    const v = block[key];
+    if (nModes !== null && Array.isArray(v) && v.length !== nModes) {
+      errors.push(`${sec}.${key} has ${v.length} entries but the section has ${nModes} modes; there is one per mode (spec § 5.5)`);
+    }
+  }
+  const fundamentals = block.fundamentals;
+  const frequencies = payload.frequencies;
+  if (Array.isArray(fundamentals) && Array.isArray(frequencies)) {
+    const n = Math.min(fundamentals.length, frequencies.length);
+    for (let k = 0; k < n; k++) {
+      const h = frequencies[k];
+      if (finiteNumber(h) && h < 0 && fundamentals[k] !== null) {
+        errors.push(`${sec}.fundamentals[${k}] is not null but mode ${k} is imaginary; its fundamental is null (spec § 5.5)`);
+      }
+    }
+  }
+  const constants = block.constants;
+  if (Array.isArray(constants)) {
+    const n = constants.length;
+    const square = constants.every((row: unknown) => Array.isArray(row) && row.length === n);
+    if (!square || (nModes !== null && n !== nModes)) {
+      errors.push(`${sec}.constants is not a square n_modes x n_modes matrix (${n} rows); it has one row and column per mode (spec § 5.5)`);
+    } else {
+      let found = false;
+      for (let a = 0; a < n && !found; a++) {
+        for (let b = a + 1; b < n && !found; b++) {
+          const x: unknown = (constants[a] as unknown[])[b];
+          const y: unknown = (constants[b] as unknown[])[a];
+          let bad = false;
+          if (x === null || y === null) bad = (x === null) !== (y === null);
+          else if (finiteNumber(x) && finiteNumber(y)) bad = Math.abs(x - y) > 1e-6 * Math.max(1, Math.abs(x), Math.abs(y));
+          if (bad) {
+            found = true;
+            errors.push(`${sec}.constants is not symmetric: entries (${a}, ${b}) and (${b}, ${a}) differ (spec § 5.5)`);
+          }
+        }
+      }
+    }
+  }
+  const bands: unknown[] = Array.isArray(block.bands) ? block.bands : [];
+  bands.forEach((band: unknown, k: number) => {
+    if (isObject(band)) errors.push(...quantaErrors(`${sec}.bands[${k}].modes`, band.modes, nModes, 2));
+  });
+  const resonances: unknown[] = Array.isArray(block.resonances) ? block.resonances : [];
+  resonances.forEach((res: unknown, k: number) => {
+    const modes = isObject(res) ? res.modes : undefined;
+    if (nModes === null || !Array.isArray(modes)) return;
+    for (const m of modes) {
+      if (isInt(m) && m >= nModes) {
+        errors.push(`${sec}.resonances[${k}].modes names mode ${m} but the section has ${nModes} modes (spec § 5.5)`);
+      }
+    }
+  });
+  return errors;
+}
+
+/** A spectrum peak's `assignment.modes` lists each mode once (spec § 5.4). */
+function peakModeErrors(sid: string, payload: unknown): string[] {
+  if (!isObject(payload) || !Array.isArray(payload.peaks)) return [];
+  const errors: string[] = [];
+  payload.peaks.forEach((peak: unknown, k: number) => {
+    const a = isObject(peak) ? peak.assignment : undefined;
+    if (isObject(a)) errors.push(...quantaErrors(`section ${quote(sid)}: spectrum peaks[${k}].assignment.modes`, a.modes, null, 1));
+  });
+  return errors;
+}
+
+/**
  * The rules of the powder diffraction payloads that their definitions cannot
  * express (spec § 5.17), as `[role, message]`: `x`, `intensities` and, when
  * present, `uncertainties` of a `diffraction.powder` pattern have one shared
@@ -2818,6 +2931,9 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       for (const msg of spectrumSamplingErrors(sid, docs.get("spectrum"))) {
         out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "spectrum"), msg);
       }
+      for (const msg of peakModeErrors(sid, docs.get("spectrum"))) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "spectrum"), msg);
+      }
     }
     // A cut names its plane (spec § 5.4).
     if (rank >= AT_REFERENCES && isSpectrum1d(kind)) {
@@ -2852,6 +2968,15 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
             `section ${quote(sid)}: metadata states_ref ${show(ref)} does not name an excited_states section (spec § 5.4)`,
           );
         }
+      }
+    }
+
+    // Vibrations: the anharmonic block (spec § 5.5).
+    if (rank >= AT_SEMANTICS && kind === "vibrations") {
+      const disp = shapeOf(members.displacements);
+      const nModes = disp !== null && disp.length > 0 ? (disp[0] as number) : null;
+      for (const msg of anharmonicErrors(sid, docs.get("metadata"), nModes)) {
+        out.error("E_PAYLOAD_SCHEMA", memberPointer(i, "metadata"), msg);
       }
     }
 

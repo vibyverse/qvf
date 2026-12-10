@@ -2670,7 +2670,7 @@ A consumer ignores keys it does not know in an open object.
 | `x` | number[] | no | Alias of `frequencies` under a quantity-neutral name: the same values in the same order. | as `frequencies` |
 | `x_units` | unit name (§ 4.3) | no | Unit of `frequencies` and `x`. | — |
 | `y_units` | unit name (§ 4.3) | no | Unit of `intensities`. | — |
-| `peaks` | object[] | no | Annotated peaks: `x` (number, required), `y` (number), `width` (number ≥ 0, full width at half maximum), `label` (string), `assignment` (`{mode_index?, state_index?, atom_index?}`, integers ≥ 0). | `x`, `width` as `frequencies`; `y` as `intensities` |
+| `peaks` | object[] | no | Annotated peaks: `x` (number, required), `y` (number), `width` (number ≥ 0, full width at half maximum), `label` (string), `assignment` (`{mode_index?, state_index?, atom_index?}`, integers ≥ 0, and `modes?`, quanta per mode; not both `mode_index` and `modes`). | `x`, `width` as `frequencies`; `y` as `intensities` |
 | `sampling` | string | no | What the points are: `lines`, `curve` or `histogram` (*Sampling* below). Absent means not stated. | — |
 | `broadening` | object | no | The line shape, applied or recommended as `sampling` says: `type` (required: `none`, `gaussian`, `lorentzian`, `voigt` or `pseudo_voigt`), `fwhm` (number > 0), `fwhm_gaussian` and `fwhm_lorentzian` (numbers > 0, `voigt` only), `eta` (number in [0, 1], `pseudo_voigt` only), `units` (unit name) (*Line shapes* below). | widths in `units`, else in the x unit |
 | `temperature_k` | number > 0 | no | Temperature the spectrum refers to. | K |
@@ -2720,6 +2720,15 @@ that `states_ref` names (§ 5.12), and a validator checks both (§ 6); without
 `states_ref`, states are numbered as the producer numbers them.
 `assignment.atom_index` is a 0-based index into the `atoms` of the archive's
 structure: the absorbing or emitting atom of an X-ray line.
+`assignment.modes` names a vibrational transition of more than one quantum,
+an overtone or a combination band, as an array of `{mode_index, quanta}`
+objects (`$defs/VibrationalQuantum`, § 5.5): `[{"mode_index": 2, "quanta": 2}]`
+is 2ν3 and `[{"mode_index": 0, "quanta": 1}, {"mode_index": 2, "quanta": 1}]`
+is ν1 + ν3, with the mode indices of `mode_index`. A peak carries
+`mode_index` (one quantum of one mode) or `modes`, not both (the schema
+checks this), and `modes` lists each mode once (a validator checks this,
+§ 6). As for `mode_index`, a validator does not check that the modes exist,
+because a spectrum does not name its `vibrations` section.
 The `raman` and `uvvis` blocks are meaningful only in the kind they name, and
 the `xray` block only in `spectra.xas` and `spectra.xes`.
 
@@ -3268,6 +3277,51 @@ agree with the sign of `frequencies`.
 | `displacement_convention` | object | no | Mass weighting and normalization of `displacements` (below). Absent means unspecified. | — |
 | `atom_masses_amu` | array of numbers > 0 | no | Mass of each atom, in the atom order of `displacements`: the masses the modes were derived with. | amu |
 | `atoms` | array of atoms as in the `structure` payload (`$defs/StructureAtom`) | no | Reference geometry: one atom per atom of `displacements`, in the same order, with Cartesian positions. | Å |
+| `anharmonic` | object (`$defs/VibrationsAnharmonic`, **strict**) | no | Anharmonic fundamentals, constants, zero-point energy, and overtone and combination bands (below). | — |
+
+**`vibrations` anharmonic results.** `anharmonic`
+(`$defs/VibrationsAnharmonic`, **strict**: the keys below and keys beginning
+`x_`) carries the results of an anharmonic treatment of the section's modes:
+second-order vibrational perturbation theory (VPT2) and its generalized form,
+or a variational method. `frequencies` stays harmonic; the anharmonic values
+stand beside it. `method` is required, and so is at least one of
+`fundamentals`, `constants`, `bands` and `zpve`.
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `method` | string, **required** | `vpt2`; `gvpt2` (VPT2 with the resonant terms removed and the resonances treated variationally); `vscf`; `vci`; or a producer-defined name beginning `x_`. | — |
+| `fundamentals` | (number or null)[n_modes] | Anharmonic fundamental (0 → 1) of each mode; `null` for a mode the method did not treat, and for every imaginary mode. | cm⁻¹ |
+| `fundamental_ir_intensities` | (number or null)[n_modes] | Anharmonic IR intensity of each fundamental; `null` where none was computed. | km·mol⁻¹ |
+| `constants` | (number or null)[n_modes][n_modes] | The anharmonic constants x_ij, a symmetric matrix as rows; `null` for a pair not treated. | cm⁻¹ |
+| `zpve` | `{value, units}` | Anharmonic zero-point vibrational energy. | as `units` says |
+| `bands` | object[] (`$defs/AnharmonicBand`) | Overtone and combination bands: `modes` (**required**, `{mode_index, quanta}` objects, `$defs/VibrationalQuantum`), `wavenumber_cm` (**required**), `ir_intensity_km_mol` (number or null), `label` (string, e.g. `"2ν3"`). | cm⁻¹, km·mol⁻¹ |
+| `resonances` | object[] (`$defs/AnharmonicResonance`) | Resonances treated: `type` (**required**: `fermi`, `darling_dennison` or an `x_` name) and `modes` (**required**, two or more distinct mode indices; for a Fermi resonance the resonant fundamental first: ν_i ≈ ν_j + ν_k is `[i, j, k]`, ν_i ≈ 2ν_j is `[i, j]`). | — |
+| `thresholds_cm` | object of numbers | Thresholds the producer applied, by its own names (a Fermi-resonance threshold, a lowest treated frequency). For the record. | cm⁻¹ |
+
+**Mode indices.** Every `mode_index`, every entry of a resonance's `modes`
+and the rows and columns of `constants` address the modes of this section:
+0-based, in the order of `displacements`, whose leading dimension is n_modes.
+A producer that numbers modes otherwise (counting the translations and
+rotations, or from 1) maps its numbers to these. The constants follow the
+convention E(v) = E₀ + Σ_i ω_i (v_i + ½) + Σ_{i ≤ j} x_ij (v_i + ½)(v_j + ½),
+with x_ji = x_ij stored in both places; a producer that prints them in
+another convention converts them. A band's `modes` lists each excited mode
+once with its number of quanta (an integer ≥ 1), two or more quanta in all:
+one mode with two or more is an overtone, two or more modes a combination
+band.
+
+A validator checks (§ 6) that `fundamentals` and
+`fundamental_ir_intensities` have n_modes entries, that `constants` is
+n_modes × n_modes and symmetric (x_ij and x_ji both `null`, or numbers within
+1e-6 × max(1, |x_ij|, |x_ji|) cm⁻¹), that every fundamental of a mode with a
+negative `frequencies` entry is `null`, that every mode index is below
+n_modes, and that a band names each mode once and has two or more quanta.
+The rules need n_modes, the leading dimension of the `displacements` shape.
+
+Vibrationally averaged rotational constants, vibration-rotation constants,
+centrifugal distortion constants and vibrationally averaged properties are
+not part of the block: they are properties of the molecule, not of its
+modes, and no consumer asks for them yet.
 
 **`vibrations` displacement convention.** `displacement_convention`
 (`$defs/VibrationsDisplacementConvention`, typed-open) says what the stored
@@ -5958,6 +6012,16 @@ Members and kind-specific rules:
   of a `histogram` are equal within a relative 10⁻⁶ of the first: two rules
   its payload definition cannot express (§ 5.4). A violation is
   `E_PAYLOAD_SCHEMA`.
+* The `anharmonic` block of a `vibrations` `metadata` payload, with n_modes
+  the leading dimension of the section's `displacements`: `fundamentals` and
+  `fundamental_ir_intensities` have n_modes entries; `constants` is
+  n_modes × n_modes and symmetric (x_ij and x_ji both `null`, or within
+  1e-6 × max(1, |x_ij|, |x_ji|)); the fundamental of a mode whose
+  `frequencies` entry is negative is `null`; every `mode_index` of a band and
+  every mode of a resonance is below n_modes; a band lists each mode once and
+  has two or more quanta in all. A spectrum peak's `assignment.modes` lists
+  each mode once. Rules the payload definitions cannot express (§ 5.4,
+  § 5.5); a violation is `E_PAYLOAD_SCHEMA`.
 * A `diffraction.powder` pattern's `x`, `intensities` and, when present,
   `uncertainties` have the same length, and every `two_theta_deg` of a
   `diffraction.reflections` row has one entry per line of the payload's
@@ -6624,7 +6688,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19), or a one-dimensional spectrum with `sampling` `curve` or `histogram` has x values that are not strictly monotonic, or a histogram's bins differ in width (§ 5.4). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length or a peak's `assignment.modes` repeats a mode (§ 5.4), the `anharmonic` block of a `vibrations` payload has an array of the wrong length, an asymmetric `constants` matrix, a fundamental for an imaginary mode, a mode index out of range or a band that repeats a mode or has fewer than two quanta (§ 5.5), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19), or a one-dimensional spectrum with `sampling` `curve` or `histogram` has x values that are not strictly monotonic, or a histogram's bins differ in width (§ 5.4). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge`, the sum taken over the atoms that are not ghosts (`ghost: true`), is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
 | `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, an orbital pair's `density_ref` a `volume.difference` section, or a fragment's `region` a region of the section's structure; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section; or a spectrum's `cut.plane_ref` does not name a `spectra.2d` section, or a `spectra.2d` `metadata.states_ref` an `excited_states` section. |

@@ -2037,6 +2037,117 @@
           "type": "array",
           "items": { "type": "number", "exclusiveMinimum": 0 },
           "description": "Mass of each atom in amu, in the atom order of `displacements`: the masses the modes were derived with. Needed to convert between the conventions of `displacement_convention`."
+        },
+        "anharmonic": { "$ref": "#/$defs/VibrationsAnharmonic" }
+      }
+    },
+    "VibrationsAnharmonic": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["method"],
+      "anyOf": [
+        { "required": ["fundamentals"] },
+        { "required": ["constants"] },
+        { "required": ["bands"] },
+        { "required": ["zpve"] }
+      ],
+      "description": "Anharmonic results for the modes of a `vibrations` section, beside its harmonic `frequencies`: the anharmonic fundamentals, the anharmonic constants, the anharmonic zero-point energy, and overtone and combination bands. Every mode index is a 0-based index into the modes of this section, in the order of `displacements`; a producer that numbers modes otherwise (counting translations and rotations, say) maps its numbers to these. Strict: only the fields below and keys beginning with x_ are allowed. At least one of fundamentals, constants, bands and zpve is required. See QVF spec § 5.5 (Trajectories, reactions, vibrations).",
+      "properties": {
+        "method": {
+          "anyOf": [
+            { "enum": ["vpt2", "gvpt2", "vscf", "vci"] },
+            { "type": "string", "pattern": "^x_[A-Za-z0-9_.-]+$" }
+          ],
+          "description": "The anharmonic method: 'vpt2', second-order vibrational perturbation theory; 'gvpt2', VPT2 with resonant terms removed and treated variationally; 'vscf', vibrational self-consistent field; 'vci', vibrational configuration interaction; or a producer-defined name beginning with x_."
+        },
+        "fundamentals": {
+          "type": "array",
+          "items": { "type": ["number", "null"] },
+          "description": "Anharmonic fundamental wavenumber of each mode (0 → 1 transition), in cm⁻¹, one entry per mode in the order of `displacements`; null for a mode the method did not treat. A mode whose harmonic frequency is imaginary has null."
+        },
+        "fundamental_ir_intensities": {
+          "type": "array",
+          "items": { "type": ["number", "null"] },
+          "description": "Anharmonic IR intensity of each fundamental, in km·mol⁻¹, one entry per mode; null where none was computed."
+        },
+        "constants": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": ["number", "null"] } },
+          "description": "The anharmonic constants x_ij in cm⁻¹, an n_modes × n_modes symmetric matrix as rows, in the mode order of `displacements`; null for a pair the method did not treat. The convention is the one of second-order perturbation theory, E(v) = E_0 + Σ_i ω_i (v_i + ½) + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½)."
+        },
+        "zpve": {
+          "$ref": "#/$defs/ValueWithUnits",
+          "description": "The anharmonic zero-point vibrational energy, as a {value, units} object."
+        },
+        "bands": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnharmonicBand" },
+          "description": "Overtone and combination bands: transitions from the vibrational ground state to a state of two or more quanta."
+        },
+        "resonances": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AnharmonicResonance" },
+          "description": "The resonances the method identified and treated."
+        },
+        "thresholds_cm": {
+          "type": "object",
+          "additionalProperties": { "type": "number" },
+          "description": "Thresholds the producer applied, by the producer's own name, in cm⁻¹ (e.g. a Fermi-resonance threshold or a lowest treated frequency). For the record; a consumer does not interpret the names."
+        }
+      }
+    },
+    "VibrationalQuantum": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["mode_index", "quanta"],
+      "description": "The number of quanta of one mode in a vibrational state: `mode_index`, a 0-based index into the modes of the `vibrations` section, and `quanta`, an integer ≥ 1. See QVF spec § 5.5 (Trajectories, reactions, vibrations).",
+      "properties": {
+        "mode_index": { "type": "integer", "minimum": 0 },
+        "quanta": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "AnharmonicBand": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["modes", "wavenumber_cm"],
+      "description": "One overtone or combination band: the excited state as quanta per mode (each mode at most once, two or more quanta in all; one mode with two or more quanta is an overtone, two or more modes a combination band), its wavenumber and its IR intensity. See QVF spec § 5.5 (Trajectories, reactions, vibrations).",
+      "properties": {
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/VibrationalQuantum" },
+          "description": "The quanta of each excited mode; modes not listed have none."
+        },
+        "wavenumber_cm": { "type": "number", "description": "Transition wavenumber from the ground state, in cm⁻¹." },
+        "ir_intensity_km_mol": {
+          "type": ["number", "null"],
+          "description": "IR intensity of the band, in km·mol⁻¹; null where none was computed."
+        },
+        "label": { "type": "string", "description": "A display label, e.g. '2ν3' or 'ν1 + ν3'." }
+      }
+    },
+    "AnharmonicResonance": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["type", "modes"],
+      "description": "One resonance the anharmonic method identified and treated: its type and the modes it couples, each once. A Fermi resonance ν_i ≈ ν_j + ν_k lists [i, j, k], and ν_i ≈ 2ν_j lists [i, j]; a Darling-Dennison resonance 2ν_i ≈ 2ν_j lists [i, j]. See QVF spec § 5.5 (Trajectories, reactions, vibrations).",
+      "properties": {
+        "type": {
+          "anyOf": [
+            { "enum": ["fermi", "darling_dennison"] },
+            { "type": "string", "pattern": "^x_[A-Za-z0-9_.-]+$" }
+          ]
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 0 },
+          "description": "0-based indices into the modes of the `vibrations` section, the resonant fundamental first for a Fermi resonance."
         }
       }
     },
@@ -2293,12 +2404,19 @@
         "label": { "type": "string" },
         "assignment": {
           "type": "object",
-          "description": "What the peak arises from. `mode_index` is a 0-based index into the modes of the archive's `vibrations` section; `state_index` identifies the electronic state the transition reaches: the `index` of a state of the `excited_states` section that the payload's `states_ref` names, or, without `states_ref`, as the producer numbers its states. `atom_index` is a 0-based index into the structure's atoms: the absorbing or emitting atom of an X-ray line.",
+          "description": "What the peak arises from. `mode_index` is a 0-based index into the modes of the archive's `vibrations` section; `state_index` identifies the electronic state the transition reaches: the `index` of a state of the `excited_states` section that the payload's `states_ref` names, or, without `states_ref`, as the producer numbers its states. `atom_index` is a 0-based index into the structure's atoms: the absorbing or emitting atom of an X-ray line. `modes` names a vibrational transition of several quanta (an overtone or a combination band) as quanta per mode, each mode at most once; `mode_index` and `modes` are not both present.",
           "properties": {
             "mode_index": { "type": "integer", "minimum": 0 },
             "state_index": { "type": "integer", "minimum": 0 },
-            "atom_index": { "type": "integer", "minimum": 0 }
-          }
+            "atom_index": { "type": "integer", "minimum": 0 },
+            "modes": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/VibrationalQuantum" },
+              "description": "The vibrational state the transition reaches from the ground state, as quanta per mode of the archive's `vibrations` section. `mode_index` names one quantum of one mode; `modes` names the others, such as [{mode_index: 2, quanta: 2}] for 2ν3 or [{mode_index: 0, quanta: 1}, {mode_index: 2, quanta: 1}] for ν1 + ν3."
+            }
+          },
+          "not": { "required": ["mode_index", "modes"] }
         }
       }
     },

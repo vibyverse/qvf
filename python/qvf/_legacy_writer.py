@@ -3589,11 +3589,24 @@ class QvfWriter:
         [n_modes, n_atoms, 3]; ``metadata.frequencies`` in cm⁻¹.
 
         ``hessian_ref`` (optional) is the id of the ``hessian`` section the
-        modes were derived from (spec § 5.5); it must already be added."""
+        modes were derived from (spec § 5.5); it must already be added.
+
+        ``metadata["anharmonic"]`` (optional) carries anharmonic results:
+        ``method``, ``fundamentals`` and ``fundamental_ir_intensities`` (one
+        per mode, ``None`` for a mode not treated), the anharmonic constants
+        ``constants`` (n_modes x n_modes, symmetric), ``zpve``, overtone and
+        combination ``bands`` and ``resonances`` (spec § 5.5). Mode indices
+        address the modes of ``displacements``; a payload that breaks a rule
+        of spec § 5.5 is refused."""
+        from . import _anharmonic
         self._check_new_id(section_id)
         arr = np.asarray(displacements, dtype=np.float64)
         if arr.ndim != 3 or arr.shape[2] != 3:
             raise ValueError("displacements must be [n_modes, n_atoms, 3]")
+        problems = _anharmonic.anharmonic_errors(section_id, metadata,
+                                                 int(arr.shape[0]))
+        if problems:
+            raise ValueError("; ".join(problems))
         if hessian_ref is not None and not any(
                 s["id"] == hessian_ref and s["kind"] == "hessian"
                 for s in self._sections):
@@ -4195,6 +4208,17 @@ class QvfWriter:
                                      f"added excited_states section "
                                      f"(spec § 5.4)")
             self._check_sampling_and_cut(kind, body)
+            from . import _anharmonic
+            problems = _anharmonic.peak_errors(section_id or kind, body)
+            for k, peak in enumerate(body.get("peaks") or []):
+                assignment = (peak.get("assignment")
+                              if isinstance(peak, Mapping) else None)
+                if (isinstance(assignment, Mapping) and "mode_index" in assignment
+                        and "modes" in assignment):
+                    problems.append(f"{kind}: peaks[{k}].assignment has both "
+                                    f"mode_index and modes (spec § 5.4)")
+            if problems:
+                raise ValueError("; ".join(problems))
         sid = section_id or kind.replace(".", "_")
         self._check_new_id(sid)
         member = self._json_member(f"spectra/{sid}.json", body)

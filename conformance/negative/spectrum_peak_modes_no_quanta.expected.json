@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_peak_modes_no_quanta.qvf",
+  "description": "A spectrum peak whose assignment.modes entry has no quanta (spec \u00a7 5.4).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

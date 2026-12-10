@@ -5304,6 +5304,7 @@ The JSON payload named by a `vibrations` section's `metadata` member (convention
 | `atoms` |  | array of [`StructureAtom`](#def-structureatom) | The reference geometry: one atom per atom of `displacements`, in the same order, with Cartesian positions in Ångström. |
 | `displacement_convention` |  | [`VibrationsDisplacementConvention`](#def-vibrationsdisplacementconvention) | What the `displacements` of a `vibrations` section are: their mass weighting and their scale. Absent from the metadata means unspecified, and a consumer then assumes nothing beyond the pattern of motion. See QVF spec § 5.5 (Trajectories, reactions, vibrations). |
 | `atom_masses_amu` |  | array of number | Mass of each atom in amu, in the atom order of `displacements`: the masses the modes were derived with. Needed to convert between the conventions of `displacement_convention`. |
+| `anharmonic` |  | [`VibrationsAnharmonic`](#def-vibrationsanharmonic) | Anharmonic results for the modes of a `vibrations` section, beside its harmonic `frequencies`: the anharmonic fundamentals, the anharmonic constants, the anharmonic zero-point energy, and overtone and combination bands. Every mode index is a 0-based index into the modes of this section, in the order of `displacements`; a producer that numbers modes otherwise (counting translations and rotations, say) maps its numbers to these. Strict: only the fields below and keys beginning with x_ are allowed. At least one of fundamentals, constants, bands and zpve is required. See QVF spec § 5.5 (Trajectories, reactions, vibrations). |
 
 <a id="def-volumegridpayload"></a>
 
@@ -5344,6 +5345,30 @@ The JSON payload named by the `axis` member of a `volume.series` section (conven
 ## Other definitions
 
 The object definitions the fields above refer to, in alphabetical order.
+
+<a id="def-anharmonicband"></a>
+
+### `AnharmonicBand`
+
+One overtone or combination band: the excited state as quanta per mode (each mode at most once, two or more quanta in all; one mode with two or more quanta is an overtone, two or more modes a combination band), its wavenumber and its IR intensity. See QVF spec § 5.5 (Trajectories, reactions, vibrations).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `modes` | yes | array[1..] of [`VibrationalQuantum`](#def-vibrationalquantum) | The quanta of each excited mode; modes not listed have none. |
+| `wavenumber_cm` | yes | number | Transition wavenumber from the ground state, in cm⁻¹. |
+| `ir_intensity_km_mol` |  | number or null | IR intensity of the band, in km·mol⁻¹; null where none was computed. |
+| `label` |  | string | A display label, e.g. '2ν3' or 'ν1 + ν3'. |
+
+<a id="def-anharmonicresonance"></a>
+
+### `AnharmonicResonance`
+
+One resonance the anharmonic method identified and treated: its type and the modes it couples, each once. A Fermi resonance ν_i ≈ ν_j + ν_k lists [i, j, k], and ν_i ≈ 2ν_j lists [i, j]; a Darling-Dennison resonance 2ν_i ≈ 2ν_j lists [i, j]. See QVF spec § 5.5 (Trajectories, reactions, vibrations).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `type` | yes | one of `"fermi"` \| `"darling_dennison"` or string |  |
+| `modes` | yes | array[2..] of integer | 0-based indices into the modes of the `vibrations` section, the resonant fundamental first for a Fermi resonance. |
 
 <a id="def-atomdisplacement"></a>
 
@@ -6256,7 +6281,7 @@ One annotated peak of a `SpectrumPayload`. `x` and `width` are in the unit of th
 | `y` |  | number | Peak intensity. |
 | `width` |  | number | Full width at half maximum of the peak. |
 | `label` |  | string |  |
-| `assignment` |  | object | What the peak arises from. `mode_index` is a 0-based index into the modes of the archive's `vibrations` section; `state_index` identifies the electronic state the transition reaches: the `index` of a state of the `excited_states` section that the payload's `states_ref` names, or, without `states_ref`, as the producer numbers its states. `atom_index` is a 0-based index into the structure's atoms: the absorbing or emitting atom of an X-ray line. |
+| `assignment` |  | object | What the peak arises from. `mode_index` is a 0-based index into the modes of the archive's `vibrations` section; `state_index` identifies the electronic state the transition reaches: the `index` of a state of the `excited_states` section that the payload's `states_ref` names, or, without `states_ref`, as the producer numbers its states. `atom_index` is a 0-based index into the structure's atoms: the absorbing or emitting atom of an X-ray line. `modes` names a vibrational transition of several quanta (an overtone or a combination band) as quanta per mode, each mode at most once; `mode_index` and `modes` are not both present. |
 
 <a id="def-structureatom"></a>
 
@@ -6336,6 +6361,34 @@ Fixed units: `energies` = `hartree`, `coords` = `angstrom`, `times` = `fs`, `tim
 |---|---|---|---|
 | `value` | yes | number |  |
 | `units` | yes | one of 49 values or one of `"Eh"` \| `"eV"` \| `"Hartree"` | Unit of `value`: a unit name, or one of the legacy spellings that archives written before the vocabulary carry. Producers write the unit name; see QVF spec § 4.3 (Units and numeric conventions). |
+
+<a id="def-vibrationalquantum"></a>
+
+### `VibrationalQuantum`
+
+The number of quanta of one mode in a vibrational state: `mode_index`, a 0-based index into the modes of the `vibrations` section, and `quanta`, an integer ≥ 1. See QVF spec § 5.5 (Trajectories, reactions, vibrations).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `mode_index` | yes | integer |  |
+| `quanta` | yes | integer |  |
+
+<a id="def-vibrationsanharmonic"></a>
+
+### `VibrationsAnharmonic`
+
+Anharmonic results for the modes of a `vibrations` section, beside its harmonic `frequencies`: the anharmonic fundamentals, the anharmonic constants, the anharmonic zero-point energy, and overtone and combination bands. Every mode index is a 0-based index into the modes of this section, in the order of `displacements`; a producer that numbers modes otherwise (counting translations and rotations, say) maps its numbers to these. Strict: only the fields below and keys beginning with x_ are allowed. At least one of fundamentals, constants, bands and zpve is required. See QVF spec § 5.5 (Trajectories, reactions, vibrations).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `method` | yes | one of `"vpt2"` \| `"gvpt2"` \| `"vscf"` \| `"vci"` or string | The anharmonic method: 'vpt2', second-order vibrational perturbation theory; 'gvpt2', VPT2 with resonant terms removed and treated variationally; 'vscf', vibrational self-consistent field; 'vci', vibrational configuration interaction; or a producer-defined name beginning with x_. |
+| `fundamentals` |  | array of number or null | Anharmonic fundamental wavenumber of each mode (0 → 1 transition), in cm⁻¹, one entry per mode in the order of `displacements`; null for a mode the method did not treat. A mode whose harmonic frequency is imaginary has null. |
+| `fundamental_ir_intensities` |  | array of number or null | Anharmonic IR intensity of each fundamental, in km·mol⁻¹, one entry per mode; null where none was computed. |
+| `constants` |  | array of array of number or null | The anharmonic constants x_ij in cm⁻¹, an n_modes × n_modes symmetric matrix as rows, in the mode order of `displacements`; null for a pair the method did not treat. The convention is the one of second-order perturbation theory, E(v) = E_0 + Σ_i ω_i (v_i + ½) + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½). |
+| `zpve` |  | [`ValueWithUnits`](#def-valuewithunits) | The anharmonic zero-point vibrational energy, as a {value, units} object. |
+| `bands` |  | array of [`AnharmonicBand`](#def-anharmonicband) | Overtone and combination bands: transitions from the vibrational ground state to a state of two or more quanta. |
+| `resonances` |  | array of [`AnharmonicResonance`](#def-anharmonicresonance) | The resonances the method identified and treated. |
+| `thresholds_cm` |  | object | Thresholds the producer applied, by the producer's own name, in cm⁻¹ (e.g. a Fermi-resonance threshold or a lowest treated frequency). For the record; a consumer does not interpret the names. |
 
 <a id="def-vibrationsdisplacementconvention"></a>
 

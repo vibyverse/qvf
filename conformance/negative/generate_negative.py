@@ -4208,6 +4208,145 @@ for _name, _edit, _text in (
                 meta_edit=_edit)
 
 
+# Anharmonic vibrational data (spec § 5.4, § 5.5). Each case changes one thing
+# in a valid vibrations metadata payload with an anharmonic block, or in the
+# peaks of a valid IR spectrum. The values are synthetic.
+
+def _anharmonic_ok() -> dict:
+    return {"frequencies": [1648.0, 3832.0, 3943.0],
+            "anharmonic": {
+                "method": "vpt2",
+                "fundamentals": [1591.6, 3655.9, 3755.8],
+                "fundamental_ir_intensities": [69.5, 3.1, 52.7],
+                "constants": [[-16.8, -17.0, -19.2],
+                              [-17.0, -42.6, -165.0],
+                              [-19.2, -165.0, -46.4]],
+                "zpve": {"value": 4614.4, "units": "cm-1"},
+                "bands": [{"modes": [{"mode_index": 0, "quanta": 2}],
+                           "wavenumber_cm": 3149.6},
+                          {"modes": [{"mode_index": 0, "quanta": 1},
+                                     {"mode_index": 2, "quanta": 1}],
+                           "wavenumber_cm": 5328.2}],
+                "resonances": [{"type": "darling_dennison", "modes": [1, 2]}]}}
+
+
+def _anharmonic_case(name: str, edit: Callable[[dict], Any],
+                     description: str, code: str = "E_PAYLOAD_SCHEMA") -> None:
+    """Register ``name``: a three-mode vibrations section whose metadata is
+    the valid anharmonic payload after ``edit``."""
+    def build_case():
+        payload = _anharmonic_ok()
+        edit(payload)
+        a = base_archive()
+        meta = _json(payload)
+        disp = struct.pack("<27d", *([0.1] * 27))
+        a.add_section(
+            {"id": "vibrations", "kind": "vibrations",
+             "members": {
+                 "metadata": json_member("vibrations/metadata.json", meta),
+                 "displacements": binary_member(
+                     "vibrations/displacements.bin", disp, "float64", [3, 3, 3])}},
+            {"vibrations/metadata.json": meta,
+             "vibrations/displacements.bin": disp})
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+def _anharm(edit: Callable[[dict], Any]) -> Callable[[dict], Any]:
+    return lambda p: edit(p["anharmonic"])
+
+
+for _name, _change, _text in (
+    ("no_method", _anharm(lambda b: b.pop("method")),
+     "An anharmonic block without method"),
+    ("method_unknown", _anharm(lambda b: b.update(method="anharmonic")),
+     "An anharmonic method 'anharmonic', not vpt2, gvpt2, vscf, vci or an x_ name"),
+    ("no_results", _anharm(lambda b: [b.pop(k) for k in
+                                      ("fundamentals", "constants", "bands",
+                                       "zpve")]),
+     "An anharmonic block with a method and no fundamentals, constants, bands "
+     "or zero-point energy"),
+    ("unknown_key", _anharm(lambda b: b.update(rotational_constants=[1.0, 2.0, 3.0])),
+     "An anharmonic block with a key 'rotational_constants'; the strict block "
+     "takes the keys of spec § 5.5 and x_ keys only"),
+    ("fundamentals_length", _anharm(lambda b: b["fundamentals"].pop()),
+     "Two anharmonic fundamentals for a section of three modes"),
+    ("intensities_length",
+     _anharm(lambda b: b["fundamental_ir_intensities"].append(1.0)),
+     "Four fundamental IR intensities for a section of three modes"),
+    ("constants_not_square", _anharm(lambda b: b["constants"][1].pop()),
+     "An anharmonic constants matrix whose second row has two entries"),
+    ("constants_shape",
+     _anharm(lambda b: b.update(constants=[[-16.8, -17.0], [-17.0, -42.6]])),
+     "A 2 x 2 anharmonic constants matrix for a section of three modes"),
+    ("constants_asymmetric",
+     _anharm(lambda b: b["constants"][2].__setitem__(1, -156.0)),
+     "Anharmonic constants with x_23 = -165.0 and x_32 = -156.0; the matrix is "
+     "symmetric"),
+    ("constants_null_asymmetric",
+     _anharm(lambda b: b["constants"][0].__setitem__(2, None)),
+     "Anharmonic constants with x_13 null and x_31 a number; a pair is null "
+     "in both places or in neither"),
+    ("imaginary_fundamental",
+     lambda p: p["frequencies"].__setitem__(0, -412.0),
+     "A fundamental for mode 0, whose harmonic frequency is imaginary "
+     "(-412 cm-1); its fundamental is null"),
+    ("band_mode_out_of_range",
+     _anharm(lambda b: b["bands"][1]["modes"][1].update(mode_index=3)),
+     "A combination band naming mode 3 in a section of three modes"),
+    ("band_mode_repeated",
+     _anharm(lambda b: b["bands"][1]["modes"][1].update(mode_index=0)),
+     "A band listing mode 0 twice; each mode appears once with its quanta"),
+    ("band_one_quantum",
+     _anharm(lambda b: b["bands"][0]["modes"][0].update(quanta=1)),
+     "A band of one quantum of one mode, which is a fundamental, not an "
+     "overtone or combination band"),
+    ("band_zero_quanta",
+     _anharm(lambda b: b["bands"][0]["modes"][0].update(quanta=0)),
+     "A band naming a mode with zero quanta; quanta is an integer of at least 1"),
+    ("band_no_wavenumber", _anharm(lambda b: b["bands"][0].pop("wavenumber_cm")),
+     "A band without wavenumber_cm"),
+    ("resonance_mode_out_of_range",
+     _anharm(lambda b: b["resonances"][0].update(modes=[1, 5])),
+     "A resonance naming mode 5 in a section of three modes"),
+    ("resonance_one_mode",
+     _anharm(lambda b: b["resonances"][0].update(modes=[1])),
+     "A resonance of one mode; a resonance couples two or more"),
+    ("resonance_type_unknown",
+     _anharm(lambda b: b["resonances"][0].update(type="coriolis")),
+     "A resonance of type 'coriolis', not fermi, darling_dennison or an x_ name"),
+):
+    _anharmonic_case(f"vibrations_anharmonic_{_name}", _change,
+                     _text + " (spec § 5.5).")
+
+
+def _ir_peaks_case(name: str, assignment: dict, description: str) -> None:
+    def build_case():
+        a = _payload_case("spectra.ir", "spectra_ir", "spectrum",
+                          {"frequencies": [1591.6, 3149.6],
+                           "intensities": [69.5, 0.9],
+                           "peaks": [{"x": 3149.6, "y": 0.9,
+                                      "assignment": assignment}]})
+        return (a.to_bytes(), description, _err("E_PAYLOAD_SCHEMA"), None)
+    CASES[name] = build_case
+
+
+_ir_peaks_case(
+    "spectrum_peak_mode_index_and_modes",
+    {"mode_index": 0, "modes": [{"mode_index": 0, "quanta": 2}]},
+    "A spectrum peak whose assignment has both mode_index and modes; it names "
+    "one quantum of one mode or a list of quanta, not both (spec § 5.4).")
+_ir_peaks_case(
+    "spectrum_peak_modes_repeated",
+    {"modes": [{"mode_index": 0, "quanta": 1}, {"mode_index": 0, "quanta": 1}]},
+    "A spectrum peak whose assignment.modes lists mode 0 twice; 2ν1 is one "
+    "entry with quanta 2 (spec § 5.4).")
+_ir_peaks_case(
+    "spectrum_peak_modes_no_quanta",
+    {"modes": [{"mode_index": 0}]},
+    "A spectrum peak whose assignment.modes entry has no quanta (spec § 5.4).")
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

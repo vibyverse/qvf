@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_method_unknown.qvf",
+  "description": "An anharmonic method 'anharmonic', not vpt2, gvpt2, vscf, vci or an x_ name (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_imaginary_fundamental.qvf",
+  "description": "A fundamental for mode 0, whose harmonic frequency is imaginary (-412 cm-1); its fundamental is null (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

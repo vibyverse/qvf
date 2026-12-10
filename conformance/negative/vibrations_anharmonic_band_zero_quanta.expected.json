@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_band_zero_quanta.qvf",
+  "description": "A band naming a mode with zero quanta; quanta is an integer of at least 1 (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

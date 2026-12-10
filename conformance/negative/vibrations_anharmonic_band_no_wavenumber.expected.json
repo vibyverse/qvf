@@ -1,0 +1,10 @@
+{
+  "archive": "vibrations_anharmonic_band_no_wavenumber.qvf",
+  "description": "A band without wavenumber_cm (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

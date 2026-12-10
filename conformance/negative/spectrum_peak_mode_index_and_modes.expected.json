@@ -1,0 +1,10 @@
+{
+  "archive": "spectrum_peak_mode_index_and_modes.qvf",
+  "description": "A spectrum peak whose assignment has both mode_index and modes; it names one quantum of one mode or a list of quanta, not both (spec \u00a7 5.4).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

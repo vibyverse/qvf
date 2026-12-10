@@ -48,6 +48,7 @@ import zipfile
 from collections import Counter
 from typing import Any, Optional
 
+from . import _anharmonic
 from . import _diffraction
 from . import _eda
 from . import _electrochemistry
@@ -3150,6 +3151,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                                            kinds_by_id):
                 out.error("E_REF_UNRESOLVED",
                           _pointer("sections", i, "members", "spectrum"), msg)
+            for msg in _anharmonic.peak_errors(sid, docs.get("spectrum")):
+                out.error("E_PAYLOAD_SCHEMA",
+                          _pointer("sections", i, "members", "spectrum"), msg)
 
         # Two-dimensional spectra: shape, axes and states (spec § 5.4).
         if kind == _spectra.PLANE_KIND:
@@ -3163,6 +3167,18 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for msg in _spectra.plane_states_errors(sid, docs.get("metadata"),
                                                     kinds_by_id):
                 out.error("E_REF_UNRESOLVED",
+                          _pointer("sections", i, "members", "metadata"), msg)
+
+        # Vibrations: the anharmonic block (spec § 5.5).
+        if kind == "vibrations":
+            disp = members.get("displacements")
+            shape = disp.get("shape") if isinstance(disp, dict) else None
+            n_modes = (shape[0] if isinstance(shape, list) and shape
+                       and all(isinstance(d, int) and not isinstance(d, bool)
+                               and d >= 0 for d in shape) else None)
+            for msg in _anharmonic.anharmonic_errors(sid, docs.get("metadata"),
+                                                     n_modes):
+                out.error("E_PAYLOAD_SCHEMA",
                           _pointer("sections", i, "members", "metadata"), msg)
 
         # Powder diffraction: one array length; one angle per line (spec § 5.17).

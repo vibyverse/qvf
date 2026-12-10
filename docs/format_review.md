@@ -66,6 +66,7 @@ packaging, Fortran/platform qualification and fuzzing remain in the
 | Normal modes + frequencies | ✅ | metadata schema'd (P01, WP-10) |
 | Hessian | ✅ | `hessian` (P07, WP-21) |
 | IR / Raman / VCD spectra | ✅ | typed peaks and broadening (P13, WP-11) |
+| Anharmonic fundamentals, constants, overtone and combination bands (VPT2) | ✅ | `vibrations` `metadata.anharmonic`, peak `assignment.modes`; accepted as provisional 2026-12-10 (#45), not yet released |
 | **Excited states** | | |
 | UV-Vis / ECD spectra | ✅ | |
 | State table (energies, f, R, transition dipoles, contributions) | ✅ | `excited_states` (P08, WP-22) |

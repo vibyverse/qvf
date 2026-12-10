@@ -495,6 +495,153 @@ inline std::vector<std::string> spectrum_payload_errors(const std::string& sid,
     return errs;
 }
 
+// The rules of a list of {mode_index, quanta} that JSON Schema cannot express
+// (spec § 5.4, § 5.5): each mode below n_modes (when n_modes >= 0), each mode
+// once, and at least `minimum_total` quanta in all. Mirrors _quanta_errors()
+// in python/qvf/_anharmonic.py.
+inline void quanta_errors(const std::string& where, const Json* modes, int64_t n_modes,
+                          int64_t minimum_total, std::vector<std::string>& errs) {
+    if (!modes || !modes->is_array()) return;
+    std::set<int64_t> seen;
+    int64_t total = 0;
+    bool complete = true;
+    for (const Json& q : modes->elements()) {
+        const Json* mode = q.is_object() ? schema::find_last(q, "mode_index") : nullptr;
+        const Json* quanta = q.is_object() ? schema::find_last(q, "quanta") : nullptr;
+        if (!mode || !quanta || mode->type() != Json::Type::Int ||
+            quanta->type() != Json::Type::Int || mode->as_int() < 0 || quanta->as_int() < 0) {
+            complete = false;
+            continue;
+        }
+        const int64_t m = mode->as_int();
+        if (n_modes >= 0 && m >= n_modes)
+            errs.push_back(where + " names mode " + std::to_string(m) + " but the section has " +
+                           std::to_string(n_modes) + " modes (spec § 5.5)");
+        if (!seen.insert(m).second)
+            errs.push_back(where + " lists mode " + std::to_string(m) +
+                           " more than once; each mode appears once with its number of "
+                           "quanta (spec § 5.5)");
+        total += quanta->as_int();
+    }
+    if (complete && modes->size() > 0 && total < minimum_total)
+        errs.push_back(where + " has " + std::to_string(total) +
+                       " quantum in all; an overtone or combination band has two or more "
+                       "(spec § 5.5)");
+}
+
+// The rules of the `anharmonic` block of a vibrations `metadata` payload that
+// its definition cannot express (spec § 5.5), with n_modes the leading
+// dimension of `displacements` or -1 when unknown. Mirrors
+// anharmonic_errors() in python/qvf/_anharmonic.py.
+inline std::vector<std::string> anharmonic_errors(const std::string& sid, const Json* payload,
+                                                  int64_t n_modes) {
+    std::vector<std::string> errs;
+    if (!payload || !payload->is_object()) return errs;
+    const Json* block = schema::find_last(*payload, "anharmonic");
+    if (!block || !block->is_object()) return errs;
+    const std::string sec = "section " + quote_str(sid) + ": anharmonic";
+    for (const char* key : {"fundamentals", "fundamental_ir_intensities"}) {
+        const Json* v = schema::find_last(*block, key);
+        if (n_modes >= 0 && v && v->is_array() && static_cast<int64_t>(v->size()) != n_modes)
+            errs.push_back(sec + "." + key + " has " + std::to_string(v->size()) +
+                           " entries but the section has " + std::to_string(n_modes) +
+                           " modes; there is one per mode (spec § 5.5)");
+    }
+    const Json* fundamentals = schema::find_last(*block, "fundamentals");
+    const Json* frequencies = schema::find_last(*payload, "frequencies");
+    if (fundamentals && frequencies && fundamentals->is_array() && frequencies->is_array()) {
+        const size_t n = std::min(fundamentals->size(), frequencies->size());
+        for (size_t k = 0; k < n; ++k) {
+            const Json& h = frequencies->at(k);
+            if (h.is_number() && std::isfinite(h.as_double()) && h.as_double() < 0 &&
+                !fundamentals->at(k).is_null())
+                errs.push_back(sec + ".fundamentals[" + std::to_string(k) + "] is not null but mode " +
+                               std::to_string(k) + " is imaginary; its fundamental is null (spec § 5.5)");
+        }
+    }
+    const Json* constants = schema::find_last(*block, "constants");
+    if (constants && constants->is_array()) {
+        const size_t n = constants->size();
+        bool square = true;
+        for (const Json& row : constants->elements())
+            square = square && row.is_array() && row.size() == n;
+        if (!square || (n_modes >= 0 && static_cast<int64_t>(n) != n_modes)) {
+            errs.push_back(sec + ".constants is not a square n_modes x n_modes matrix (" +
+                           std::to_string(n) + " rows" +
+                           (n_modes >= 0 ? ", " + std::to_string(n_modes) + " modes" : std::string()) +
+                           "); it has one row and column per mode (spec § 5.5)");
+        } else {
+            bool found = false;
+            for (size_t a = 0; a < n && !found; ++a)
+                for (size_t b = a + 1; b < n && !found; ++b) {
+                    const Json& x = constants->at(a).at(b);
+                    const Json& y = constants->at(b).at(a);
+                    bool bad = false;
+                    if (x.is_null() || y.is_null()) {
+                        bad = x.is_null() != y.is_null();
+                    } else if (x.is_number() && y.is_number() && std::isfinite(x.as_double()) &&
+                               std::isfinite(y.as_double())) {
+                        const double u = x.as_double(), v = y.as_double();
+                        bad = std::fabs(u - v) >
+                              1e-6 * std::max(1.0, std::max(std::fabs(u), std::fabs(v)));
+                    }
+                    if (bad) {
+                        found = true;
+                        errs.push_back(sec + ".constants is not symmetric: entries (" +
+                                       std::to_string(a) + ", " + std::to_string(b) + ") and (" +
+                                       std::to_string(b) + ", " + std::to_string(a) +
+                                       ") differ (spec § 5.5)");
+                    }
+                }
+        }
+    }
+    const Json* bands = schema::find_last(*block, "bands");
+    if (bands && bands->is_array()) {
+        size_t k = 0;
+        for (const Json& band : bands->elements()) {
+            if (band.is_object())
+                quanta_errors(sec + ".bands[" + std::to_string(k) + "].modes",
+                              schema::find_last(band, "modes"), n_modes, 2, errs);
+            ++k;
+        }
+    }
+    const Json* resonances = schema::find_last(*block, "resonances");
+    if (n_modes >= 0 && resonances && resonances->is_array()) {
+        size_t k = 0;
+        for (const Json& res : resonances->elements()) {
+            const Json* modes = res.is_object() ? schema::find_last(res, "modes") : nullptr;
+            if (modes && modes->is_array())
+                for (const Json& m : modes->elements())
+                    if (m.type() == Json::Type::Int && m.as_int() >= n_modes)
+                        errs.push_back(sec + ".resonances[" + std::to_string(k) +
+                                       "].modes names mode " + std::to_string(m.as_int()) +
+                                       " but the section has " + std::to_string(n_modes) +
+                                       " modes (spec § 5.5)");
+            ++k;
+        }
+    }
+    return errs;
+}
+
+// A spectrum peak's `assignment.modes` lists each mode once (spec § 5.4).
+// Mirrors peak_errors() in python/qvf/_anharmonic.py.
+inline std::vector<std::string> peak_mode_errors(const std::string& sid, const Json* payload) {
+    std::vector<std::string> errs;
+    if (!payload || !payload->is_object()) return errs;
+    const Json* peaks = schema::find_last(*payload, "peaks");
+    if (!peaks || !peaks->is_array()) return errs;
+    size_t k = 0;
+    for (const Json& peak : peaks->elements()) {
+        const Json* a = peak.is_object() ? schema::find_last(peak, "assignment") : nullptr;
+        if (a && a->is_object())
+            quanta_errors("section " + quote_str(sid) + ": spectrum peaks[" + std::to_string(k) +
+                              "].assignment.modes",
+                          schema::find_last(*a, "modes"), -1, 1, errs);
+        ++k;
+    }
+    return errs;
+}
+
 // The rules of the powder diffraction payloads that their definitions cannot
 // express (spec § 5.17), as (role, message): `x`, `intensities` and, when
 // present, `uncertainties` of a diffraction.powder pattern have one shared
@@ -4180,6 +4327,9 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                         show(*ref) +
                                         " does not name a spectra.2d section (spec § 5.4)");
                     }
+            for (const auto& msg :
+                 peak_mode_errors(sid, it != docs.end() ? &it->second : nullptr))
+                f.error("E_PAYLOAD_SCHEMA", member_pointer(i, "spectrum"), msg);
         }
 
         // Two-dimensional spectra: shape, axes and states (spec § 5.4).
@@ -4201,6 +4351,18 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                     show(*ref) +
                                     " does not name an excited_states section (spec § 5.4)");
                 }
+        }
+
+        // Vibrations: the anharmonic block (spec § 5.5).
+        if (kind == "vibrations") {
+            auto it = docs.find("metadata");
+            std::vector<int64_t> disp;
+            const Json* dm = members ? get(*members, "displacements") : nullptr;
+            const int64_t n_modes =
+                shape_of(dm, disp) && !disp.empty() ? disp[0] : static_cast<int64_t>(-1);
+            for (const auto& msg :
+                 anharmonic_errors(sid, it != docs.end() ? &it->second : nullptr, n_modes))
+                f.error("E_PAYLOAD_SCHEMA", member_pointer(i, "metadata"), msg);
         }
 
         // Powder diffraction: one array length; one angle per line (spec § 5.17).

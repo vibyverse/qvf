@@ -1654,6 +1654,126 @@ struct VibrationsDisplacementConvention {
     }
 };
 
+struct VibrationalQuantum {
+    int64_t mode_index{};
+    int64_t quanta{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("mode_index")) throw std::invalid_argument("use the typed field, not extra: mode_index");
+        codec::put(out, "mode_index", mode_index);
+        if (out.has("quanta")) throw std::invalid_argument("use the typed field, not extra: quanta");
+        codec::put(out, "quanta", quanta);
+        return out;
+    }
+    static VibrationalQuantum from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        VibrationalQuantum out;
+        out.mode_index = codec::get<int64_t>(j, "mode_index");
+        out.quanta = codec::get<int64_t>(j, "quanta");
+        for (const auto& kv : j.items()) if (kv.first != "mode_index" && kv.first != "quanta") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct AnharmonicBand {
+    std::vector<VibrationalQuantum> modes{};
+    double wavenumber_cm{};
+    std::optional<std::optional<double>> ir_intensity_km_mol{};
+    std::optional<std::string> label{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("modes")) throw std::invalid_argument("use the typed field, not extra: modes");
+        codec::put(out, "modes", modes);
+        if (out.has("wavenumber_cm")) throw std::invalid_argument("use the typed field, not extra: wavenumber_cm");
+        codec::put(out, "wavenumber_cm", wavenumber_cm);
+        if (out.has("ir_intensity_km_mol")) throw std::invalid_argument("use the typed field, not extra: ir_intensity_km_mol");
+        if (ir_intensity_km_mol) codec::put(out, "ir_intensity_km_mol", *ir_intensity_km_mol);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        return out;
+    }
+    static AnharmonicBand from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        AnharmonicBand out;
+        out.modes = codec::get<std::vector<VibrationalQuantum>>(j, "modes");
+        out.wavenumber_cm = codec::get<double>(j, "wavenumber_cm");
+        if (j.has("ir_intensity_km_mol")) out.ir_intensity_km_mol.emplace(codec::get<std::optional<double>>(j, "ir_intensity_km_mol"));
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        for (const auto& kv : j.items()) if (kv.first != "modes" && kv.first != "wavenumber_cm" && kv.first != "ir_intensity_km_mol" && kv.first != "label") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct AnharmonicResonance {
+    std::string type{};
+    std::vector<int64_t> modes{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("type")) throw std::invalid_argument("use the typed field, not extra: type");
+        codec::put(out, "type", type);
+        if (out.has("modes")) throw std::invalid_argument("use the typed field, not extra: modes");
+        codec::put(out, "modes", modes);
+        return out;
+    }
+    static AnharmonicResonance from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        AnharmonicResonance out;
+        out.type = codec::get<std::string>(j, "type");
+        out.modes = codec::get<std::vector<int64_t>>(j, "modes");
+        for (const auto& kv : j.items()) if (kv.first != "type" && kv.first != "modes") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct VibrationsAnharmonic {
+    std::string method{};
+    std::optional<std::vector<std::optional<double>>> fundamentals{};
+    std::optional<std::vector<std::optional<double>>> fundamental_ir_intensities{};
+    std::optional<std::vector<std::vector<std::optional<double>>>> constants{};
+    std::optional<ValueWithUnits> zpve{};
+    std::optional<std::vector<AnharmonicBand>> bands{};
+    std::optional<std::vector<AnharmonicResonance>> resonances{};
+    std::optional<std::map<std::string, double>> thresholds_cm{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("method")) throw std::invalid_argument("use the typed field, not extra: method");
+        codec::put(out, "method", method);
+        if (out.has("fundamentals")) throw std::invalid_argument("use the typed field, not extra: fundamentals");
+        if (fundamentals) codec::put(out, "fundamentals", *fundamentals);
+        if (out.has("fundamental_ir_intensities")) throw std::invalid_argument("use the typed field, not extra: fundamental_ir_intensities");
+        if (fundamental_ir_intensities) codec::put(out, "fundamental_ir_intensities", *fundamental_ir_intensities);
+        if (out.has("constants")) throw std::invalid_argument("use the typed field, not extra: constants");
+        if (constants) codec::put(out, "constants", *constants);
+        if (out.has("zpve")) throw std::invalid_argument("use the typed field, not extra: zpve");
+        if (zpve) codec::put(out, "zpve", *zpve);
+        if (out.has("bands")) throw std::invalid_argument("use the typed field, not extra: bands");
+        if (bands) codec::put(out, "bands", *bands);
+        if (out.has("resonances")) throw std::invalid_argument("use the typed field, not extra: resonances");
+        if (resonances) codec::put(out, "resonances", *resonances);
+        if (out.has("thresholds_cm")) throw std::invalid_argument("use the typed field, not extra: thresholds_cm");
+        if (thresholds_cm) codec::put(out, "thresholds_cm", *thresholds_cm);
+        return out;
+    }
+    static VibrationsAnharmonic from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        VibrationsAnharmonic out;
+        out.method = codec::get<std::string>(j, "method");
+        if (j.has("fundamentals")) out.fundamentals.emplace(codec::get<std::vector<std::optional<double>>>(j, "fundamentals"));
+        if (j.has("fundamental_ir_intensities")) out.fundamental_ir_intensities.emplace(codec::get<std::vector<std::optional<double>>>(j, "fundamental_ir_intensities"));
+        if (j.has("constants")) out.constants.emplace(codec::get<std::vector<std::vector<std::optional<double>>>>(j, "constants"));
+        if (j.has("zpve")) out.zpve.emplace(codec::get<ValueWithUnits>(j, "zpve"));
+        if (j.has("bands")) out.bands.emplace(codec::get<std::vector<AnharmonicBand>>(j, "bands"));
+        if (j.has("resonances")) out.resonances.emplace(codec::get<std::vector<AnharmonicResonance>>(j, "resonances"));
+        if (j.has("thresholds_cm")) out.thresholds_cm.emplace(codec::get<std::map<std::string, double>>(j, "thresholds_cm"));
+        for (const auto& kv : j.items()) if (kv.first != "method" && kv.first != "fundamentals" && kv.first != "fundamental_ir_intensities" && kv.first != "constants" && kv.first != "zpve" && kv.first != "bands" && kv.first != "resonances" && kv.first != "thresholds_cm") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct VibrationsMetadataPayload {
     std::vector<double> frequencies{};
     std::optional<std::vector<double>> ir_intensities{};
@@ -1667,6 +1787,7 @@ struct VibrationsMetadataPayload {
     std::optional<std::vector<StructureAtom>> atoms{};
     std::optional<VibrationsDisplacementConvention> displacement_convention{};
     std::optional<std::vector<double>> atom_masses_amu{};
+    std::optional<VibrationsAnharmonic> anharmonic{};
     std::map<std::string, Json> extra;
     Json to_json() const {
         Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
@@ -1694,6 +1815,8 @@ struct VibrationsMetadataPayload {
         if (displacement_convention) codec::put(out, "displacement_convention", *displacement_convention);
         if (out.has("atom_masses_amu")) throw std::invalid_argument("use the typed field, not extra: atom_masses_amu");
         if (atom_masses_amu) codec::put(out, "atom_masses_amu", *atom_masses_amu);
+        if (out.has("anharmonic")) throw std::invalid_argument("use the typed field, not extra: anharmonic");
+        if (anharmonic) codec::put(out, "anharmonic", *anharmonic);
         return out;
     }
     static VibrationsMetadataPayload from_json(const Json& j) {
@@ -1711,7 +1834,8 @@ struct VibrationsMetadataPayload {
         if (j.has("atoms")) out.atoms.emplace(codec::get<std::vector<StructureAtom>>(j, "atoms"));
         if (j.has("displacement_convention")) out.displacement_convention.emplace(codec::get<VibrationsDisplacementConvention>(j, "displacement_convention"));
         if (j.has("atom_masses_amu")) out.atom_masses_amu.emplace(codec::get<std::vector<double>>(j, "atom_masses_amu"));
-        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "ir_intensities" && kv.first != "raman_activities" && kv.first != "reduced_masses" && kv.first != "force_constants" && kv.first != "symmetry_labels" && kv.first != "imaginary" && kv.first != "n_modes" && kv.first != "symbols" && kv.first != "atoms" && kv.first != "displacement_convention" && kv.first != "atom_masses_amu") out.extra[kv.first] = kv.second;
+        if (j.has("anharmonic")) out.anharmonic.emplace(codec::get<VibrationsAnharmonic>(j, "anharmonic"));
+        for (const auto& kv : j.items()) if (kv.first != "frequencies" && kv.first != "ir_intensities" && kv.first != "raman_activities" && kv.first != "reduced_masses" && kv.first != "force_constants" && kv.first != "symmetry_labels" && kv.first != "imaginary" && kv.first != "n_modes" && kv.first != "symbols" && kv.first != "atoms" && kv.first != "displacement_convention" && kv.first != "atom_masses_amu" && kv.first != "anharmonic") out.extra[kv.first] = kv.second;
         return out;
     }
 };
@@ -1720,6 +1844,7 @@ struct SpectrumPeakAssignment {
     std::optional<int64_t> mode_index{};
     std::optional<int64_t> state_index{};
     std::optional<int64_t> atom_index{};
+    std::optional<std::vector<VibrationalQuantum>> modes{};
     std::map<std::string, Json> extra;
     Json to_json() const {
         Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
@@ -1729,6 +1854,8 @@ struct SpectrumPeakAssignment {
         if (state_index) codec::put(out, "state_index", *state_index);
         if (out.has("atom_index")) throw std::invalid_argument("use the typed field, not extra: atom_index");
         if (atom_index) codec::put(out, "atom_index", *atom_index);
+        if (out.has("modes")) throw std::invalid_argument("use the typed field, not extra: modes");
+        if (modes) codec::put(out, "modes", *modes);
         return out;
     }
     static SpectrumPeakAssignment from_json(const Json& j) {
@@ -1737,7 +1864,8 @@ struct SpectrumPeakAssignment {
         if (j.has("mode_index")) out.mode_index.emplace(codec::get<int64_t>(j, "mode_index"));
         if (j.has("state_index")) out.state_index.emplace(codec::get<int64_t>(j, "state_index"));
         if (j.has("atom_index")) out.atom_index.emplace(codec::get<int64_t>(j, "atom_index"));
-        for (const auto& kv : j.items()) if (kv.first != "mode_index" && kv.first != "state_index" && kv.first != "atom_index") out.extra[kv.first] = kv.second;
+        if (j.has("modes")) out.modes.emplace(codec::get<std::vector<VibrationalQuantum>>(j, "modes"));
+        for (const auto& kv : j.items()) if (kv.first != "mode_index" && kv.first != "state_index" && kv.first != "atom_index" && kv.first != "modes") out.extra[kv.first] = kv.second;
         return out;
     }
 };
