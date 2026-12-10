@@ -306,6 +306,24 @@ a schema engine (`E_MEMBER_MALFORMED`): `properties_magnetic_not_symmetric.qvf`,
 `properties_magnetic_parts_do_not_sum.qvf` and
 `properties_magnetic_isotropic_not_trace.qvf`.
 
+`surface_points_cavities.qvf` (provisional, spec § 5.20) holds three
+solvation cavities: a CPCM cavity of a chloride ion (points in Å, areas,
+owning atom, charges unscaled by f(ε) with the factor stated, potential,
+switching values and weights, whose charges and areas sum to the reported
+totals) and the solute and solvent cavities of a COSMO-RS job, each its own
+section with its own structure, told apart by `meta.component` and tied by
+`group`, with corrected charges and a `custom.` role. The values are
+synthetic: 24 points of a Fibonacci sphere around one atom. Its negative
+counterparts are the 24 `surface_points_*` archives: a missing
+`structure_ref`, `points` or `meta`, an unknown role or dtype (`E_SCHEMA`),
+an unresolved `structure_ref` (`E_REF_UNRESOLVED`), meta fields missing or
+out of their vocabulary (`E_PAYLOAD_SCHEMA`), and the rules every validator
+checks with or without a schema engine: per-point members of the wrong
+length, an area that is zero, negative or NaN, an atom index outside the
+structure, a `custom.` role without its `meta.custom` entry
+(`E_MEMBER_MALFORMED`) and atom radii that do not number the atoms
+(`E_PAYLOAD_SCHEMA`).
+
 Ghost atoms and named atom regions of a structure (spec § 5.1, provisional,
 #43 and #46) have three archives with synthetic geometries:
 

@@ -7371,6 +7371,119 @@ def build_properties_magnetic():
        "properties.magnetic).")
 
 
+
+def build_surface_points():
+    """surface_points_cavities: the surface.points kind (spec § 5.20). Every
+    number is synthetic and computed here from one geometric model: the
+    cavity of a single atom as a sphere of points (a Fibonacci lattice of 24
+    points, equal segment areas 4πR²/24, equal quadrature weights 1/24). No
+    solvation program produced them. The CPCM cavity of a chloride ion
+    carries conductor charges that screen its −1 charge exactly (each +1/24,
+    unscaled by f(ε)) and the potential −1/R of the ion at the surface. The
+    COSMO-RS job holds two cavities, a neon solute and an argon solvent, each
+    with its own structure and charges proportional to z that sum to
+    zero."""
+    n = 24
+
+    def sphere(radius):
+        golden = math.pi * (3.0 - math.sqrt(5.0))
+        pts = []
+        for k in range(n):
+            z = 1.0 - 2.0 * (k + 0.5) / n
+            r = math.sqrt(1.0 - z * z)
+            pts.append([radius * r * math.cos(golden * k),
+                        radius * r * math.sin(golden * k), radius * z])
+        return np.array(pts)
+
+    eps = 80.4
+    w = QvfWriter(_PROGRAM, _VERSION, "solvation-cavities-synthetic")
+    w.add_structure([{"symbol": "Cl", "position": [0.0, 0.0, 0.0],
+                      "atomic_number": 17}], charge=-1, multiplicity=1,
+                    section_id="chloride")
+    r_cl = 2.172
+    pts = sphere(r_cl)
+    area = 4.0 * math.pi * r_cl ** 2 / n
+    w.add_surface_points(
+        pts, structure_ref="chloride",
+        areas_angstrom2=np.full(n, area), atom_index=np.zeros(n, dtype=int),
+        charge=np.full(n, 1.0 / n),
+        potential=np.full(n, -1.0 / (r_cl * BOHR_PER_ANGSTROM)),
+        switching=np.ones(n), weight=np.full(n, 1.0 / n),
+        meta={"model": "cpcm", "surface_type": "vdw", "solvent": "water",
+              "epsilon": eps, "charge_scheme": "gaussian",
+              "charge_scaling": {"scaled": False,
+                                 "factor": (eps - 1.0) / (eps + 0.5),
+                                 "epsilon_function": "(eps - 1) / (eps + 0.5)"},
+              "atom_radii_angstrom": [r_cl],
+              "total_area_angstrom2": 4.0 * math.pi * r_cl ** 2,
+              "volume_angstrom3": 4.0 / 3.0 * math.pi * r_cl ** 3,
+              "surface_charge_e": 1.0},
+        label="CPCM cavity of Cl- (synthetic)", section_id="cavity_cpcm")
+    w.add_structure([{"symbol": "Ne", "position": [0.0, 0.0, 0.0],
+                      "atomic_number": 10}], section_id="solute")
+    w.add_structure([{"symbol": "Ar", "position": [0.0, 0.0, 0.0],
+                      "atomic_number": 18}], section_id="solvent")
+    for sid, ref, radius, component, scale in (
+            ("cavity_solute", "solute", 1.848, "solute", 0.002),
+            ("cavity_solvent", "solvent", 2.256, "solvent", 0.003)):
+        p = sphere(radius)
+        q = scale * p[:, 2] / radius
+        q = q - q.mean()
+        w.add_surface_points(
+            p, structure_ref=ref, areas_angstrom2=np.full(n, 4.0 * math.pi * radius ** 2 / n),
+            atom_index=np.zeros(n, dtype=int), charge=q, charge_corrected=q,
+            custom={"sigma": (q / (4.0 * math.pi * radius ** 2 / n),
+                              {"description": "screening charge density "
+                                              "sigma = q / A, for display",
+                               "units": "dimensionless"})},
+            meta={"model": "cosmo_rs", "component": component,
+                  "surface_type": "vdw", "charge_scheme": "point",
+                  "charge_scaling": {"scaled": False},
+                  "atom_radii_angstrom": [radius],
+                  "surface_charge_e": 0.0,
+                  "corrected_surface_charge_e": 0.0},
+            group="COSMO-RS job (synthetic)", section_id=sid)
+    _write("surface_points_cavities", w, [
+        {"section": "cavity_cpcm", "member": "meta",
+         "json_pointer": ["purpose"], "equals": "solvation_cavity"},
+        {"section": "cavity_cpcm", "member": "meta",
+         "json_pointer": ["charge_scaling", "scaled"], "equals": False},
+        {"section": "cavity_cpcm", "member": "points", "binary_index": [0, 2],
+         "equals": float(pts[0, 2]), "tol": 1e-12},
+        {"section": "cavity_cpcm", "member": "points", "binary_index": [5, 0],
+         "equals": float(pts[5, 0]), "tol": 1e-12},
+        {"section": "cavity_cpcm", "member": "areas_angstrom2",
+         "binary_index": [7], "equals": area, "tol": 1e-12},
+        {"section": "cavity_cpcm", "member": "charge", "binary_index": [3],
+         "equals": 1.0 / n, "tol": 1e-15},
+        {"section": "cavity_cpcm", "member": "atom_index", "binary_index": [9],
+         "equals": 0},
+        {"section": "cavity_cpcm", "member": "potential", "binary_index": [0],
+         "equals": -1.0 / (r_cl * BOHR_PER_ANGSTROM), "tol": 1e-12},
+        {"section": "cavity_solute", "member": "meta",
+         "json_pointer": ["component"], "equals": "solute"},
+        {"section": "cavity_solvent", "member": "meta",
+         "json_pointer": ["component"], "equals": "solvent"},
+        {"section": "cavity_solvent", "member": "meta",
+         "json_pointer": ["custom", "custom.sigma", "units"],
+         "equals": "dimensionless"},
+        {"manifest_pointer": ["sections", 4, "structure_ref"],
+         "equals": "solute"},
+        {"manifest_pointer": ["sections", 5, "structure_ref"],
+         "equals": "solvent"},
+    ], "Three solvation cavities as surface.points sections. A CPCM cavity "
+       "of a chloride ion: 24 points on a sphere in Å with their areas, "
+       "owning atom, charges written unscaled by f(ε) (charge_scaling.scaled "
+       "false, with the factor stated), the ion's potential at each point, "
+       "switching values and quadrature weights; the charges sum to the "
+       "reported surface charge and the areas to the reported area. And the "
+       "two cavities of a COSMO-RS job, a solute and a solvent, each its own "
+       "section with its own structure, told apart by meta.component and "
+       "tied by group, with corrected charges and a custom role. The values "
+       "are synthetic: a Fibonacci sphere of points around one atom (spec "
+       "§ 5.20, surface.points).")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -7392,3 +7505,4 @@ if __name__ == "__main__":
     build_spectra_sampling_2d()
     build_vibrations_anharmonic()
     build_properties_magnetic()
+    build_surface_points()

@@ -7210,6 +7210,128 @@ struct MagneticPropertiesPayload {
     }
 };
 
+struct SurfacePointsMetaPayloadChargeScaling {
+    bool scaled{};
+    std::optional<double> factor{};
+    std::optional<std::string> epsilon_function{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("scaled")) throw std::invalid_argument("use the typed field, not extra: scaled");
+        codec::put(out, "scaled", scaled);
+        if (out.has("factor")) throw std::invalid_argument("use the typed field, not extra: factor");
+        if (factor) codec::put(out, "factor", *factor);
+        if (out.has("epsilon_function")) throw std::invalid_argument("use the typed field, not extra: epsilon_function");
+        if (epsilon_function) codec::put(out, "epsilon_function", *epsilon_function);
+        return out;
+    }
+    static SurfacePointsMetaPayloadChargeScaling from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsMetaPayloadChargeScaling out;
+        out.scaled = codec::get<bool>(j, "scaled");
+        if (j.has("factor")) out.factor.emplace(codec::get<double>(j, "factor"));
+        if (j.has("epsilon_function")) out.epsilon_function.emplace(codec::get<std::string>(j, "epsilon_function"));
+        for (const auto& kv : j.items()) if (kv.first != "scaled" && kv.first != "factor" && kv.first != "epsilon_function") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct SurfacePointsCustomRole {
+    std::string description{};
+    std::optional<std::string> units{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        codec::put(out, "description", description);
+        if (out.has("units")) throw std::invalid_argument("use the typed field, not extra: units");
+        if (units) codec::put(out, "units", *units);
+        return out;
+    }
+    static SurfacePointsCustomRole from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsCustomRole out;
+        out.description = codec::get<std::string>(j, "description");
+        if (j.has("units")) out.units.emplace(codec::get<std::string>(j, "units"));
+        for (const auto& kv : j.items()) if (kv.first != "description" && kv.first != "units") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct SurfacePointsMetaPayload {
+    std::string purpose{};
+    std::optional<std::string> description{};
+    std::optional<std::string> component{};
+    std::optional<std::string> surface_type{};
+    std::optional<std::string> model{};
+    std::optional<std::string> solvent{};
+    std::optional<double> epsilon{};
+    std::optional<std::string> charge_scheme{};
+    std::optional<SurfacePointsMetaPayloadChargeScaling> charge_scaling{};
+    std::optional<std::vector<double>> atom_radii_angstrom{};
+    std::optional<double> total_area_angstrom2{};
+    std::optional<double> volume_angstrom3{};
+    std::optional<double> surface_charge_e{};
+    std::optional<double> corrected_surface_charge_e{};
+    std::optional<std::map<std::string, SurfacePointsCustomRole>> custom{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("purpose")) throw std::invalid_argument("use the typed field, not extra: purpose");
+        codec::put(out, "purpose", purpose);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        if (out.has("component")) throw std::invalid_argument("use the typed field, not extra: component");
+        if (component) codec::put(out, "component", *component);
+        if (out.has("surface_type")) throw std::invalid_argument("use the typed field, not extra: surface_type");
+        if (surface_type) codec::put(out, "surface_type", *surface_type);
+        if (out.has("model")) throw std::invalid_argument("use the typed field, not extra: model");
+        if (model) codec::put(out, "model", *model);
+        if (out.has("solvent")) throw std::invalid_argument("use the typed field, not extra: solvent");
+        if (solvent) codec::put(out, "solvent", *solvent);
+        if (out.has("epsilon")) throw std::invalid_argument("use the typed field, not extra: epsilon");
+        if (epsilon) codec::put(out, "epsilon", *epsilon);
+        if (out.has("charge_scheme")) throw std::invalid_argument("use the typed field, not extra: charge_scheme");
+        if (charge_scheme) codec::put(out, "charge_scheme", *charge_scheme);
+        if (out.has("charge_scaling")) throw std::invalid_argument("use the typed field, not extra: charge_scaling");
+        if (charge_scaling) codec::put(out, "charge_scaling", *charge_scaling);
+        if (out.has("atom_radii_angstrom")) throw std::invalid_argument("use the typed field, not extra: atom_radii_angstrom");
+        if (atom_radii_angstrom) codec::put(out, "atom_radii_angstrom", *atom_radii_angstrom);
+        if (out.has("total_area_angstrom2")) throw std::invalid_argument("use the typed field, not extra: total_area_angstrom2");
+        if (total_area_angstrom2) codec::put(out, "total_area_angstrom2", *total_area_angstrom2);
+        if (out.has("volume_angstrom3")) throw std::invalid_argument("use the typed field, not extra: volume_angstrom3");
+        if (volume_angstrom3) codec::put(out, "volume_angstrom3", *volume_angstrom3);
+        if (out.has("surface_charge_e")) throw std::invalid_argument("use the typed field, not extra: surface_charge_e");
+        if (surface_charge_e) codec::put(out, "surface_charge_e", *surface_charge_e);
+        if (out.has("corrected_surface_charge_e")) throw std::invalid_argument("use the typed field, not extra: corrected_surface_charge_e");
+        if (corrected_surface_charge_e) codec::put(out, "corrected_surface_charge_e", *corrected_surface_charge_e);
+        if (out.has("custom")) throw std::invalid_argument("use the typed field, not extra: custom");
+        if (custom) codec::put(out, "custom", *custom);
+        return out;
+    }
+    static SurfacePointsMetaPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsMetaPayload out;
+        out.purpose = codec::get<std::string>(j, "purpose");
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        if (j.has("component")) out.component.emplace(codec::get<std::string>(j, "component"));
+        if (j.has("surface_type")) out.surface_type.emplace(codec::get<std::string>(j, "surface_type"));
+        if (j.has("model")) out.model.emplace(codec::get<std::string>(j, "model"));
+        if (j.has("solvent")) out.solvent.emplace(codec::get<std::string>(j, "solvent"));
+        if (j.has("epsilon")) out.epsilon.emplace(codec::get<double>(j, "epsilon"));
+        if (j.has("charge_scheme")) out.charge_scheme.emplace(codec::get<std::string>(j, "charge_scheme"));
+        if (j.has("charge_scaling")) out.charge_scaling.emplace(codec::get<SurfacePointsMetaPayloadChargeScaling>(j, "charge_scaling"));
+        if (j.has("atom_radii_angstrom")) out.atom_radii_angstrom.emplace(codec::get<std::vector<double>>(j, "atom_radii_angstrom"));
+        if (j.has("total_area_angstrom2")) out.total_area_angstrom2.emplace(codec::get<double>(j, "total_area_angstrom2"));
+        if (j.has("volume_angstrom3")) out.volume_angstrom3.emplace(codec::get<double>(j, "volume_angstrom3"));
+        if (j.has("surface_charge_e")) out.surface_charge_e.emplace(codec::get<double>(j, "surface_charge_e"));
+        if (j.has("corrected_surface_charge_e")) out.corrected_surface_charge_e.emplace(codec::get<double>(j, "corrected_surface_charge_e"));
+        if (j.has("custom")) out.custom.emplace(codec::get<std::map<std::string, SurfacePointsCustomRole>>(j, "custom"));
+        for (const auto& kv : j.items()) if (kv.first != "purpose" && kv.first != "description" && kv.first != "component" && kv.first != "surface_type" && kv.first != "model" && kv.first != "solvent" && kv.first != "epsilon" && kv.first != "charge_scheme" && kv.first != "charge_scaling" && kv.first != "atom_radii_angstrom" && kv.first != "total_area_angstrom2" && kv.first != "volume_angstrom3" && kv.first != "surface_charge_e" && kv.first != "corrected_surface_charge_e" && kv.first != "custom") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -8862,6 +8984,51 @@ struct PropertiesMagnetic : SectionFields {
     }
 };
 
+struct SurfacePoints : SectionFields {
+    static constexpr std::string_view kind = "surface.points";
+    SurfacePoints() { id = "surface_points"; }
+    TensorData points{};
+    SurfacePointsMetaPayload meta{};
+    std::optional<TensorData> areas_angstrom2{};
+    std::optional<TensorData> atom_index{};
+    std::optional<TensorData> charge{};
+    std::optional<TensorData> charge_corrected{};
+    std::optional<TensorData> potential{};
+    std::optional<TensorData> switching{};
+    std::optional<TensorData> weight{};
+    std::map<std::string, TensorData> custom_members{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        binary.push_back({"points", points});
+        json.push_back({"meta", codec::Value<SurfacePointsMetaPayload>::encode(meta)});
+        if (areas_angstrom2) binary.push_back({"areas_angstrom2", (*areas_angstrom2)});
+        if (atom_index) binary.push_back({"atom_index", (*atom_index)});
+        if (charge) binary.push_back({"charge", (*charge)});
+        if (charge_corrected) binary.push_back({"charge_corrected", (*charge_corrected)});
+        if (potential) binary.push_back({"potential", (*potential)});
+        if (switching) binary.push_back({"switching", (*switching)});
+        if (weight) binary.push_back({"weight", (*weight)});
+        for (const auto& member : custom_members) binary.push_back({member.first, member.second});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static SurfacePoints from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        SurfacePoints out; out.load(section);
+        out.points = TensorData(reader.tensor(section, "points"));
+        out.meta = codec::Value<SurfacePointsMetaPayload>::decode(reader.json(section, "meta"));
+        if (section.member("areas_angstrom2")) out.areas_angstrom2.emplace(TensorData(reader.tensor(section, "areas_angstrom2")));
+        if (section.member("atom_index")) out.atom_index.emplace(TensorData(reader.tensor(section, "atom_index")));
+        if (section.member("charge")) out.charge.emplace(TensorData(reader.tensor(section, "charge")));
+        if (section.member("charge_corrected")) out.charge_corrected.emplace(TensorData(reader.tensor(section, "charge_corrected")));
+        if (section.member("potential")) out.potential.emplace(TensorData(reader.tensor(section, "potential")));
+        if (section.member("switching")) out.switching.emplace(TensorData(reader.tensor(section, "switching")));
+        if (section.member("weight")) out.weight.emplace(TensorData(reader.tensor(section, "weight")));
+        if (section.members) for (const auto& member : *section.members) if (member.first != "points" && member.first != "meta" && member.first != "areas_angstrom2" && member.first != "atom_index" && member.first != "charge" && member.first != "charge_corrected" && member.first != "potential" && member.first != "switching" && member.first != "weight") out.custom_members.emplace(member.first, TensorData(reader.tensor(section, member.first)));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -8933,6 +9100,7 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "electrochemistry.impedance") return writer.add(ElectrochemistryImpedance::from_section(reader, section));
     if (*section.kind == "spectra.2d") return writer.add(Spectra2D::from_section(reader, section));
     if (*section.kind == "properties.magnetic") return writer.add(PropertiesMagnetic::from_section(reader, section));
+    if (*section.kind == "surface.points") return writer.add(SurfacePoints::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds

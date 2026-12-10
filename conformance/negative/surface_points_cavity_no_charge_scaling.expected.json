@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_cavity_no_charge_scaling.qvf",
+  "description": "A solvation cavity that does not say whether its charges include f(eps) (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

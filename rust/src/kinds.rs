@@ -4663,6 +4663,83 @@ pub struct MagneticPropertiesPayload {
     pub extra: BTreeMap<String, Value>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfacePointsFields {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub critical: Option<bool>,
+    pub structure_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_ref: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfacePointsMetaPayloadChargeScaling {
+    pub scaled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub factor: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epsilon_function: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfacePointsCustomRole {
+    pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub units: Option<String>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SurfacePointsMetaPayload {
+    pub purpose: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub component: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solvent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epsilon: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charge_scheme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charge_scaling: Option<SurfacePointsMetaPayloadChargeScaling>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atom_radii_angstrom: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_area_angstrom2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_angstrom3: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface_charge_e: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corrected_surface_charge_e: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<BTreeMap<String, SurfacePointsCustomRole>>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
 /// A `structure` section with typed members (`SectionStructure`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Structure {
@@ -7031,6 +7108,78 @@ impl TypedKind for PropertiesMagnetic {
     }
 }
 
+/// A `surface.points` section with typed members (`SectionSurfacePoints`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SurfacePoints {
+    /// The section fields other than `kind` and `members`.
+    pub fields: SurfacePointsFields,
+    pub points: Tensor,
+    pub meta: SurfacePointsMetaPayload,
+    pub areas_angstrom2: Option<Tensor>,
+    pub atom_index: Option<Tensor>,
+    pub charge: Option<Tensor>,
+    pub charge_corrected: Option<Tensor>,
+    pub potential: Option<Tensor>,
+    pub switching: Option<Tensor>,
+    pub weight: Option<Tensor>,
+    /// Members whose role matches `^custom\.[A-Za-z0-9_]+$`, by role.
+    pub custom_members: BTreeMap<String, Tensor>,
+}
+
+impl TypedKind for SurfacePoints {
+    const KIND: &'static str = "surface.points";
+
+    fn from_section(reader: &Reader, section: Section<'_>) -> Result<Self, QvfError> {
+        check_kind(section, Self::KIND)?;
+        let points = tensor_member(reader, section, "points")?;
+        let meta = json_member(reader, section, "meta")?;
+        let areas_angstrom2 = optional(section, "areas_angstrom2", |role| tensor_member(reader, section, role))?;
+        let atom_index = optional(section, "atom_index", |role| tensor_member(reader, section, role))?;
+        let charge = optional(section, "charge", |role| tensor_member(reader, section, role))?;
+        let charge_corrected = optional(section, "charge_corrected", |role| tensor_member(reader, section, role))?;
+        let potential = optional(section, "potential", |role| tensor_member(reader, section, role))?;
+        let switching = optional(section, "switching", |role| tensor_member(reader, section, role))?;
+        let weight = optional(section, "weight", |role| tensor_member(reader, section, role))?;
+        let custom_members = pattern_members(section, &["points", "meta", "areas_angstrom2", "atom_index", "charge", "charge_corrected", "potential", "switching", "weight"], |role| tensor_member(reader, section, role))?;
+        Ok(Self { fields: section_fields(section)?, points, meta, areas_angstrom2, atom_index, charge, charge_corrected, potential, switching, weight, custom_members, })
+    }
+
+    fn to_writer<W: Write>(&self, writer: &mut Writer<W>) -> Result<String, WriteError> {
+        let id = add_section(writer, Self::KIND, &self.fields)?;
+        put_tensor(writer, &id, "points", &self.points)?;
+        put_json(writer, &id, "meta", &self.meta)?;
+        if let Some(value) = &self.areas_angstrom2 {
+            put_tensor(writer, &id, "areas_angstrom2", value)?;
+        }
+        if let Some(value) = &self.atom_index {
+            put_tensor(writer, &id, "atom_index", value)?;
+        }
+        if let Some(value) = &self.charge {
+            put_tensor(writer, &id, "charge", value)?;
+        }
+        if let Some(value) = &self.charge_corrected {
+            put_tensor(writer, &id, "charge_corrected", value)?;
+        }
+        if let Some(value) = &self.potential {
+            put_tensor(writer, &id, "potential", value)?;
+        }
+        if let Some(value) = &self.switching {
+            put_tensor(writer, &id, "switching", value)?;
+        }
+        if let Some(value) = &self.weight {
+            put_tensor(writer, &id, "weight", value)?;
+        }
+        for (role, value) in &self.custom_members {
+            put_tensor(writer, &id, role, value)?;
+        }
+        Ok(id)
+    }
+
+    fn id(&self) -> &str {
+        &self.fields.id
+    }
+}
+
 /// A section of any canonical kind, decoded with its typed model.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::large_enum_variant)]
@@ -7104,6 +7253,7 @@ pub enum AnyKind {
     ElectrochemistryImpedance(ElectrochemistryImpedance),
     Spectra2D(Spectra2D),
     PropertiesMagnetic(PropertiesMagnetic),
+    SurfacePoints(SurfacePoints),
 }
 
 impl AnyKind {
@@ -7179,6 +7329,7 @@ impl AnyKind {
             ElectrochemistryImpedance::KIND => AnyKind::ElectrochemistryImpedance(ElectrochemistryImpedance::from_section(reader, section)?),
             Spectra2D::KIND => AnyKind::Spectra2D(Spectra2D::from_section(reader, section)?),
             PropertiesMagnetic::KIND => AnyKind::PropertiesMagnetic(PropertiesMagnetic::from_section(reader, section)?),
+            SurfacePoints::KIND => AnyKind::SurfacePoints(SurfacePoints::from_section(reader, section)?),
             _ => return Ok(None),
         }))
     }
@@ -7255,6 +7406,7 @@ impl AnyKind {
             AnyKind::ElectrochemistryImpedance(_) => ElectrochemistryImpedance::KIND,
             AnyKind::Spectra2D(_) => Spectra2D::KIND,
             AnyKind::PropertiesMagnetic(_) => PropertiesMagnetic::KIND,
+            AnyKind::SurfacePoints(_) => SurfacePoints::KIND,
         }
     }
 
@@ -7330,6 +7482,7 @@ impl AnyKind {
             AnyKind::ElectrochemistryImpedance(v) => v.id(),
             AnyKind::Spectra2D(v) => v.id(),
             AnyKind::PropertiesMagnetic(v) => v.id(),
+            AnyKind::SurfacePoints(v) => v.id(),
         }
     }
 
@@ -7405,6 +7558,7 @@ impl AnyKind {
             AnyKind::ElectrochemistryImpedance(v) => v.to_writer(writer),
             AnyKind::Spectra2D(v) => v.to_writer(writer),
             AnyKind::PropertiesMagnetic(v) => v.to_writer(writer),
+            AnyKind::SurfacePoints(v) => v.to_writer(writer),
         }
     }
 }

@@ -1272,6 +1272,14 @@ module qvf_c
       type(c_ptr), value :: a2
       integer(c_int) :: value
     end function c_qvf_writer_add_properties_magnetic
+    function c_qvf_writer_add_surface_points( &
+        a1, a2) &
+        bind(C, name="qvf_writer_add_surface_points") result(value)
+      import
+      type(c_ptr), value :: a1
+      type(c_ptr), value :: a2
+      integer(c_int) :: value
+    end function c_qvf_writer_add_surface_points
     function c_qvf_writer_add_volume( &
         a1, a2, a3) &
         bind(C, name="qvf_writer_add_volume") result(value)

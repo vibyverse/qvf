@@ -2795,6 +2795,107 @@ inline std::vector<std::string> site_map_errors(const std::string& sid, const Js
 }
 
 // A properties.* section, checked after every structure has been read.
+// A surface.points section, checked once every structure is known (spec
+// § 5.20): its members, its parsed meta payload, and the bytes of the members
+// whose values are read.
+struct SurfaceSection {
+    size_t index;
+    std::string sid;
+    const Json* section;
+    const Json* members;
+    Json meta;
+    bool have_meta;
+    std::map<std::string, std::vector<uint8_t>> raws;
+};
+
+// The rules of a surface.points section that its definitions cannot express
+// (spec § 5.20), as (role, code, message): per-point members of one dimension
+// and the length of `points`, finite positive areas, atom indices of the
+// structure (n_atoms < 0 when it does not resolve), one atom radius per atom,
+// and a meta.custom entry per custom.<name> member. Mirrors
+// python/qvf/_surface.py.
+struct SurfaceFinding {
+    std::string role;
+    const char* code;
+    std::string message;
+};
+inline std::vector<SurfaceFinding> surface_errors(const SurfaceSection& ss, int64_t n_atoms) {
+    std::vector<SurfaceFinding> errs;
+    if (!ss.members || !ss.members->is_object()) return errs;
+    const std::string sec = "section " + quote_str(ss.sid) + ": ";
+    std::vector<int64_t> pshape;
+    int64_t n = -1;
+    if (shape_of(get(*ss.members, "points"), pshape) && pshape.size() == 2 && pshape[1] == 3)
+        n = pshape[0];
+    static const std::set<std::string> scalar = {"areas_angstrom2", "charge", "charge_corrected",
+                                                 "potential", "switching", "weight", "atom_index"};
+    for (const auto& kv : ss.members->items()) {
+        const std::string& role = kv.first;
+        if (!scalar.count(role) && role.rfind("custom.", 0) != 0) continue;
+        std::vector<int64_t> shape;
+        if (n >= 0 && shape_of(&kv.second, shape) && !(shape.size() == 1 && shape[0] == n))
+            errs.push_back({role, "E_MEMBER_MALFORMED",
+                            sec + role + " has shape " + dims_str(shape) + " but points has " +
+                                std::to_string(n) + " points; a per-point member is [" +
+                                std::to_string(n) + "] (spec § 5.20)"});
+    }
+    auto dtype_of = [&](const char* role) -> std::string {
+        const Json* m = get(*ss.members, role);
+        const Json* d = m ? get(*m, "dtype") : nullptr;
+        return d && d->is_string() ? d->as_string() : std::string();
+    };
+    auto it = ss.raws.find("areas_angstrom2");
+    if (it != ss.raws.end() && dtype_of("areas_angstrom2") == "float64" && it->second.size() % 8 == 0) {
+        for (size_t k = 0; k < it->second.size() / 8; ++k) {
+            uint64_t bits = 0;
+            for (int b = 7; b >= 0; --b) bits = (bits << 8) | it->second[8 * k + static_cast<size_t>(b)];
+            double a;
+            std::memcpy(&a, &bits, sizeof a);
+            if (!(std::isfinite(a) && a > 0)) {
+                errs.push_back({"areas_angstrom2", "E_MEMBER_MALFORMED",
+                                sec + "areas_angstrom2[" + std::to_string(k) + "] is " +
+                                    format_number(a) +
+                                    "; every segment area is finite and positive (spec § 5.20)"});
+                break;
+            }
+        }
+    }
+    it = ss.raws.find("atom_index");
+    const std::string idt = dtype_of("atom_index");
+    const size_t width = idt == "int32" ? 4 : idt == "int64" ? 8 : 0;
+    if (it != ss.raws.end() && width && n_atoms >= 0 && it->second.size() % width == 0) {
+        for (size_t k = 0; k < it->second.size() / width; ++k) {
+            uint64_t bits = 0;
+            for (size_t b = width; b-- > 0;) bits = (bits << 8) | it->second[width * k + b];
+            const int64_t v = width == 4 ? static_cast<int64_t>(static_cast<int32_t>(static_cast<uint32_t>(bits)))
+                                         : static_cast<int64_t>(bits);
+            if (v < 0 || v >= n_atoms) {
+                errs.push_back({"atom_index", "E_MEMBER_MALFORMED",
+                                sec + "atom_index[" + std::to_string(k) + "] is " + std::to_string(v) +
+                                    " but the structure has " + std::to_string(n_atoms) +
+                                    " atoms (spec § 5.20)"});
+                break;
+            }
+        }
+    }
+    const Json* custom = ss.have_meta && ss.meta.is_object() ? get(ss.meta, "custom") : nullptr;
+    for (const auto& kv : ss.members->items()) {
+        if (kv.first.rfind("custom.", 0) != 0) continue;
+        const Json* entry = custom && custom->is_object() ? get(*custom, kv.first) : nullptr;
+        if (!entry || !entry->is_object())
+            errs.push_back({kv.first, "E_MEMBER_MALFORMED",
+                            sec + "member " + quote_str(kv.first) +
+                                " has no entry in meta.custom (spec § 5.20)"});
+    }
+    const Json* radii = ss.have_meta && ss.meta.is_object() ? get(ss.meta, "atom_radii_angstrom") : nullptr;
+    if (radii && radii->is_array() && n_atoms >= 0 && static_cast<int64_t>(radii->size()) != n_atoms)
+        errs.push_back({"meta", "E_PAYLOAD_SCHEMA",
+                        sec + "meta.atom_radii_angstrom has " + std::to_string(radii->size()) +
+                            " entries but the structure has " + std::to_string(n_atoms) +
+                            " atoms (spec § 5.20)"});
+    return errs;
+}
+
 struct PropertySection {
     size_t index;
     std::string sid, kind;
@@ -4084,6 +4185,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
     std::map<std::string, Json> cells;          // structure id -> payload
     std::vector<GridMember> grid_members;       // grid payloads, checked last
     std::vector<PropertySection> property_sections;      // checked last
+    std::vector<SurfaceSection> surface_sections;        // checked last
     std::vector<BlochSection> bloch_sections;            // checked last
     const Json* declared_ext = get(manifest, "extensions");
     if (declared_ext && !declared_ext->is_object()) declared_ext = nullptr;
@@ -4155,6 +4257,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         std::vector<uint8_t> energies_bytes;  // trajectory-family energies member
         bool have_energies_bytes = false;
         std::map<std::string, std::vector<uint8_t>> plane_axis_bytes;  // spectra.2d x, y
+        std::map<std::string, std::vector<uint8_t>> surface_raws;  // surface.points values
         if (members) {
             for (const auto& kv : members->items()) {
                 const std::string& role = kv.first;
@@ -4336,6 +4439,9 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                             overlap_bytes = bytes;
                             have_overlap = true;
                         }
+                        else if (semantics && kind == "surface.points" &&
+                                 (role == "areas_angstrom2" || role == "atom_index"))
+                            surface_raws[role] = bytes;
                     }
                 }
                 if (semantics && is_trajectory_kind(kind) && role == "energies" && fmt == "binary") {
@@ -4574,6 +4680,12 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
             if (it != docs.end())
                 property_sections.push_back(PropertySection{i, sid, kind, &s, it->second});
         }
+        if (kind == "surface.points") {
+            auto mit = docs.find("meta");
+            surface_sections.push_back(SurfaceSection{i, sid, &s, members,
+                                                      mit != docs.end() ? mit->second : Json(),
+                                                      mit != docs.end(), surface_raws});
+        }
         if (kind == "wavefunction.bloch")
             bloch_sections.push_back(BlochSection{i, sid, &s, members, docs});
         if (kind == "atom_properties" && members)
@@ -4737,6 +4849,19 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         for (const auto& e : property_errors(p.sid, p.kind, *p.section, p.payload, manifest,
                                              n_atoms_of, only_structure))
             f.error(e.code, member_pointer(p.index, "properties"), e.message);
+
+    // surface.points: lengths, areas, atom indices (spec § 5.20); the structure
+    // may come later.
+    for (const auto& ss : surface_sections) {
+        const Json* ref = get(*ss.section, "structure_ref");
+        int64_t n_atoms = -1;
+        if (ref && ref->is_string()) {
+            auto it = n_atoms_of.find(ref->as_string());
+            if (it != n_atoms_of.end()) n_atoms = it->second;
+        }
+        for (const auto& e : surface_errors(ss, n_atoms))
+            f.error(e.code, member_pointer(ss.index, e.role), e.message);
+    }
 
     // wavefunction.bloch: shapes, and a periodic structure, which may come later.
     for (const auto& b : bloch_sections)

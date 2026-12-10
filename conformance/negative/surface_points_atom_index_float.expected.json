@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_atom_index_float.qvf",
+  "description": "An atom_index member of dtype float64 (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_atom_index_negative.qvf",
+  "description": "A point owned by atom -1 (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

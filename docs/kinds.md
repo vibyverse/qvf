@@ -91,6 +91,7 @@ Member formats: *json* is a JSON member checked against its payload definition, 
 - [`electrochemistry.impedance`](#kind-electrochemistry-impedance)
 - [`spectra.2d`](#kind-spectra-2d)
 - [`properties.magnetic`](#kind-properties-magnetic)
+- [`surface.points`](#kind-surface-points)
 
 <a id="kind-structure"></a>
 
@@ -4512,6 +4513,119 @@ Manifest section:
 }
 ```
 
+<a id="kind-surface-points"></a>
+
+## `surface.points`
+
+Schema definition: `$defs/SectionSurfacePoints`.
+
+A surface sampled at points, with a value per point: the point positions (`points`, float64 [n_points, 3], Ångström, in the Cartesian frame of the structure), and per point the segment area, the owning atom, the charge, the corrected charge, the electrostatic potential, a switching function, a quadrature weight and `custom.<name>` values; the JSON member `meta` (`#/$defs/SurfacePointsMetaPayload`) says what the surface is, for example the cavity of a continuum solvation model. The section's `structure_ref` is REQUIRED: it names the structure the surface surrounds. See QVF spec § 5.20 (Surfaces sampled at points).
+
+**Members**
+
+| Role | Required | Format | dtypes | Rank | Payload |
+|---|---|---|---|---|---|
+| `points` | yes | binary | `float64` | 2 |  |
+| `meta` | yes | json |  |  | [`SurfacePointsMetaPayload`](#def-surfacepointsmetapayload) |
+| `areas_angstrom2` |  | binary | `float64` | 1 |  |
+| `atom_index` |  | binary | `int32`, `int64` | 1 |  |
+| `charge` |  | binary | `float64` | 1 |  |
+| `charge_corrected` |  | binary | `float64` | 1 |  |
+| `potential` |  | binary | `float64` | 1 |  |
+| `switching` |  | binary | `float64` | 1 |  |
+| `weight` |  | binary | `float64` | 1 |  |
+| `^custom\.[A-Za-z0-9_]+$` (pattern) |  | binary | `float64` | 1 |  |
+
+**Example** (from `conformance/corpus/surface_points_cavities.qvf`, long arrays shortened)
+
+Manifest section:
+
+```json
+{
+  "id": "cavity_cpcm",
+  "kind": "surface.points",
+  "label": "CPCM cavity of Cl- (synthetic)",
+  "structure_ref": "chloride",
+  "members": {
+    "points": {
+      "path": "cavity_cpcm/points.bin",
+      "format": "binary",
+      "sha256": "684ef656b4939a1d872e6af3091e19ebf671ccc9673aa9e6f789a90c8527a668",
+      "dtype": "float64",
+      "shape": [24, 3],
+      "size": 576
+    },
+    "areas_angstrom2": {
+      "path": "cavity_cpcm/areas_angstrom2.bin",
+      "format": "binary",
+      "sha256": "5da2d7e26b310f5b04a6821f0c3959c16c8b7806114235901b744a3dae8258b1",
+      "dtype": "float64",
+      "shape": [24],
+      "size": 192
+    },
+    "charge": {
+      "path": "cavity_cpcm/charge.bin",
+      "format": "binary",
+      "sha256": "544319423c75f7b64f3dc19e2168f571e2ef1a4205ba822813aa79b02064290a",
+      "dtype": "float64",
+      "shape": [24],
+      "size": 192
+    },
+    "potential": {
+      "path": "cavity_cpcm/potential.bin",
+      "format": "binary",
+      "sha256": "095e8efb3a6aad68fd741e7bc9138edc4ebb1d43e89d6c648147937ac8d9925c",
+      "dtype": "float64",
+      "shape": [24],
+      "size": 192
+    },
+    "switching": {
+      "path": "cavity_cpcm/switching.bin",
+      "format": "binary",
+      "sha256": "6ef38a009dcc7a3e6fe6efa83150e7db71ac83eb8a1d0a6ac6d3dab284863246",
+      "dtype": "float64",
+      "shape": [24],
+      "size": 192
+    },
+    "weight": {
+      "path": "cavity_cpcm/weight.bin",
+      "format": "binary",
+      "sha256": "544319423c75f7b64f3dc19e2168f571e2ef1a4205ba822813aa79b02064290a",
+      "dtype": "float64",
+      "shape": [24],
+      "size": 192
+    },
+    "atom_index": {
+      "path": "cavity_cpcm/atom_index.bin",
+      "format": "binary",
+      "sha256": "2ea9ab9198d1638007400cd2c3bef1cc745b864b76011a0e1bc52180ac6452d4",
+      "dtype": "int32",
+      "shape": [24],
+… 10 more lines
+```
+
+`meta` payload (`cavity_cpcm/meta.json`):
+
+```json
+{
+  "purpose": "solvation_cavity",
+  "model": "cpcm",
+  "surface_type": "vdw",
+  "solvent": "water",
+  "epsilon": 80.4,
+  "charge_scheme": "gaussian",
+  "charge_scaling": {
+    "scaled": false,
+    "factor": 0.9814585908529049,
+    "epsilon_function": "(eps - 1) / (eps + 0.5)"
+  },
+  "atom_radii_angstrom": [2.172],
+  "total_area_angstrom2": 59.28290894837101,
+  "volume_angstrom3": 42.920826078620614,
+  "surface_charge_e": 1.0
+}
+```
+
 ## Payload definitions
 
 The JSON payload definitions named in the member tables, in alphabetical order.
@@ -5317,6 +5431,32 @@ The JSON payload named by a `structure` section's `structure` member (convention
 | `lattice_vectors` |  | array[3] of array[3] of number or null | REQUIRED (non-null) when any pbc[i] is true; null or absent for a molecule. For every axis i with pbc[i] false, row i is non-physical bookkeeping — producers keep the matrix full-rank 3x3 so integrals and symmetry finders always see a 3-D lattice. Such a row is not a cell edge: a consumer MUST NOT draw it, replicate along it, or read it as a vacuum extent. |
 | `dimensionality` |  | integer | Derived count of periodic axes: equal to the number of true entries in `pbc`. Optional, and MUST agree when present. It carries no axis identity — a consumer MUST NOT infer WHICH axes are periodic from it. |
 | `regions` |  | array[1..] of [`StructureRegion`](#def-structureregion) | Named atom sets of this structure (QM/MM layers, the active atoms, link atoms, fragments, sites), each with a role. Names are unique within the structure (a validator checks this); regions may overlap. Absent means no region is named. See QVF spec § 5.1 (structure and bonds), *Named atom regions*. |
+
+<a id="def-surfacepointsmetapayload"></a>
+
+### `SurfacePointsMetaPayload`
+
+Used by: [`surface.points`](#kind-surface-points).
+
+The JSON payload named by a `surface.points` section's `meta` member: what the surface is and its totals. It is an archive member, not part of manifest.json; a validator loads the member's bytes and checks them against this definition. Strict: only the fields below and keys beginning with x_ are allowed, here and in every object. A solvation cavity requires `model` and `charge_scaling`; a surface of purpose 'other' requires `description`. See QVF spec § 5.20 (Surfaces sampled at points).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `purpose` | yes | one of `"solvation_cavity"` \| `"other"` | 'solvation_cavity': the cavity of a continuum solvation model, with the screening charges on its segments; 'other': any other point-sampled surface, described by `description`. |
+| `description` |  | string | What the surface is, in words. |
+| `component` |  | one of `"solute"` \| `"solvent"` | For a calculation with more than one cavity, such as a COSMO-RS job: whose cavity this is. Each cavity is its own section with its own structure. |
+| `surface_type` |  | one of `"vdw"` \| `"sas"` \| `"ses"` \| `"isodensity"` \| `"other"` or string | How the surface was constructed: 'vdw', from scaled atomic (van der Waals) spheres; 'sas', the solvent-accessible surface; 'ses', the solvent-excluded surface; 'isodensity', an isosurface of the electron density; 'other'; or a producer-defined name beginning with x_. |
+| `model` |  | one of `"cpcm"` \| `"cosmo"` \| `"smd"` \| `"cosmo_rs"` \| `"iefpcm"` \| `"ddcosmo"` \| `"alpb"` or string | The continuum solvation model of a solvation cavity, or a producer-defined name beginning with x_. |
+| `solvent` |  | string | The solvent, by name. |
+| `epsilon` |  | number | The relative permittivity of the solvent used; absent for a conductor (ε = ∞) reference such as the first step of COSMO-RS. |
+| `charge_scheme` |  | one of `"point"` \| `"gaussian"` | 'point': the charges are point charges at the positions; 'gaussian': each charge is a Gaussian distribution centred on its position. |
+| `charge_scaling` |  | object | Whether the stored `charge` and `charge_corrected` already include the dielectric scaling function f(ε) of the model. |
+| `atom_radii_angstrom` |  | array of number | The radius of the sphere of each atom of the structure that built the surface, in Ångström, in the atom order of the structure. |
+| `total_area_angstrom2` |  | number | The total surface area the producer reports, in Å². |
+| `volume_angstrom3` |  | number | The volume enclosed by the surface that the producer reports, in Å³. |
+| `surface_charge_e` |  | number | The total surface charge the producer reports, in e. |
+| `corrected_surface_charge_e` |  | number | The total of the corrected charges the producer reports, in e. |
+| `custom` |  | object | One entry for each `custom.<name>` member of the section, keyed by the member role. |
 
 <a id="def-symmetrypayload"></a>
 
@@ -6426,6 +6566,17 @@ One named atom region of a `StructurePayload` (its `regions`). Strict: any other
 | `charge` |  | integer | Net charge of the region as its calculation used it, in units of e. Informational: a validator does not compare it with the atoms, because a QM region's calculation may include link atoms that the structure does not hold. |
 | `multiplicity` |  | integer | Spin multiplicity 2S + 1 of the region as its calculation used it. Informational, like `charge`. |
 | `boundary_bonds` |  | array[1..] of array[2] of integer | Only on a `link` region of a structure that does not hold the link atoms (the whole system): the cut bonds, each a pair [i, j] of atom indices of this structure, i on the quantum side (an atom of a `qm` or `qm2` region) and j the atom the link atom replaces, which is one of the region's `atoms`. |
+
+<a id="def-surfacepointscustomrole"></a>
+
+### `SurfacePointsCustomRole`
+
+What a `custom.<name>` member of a `surface.points` section holds. See QVF spec § 5.20 (Surfaces sampled at points).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `description` | yes | string |  |
+| `units` |  | one of 50 values | A unit name of the QVF unit vocabulary, the controlled list of unit strings in QVF spec § 4.3 (Units and numeric conventions), which lists the same names in the same order with the quantity and definition of each. Names are case-sensitive. The compound names after `dimensionless` follow the spelling rule of QVF spec § 4.3 (Units and numeric conventions): they join unit names with `_`, put the denominator after one `_per_`, write a power as a trailing digit and a lone reciprocal as `-1`; each is one closed name, not an expression to parse. Every `units` object, `x_units`, `y_units` and `broadening.units` of a member payload, and the `units` of a {value, units} object, names its unit with one of these. |
 
 <a id="def-trajectoryatom"></a>
 

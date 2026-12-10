@@ -406,6 +406,18 @@ KINDS: Mapping[str, KindInfo] = MappingProxyType({
     "properties.magnetic": KindInfo("properties.magnetic", (
         RoleInfo("properties", True, "json", (), None, None, "MagneticPropertiesPayload", False),
     ), False),
+    "surface.points": KindInfo("surface.points", (
+        RoleInfo("points", True, "binary", ("float64",), 2, 2, None, False),
+        RoleInfo("meta", True, "json", (), None, None, "SurfacePointsMetaPayload", False),
+        RoleInfo("areas_angstrom2", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("atom_index", False, "binary", ("int32", "int64",), 1, 1, None, False),
+        RoleInfo("charge", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("charge_corrected", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("potential", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("switching", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("weight", False, "binary", ("float64",), 1, 1, None, False),
+        RoleInfo("^custom\\.[A-Za-z0-9_]+$", False, "binary", ("float64",), 1, 1, None, True),
+    ), False),
 })
 
 #: The canonical kind names (registry.json order); vendor kinds x_<...> are
@@ -490,6 +502,7 @@ PAYLOAD_DEFS: Mapping[Tuple[str, str], str] = MappingProxyType({
     ("electrochemistry.impedance", "impedance"): "ElectrochemistryImpedancePayload",
     ("spectra.2d", "metadata"): "Spectrum2DPayload",
     ("properties.magnetic", "properties"): "MagneticPropertiesPayload",
+    ("surface.points", "meta"): "SurfacePointsMetaPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 })
 
@@ -596,7 +609,9 @@ SCHEMA_DEFS: Tuple[str, ...] = (
     "ElectrochemistryNormalization", "ElectrochemistryFit", "SpectrumCut",
     "SectionSpectra2D", "Spectrum2DAxisMember", "Spectrum2DIntensitiesMember",
     "Spectrum2DPayload", "Spectrum2DBroadening", "SectionPropertiesMagnetic",
-    "MagneticPropertiesPayload", "Magnetizability", "SectionVendor",
+    "MagneticPropertiesPayload", "Magnetizability", "SectionSurfacePoints",
+    "SurfacePointsPositions", "SurfacePointScalar", "SurfacePointIndex",
+    "SurfacePointsMetaPayload", "SurfacePointsCustomRole", "SectionVendor",
     "Metadata", "MetadataAuthor", "ProvenanceSoftware", "Thermochemistry",
     "DipoleMoment", "Constraints", "Energies", "EnergyComponents",
     "EnergyByMethod", "Extensions",

@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_no_meta.qvf",
+  "description": "A surface.points section without its meta member (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

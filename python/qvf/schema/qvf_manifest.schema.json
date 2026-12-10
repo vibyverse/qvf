@@ -418,6 +418,7 @@
         { "$ref": "#/$defs/SectionPropertiesElastic" },
         { "$ref": "#/$defs/SectionPropertiesDielectric" },
         { "$ref": "#/$defs/SectionPropertiesMagnetic" },
+        { "$ref": "#/$defs/SectionSurfacePoints" },
         { "$ref": "#/$defs/SectionVendor" }
       ]
     },
@@ -8254,6 +8255,158 @@
           "then": { "properties": { "gauge": { "not": { "const": "giao" } } } }
         }
       ]
+    },
+    "SectionSurfacePoints": {
+      "description": "A surface sampled at points, with a value per point: the point positions (`points`, float64 [n_points, 3], Ångström, in the Cartesian frame of the structure), and per point the segment area, the owning atom, the charge, the corrected charge, the electrostatic potential, a switching function, a quadrature weight and `custom.<name>` values; the JSON member `meta` (`#/$defs/SurfacePointsMetaPayload`) says what the surface is, for example the cavity of a continuum solvation model. The section's `structure_ref` is REQUIRED: it names the structure the surface surrounds. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "properties": {
+        "kind": { "const": "surface.points" },
+        "members": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["points", "meta"],
+          "properties": {
+            "points": { "$ref": "#/$defs/SurfacePointsPositions" },
+            "meta": { "$ref": "#/$defs/JsonMember" },
+            "areas_angstrom2": { "$ref": "#/$defs/SurfacePointScalar" },
+            "atom_index": { "$ref": "#/$defs/SurfacePointIndex" },
+            "charge": { "$ref": "#/$defs/SurfacePointScalar" },
+            "charge_corrected": { "$ref": "#/$defs/SurfacePointScalar" },
+            "potential": { "$ref": "#/$defs/SurfacePointScalar" },
+            "switching": { "$ref": "#/$defs/SurfacePointScalar" },
+            "weight": { "$ref": "#/$defs/SurfacePointScalar" }
+          },
+          "patternProperties": {
+            "^custom\\.[A-Za-z0-9_]+$": { "$ref": "#/$defs/SurfacePointScalar" }
+          }
+        }
+      },
+      "required": ["id", "kind", "members", "structure_ref"]
+    },
+    "SurfacePointsPositions": {
+      "description": "The positions of the surface points: float64 [n_points, 3], Cartesian, in Ångström, in the frame of the section's structure. Its leading dimension n_points is the length of every per-point member. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "allOf": [
+        { "$ref": "#/$defs/BinaryMember" },
+        {
+          "properties": {
+            "dtype": { "const": "float64" },
+            "shape": { "minItems": 2, "maxItems": 2, "prefixItems": [true, { "const": 3 }] }
+          }
+        }
+      ]
+    },
+    "SurfacePointScalar": {
+      "description": "One value per surface point: float64 [n_points], in the order of `points`. The unit is fixed by the role (QVF spec § 4.3 (Units and numeric conventions)); a `custom.<name>` role declares its unit in `meta.custom`. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "allOf": [
+        { "$ref": "#/$defs/BinaryMember" },
+        {
+          "properties": {
+            "dtype": { "const": "float64" },
+            "shape": { "minItems": 1, "maxItems": 1 }
+          }
+        }
+      ]
+    },
+    "SurfacePointIndex": {
+      "description": "The 0-based index of the atom of the section's structure that owns each surface point: int32 or int64 [n_points], in the order of `points`. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "allOf": [
+        { "$ref": "#/$defs/BinaryMember" },
+        {
+          "properties": {
+            "dtype": { "enum": ["int32", "int64"] },
+            "shape": { "minItems": 1, "maxItems": 1 }
+          }
+        }
+      ]
+    },
+    "SurfacePointsMetaPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["purpose"],
+      "description": "The JSON payload named by a `surface.points` section's `meta` member: what the surface is and its totals. It is an archive member, not part of manifest.json; a validator loads the member's bytes and checks them against this definition. Strict: only the fields below and keys beginning with x_ are allowed, here and in every object. A solvation cavity requires `model` and `charge_scaling`; a surface of purpose 'other' requires `description`. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "properties": {
+        "purpose": {
+          "enum": ["solvation_cavity", "other"],
+          "description": "'solvation_cavity': the cavity of a continuum solvation model, with the screening charges on its segments; 'other': any other point-sampled surface, described by `description`."
+        },
+        "description": { "type": "string", "minLength": 1, "description": "What the surface is, in words." },
+        "component": {
+          "enum": ["solute", "solvent"],
+          "description": "For a calculation with more than one cavity, such as a COSMO-RS job: whose cavity this is. Each cavity is its own section with its own structure."
+        },
+        "surface_type": {
+          "anyOf": [
+            { "enum": ["vdw", "sas", "ses", "isodensity", "other"] },
+            { "type": "string", "pattern": "^x_[A-Za-z0-9_.-]+$" }
+          ],
+          "description": "How the surface was constructed: 'vdw', from scaled atomic (van der Waals) spheres; 'sas', the solvent-accessible surface; 'ses', the solvent-excluded surface; 'isodensity', an isosurface of the electron density; 'other'; or a producer-defined name beginning with x_."
+        },
+        "model": {
+          "anyOf": [
+            { "enum": ["cpcm", "cosmo", "smd", "cosmo_rs", "iefpcm", "ddcosmo", "alpb"] },
+            { "type": "string", "pattern": "^x_[A-Za-z0-9_.-]+$" }
+          ],
+          "description": "The continuum solvation model of a solvation cavity, or a producer-defined name beginning with x_."
+        },
+        "solvent": { "type": "string", "minLength": 1, "description": "The solvent, by name." },
+        "epsilon": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The relative permittivity of the solvent used; absent for a conductor (ε = ∞) reference such as the first step of COSMO-RS."
+        },
+        "charge_scheme": {
+          "enum": ["point", "gaussian"],
+          "description": "'point': the charges are point charges at the positions; 'gaussian': each charge is a Gaussian distribution centred on its position."
+        },
+        "charge_scaling": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": { "^x_": {} },
+          "required": ["scaled"],
+          "description": "Whether the stored `charge` and `charge_corrected` already include the dielectric scaling function f(ε) of the model.",
+          "properties": {
+            "scaled": { "type": "boolean", "description": "true: the charges include f(ε); false: they are the conductor charges, to be multiplied by f(ε)." },
+            "factor": { "type": "number", "description": "The value of f(ε) for this solvent." },
+            "epsilon_function": { "type": "string", "minLength": 1, "description": "The scaling function, e.g. '(eps - 1) / (eps + 0.5)' or '(eps - 1) / eps'." }
+          }
+        },
+        "atom_radii_angstrom": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "description": "The radius of the sphere of each atom of the structure that built the surface, in Ångström, in the atom order of the structure."
+        },
+        "total_area_angstrom2": { "type": "number", "minimum": 0, "description": "The total surface area the producer reports, in Å²." },
+        "volume_angstrom3": { "type": "number", "minimum": 0, "description": "The volume enclosed by the surface that the producer reports, in Å³." },
+        "surface_charge_e": { "type": "number", "description": "The total surface charge the producer reports, in e." },
+        "corrected_surface_charge_e": { "type": "number", "description": "The total of the corrected charges the producer reports, in e." },
+        "custom": {
+          "type": "object",
+          "propertyNames": { "pattern": "^custom\\.[A-Za-z0-9_]+$" },
+          "additionalProperties": { "$ref": "#/$defs/SurfacePointsCustomRole" },
+          "description": "One entry for each `custom.<name>` member of the section, keyed by the member role."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "purpose": { "const": "solvation_cavity" } }, "required": ["purpose"] },
+          "then": { "required": ["model", "charge_scaling"] }
+        },
+        {
+          "if": { "properties": { "purpose": { "const": "other" } }, "required": ["purpose"] },
+          "then": { "required": ["description"] }
+        }
+      ]
+    },
+    "SurfacePointsCustomRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": { "^x_": {} },
+      "required": ["description"],
+      "description": "What a `custom.<name>` member of a `surface.points` section holds. See QVF spec § 5.20 (Surfaces sampled at points).",
+      "properties": {
+        "description": { "type": "string", "minLength": 1 },
+        "units": { "$ref": "#/$defs/UnitName" }
+      }
     },
     "SectionVendor": {
       "description": "Vendor-namespace section. The `kind` must start with `x_<vendor>`; member shape is unconstrained except that every member is a valid JsonMember, BinaryMember or OpaqueBinaryMember (binary bytes without dtype and shape, which SHOULD carry their `media_type`); see QVF spec § 7.3 (Vendor namespace x_<vendor>.*).",

@@ -1450,6 +1450,99 @@ function blochErrors(
   return errors;
 }
 
+const SURFACE_SCALAR_ROLES: ReadonlySet<string> = new Set([
+  "areas_angstrom2",
+  "charge",
+  "charge_corrected",
+  "potential",
+  "switching",
+  "weight",
+  "atom_index",
+]);
+
+/** The little-endian values of a float64, int32 or int64 member, or null. */
+function memberValues(member: unknown, raw: Uint8Array | undefined): number[] | null {
+  if (raw === undefined || !isObject(member)) return null;
+  const width = member.dtype === "float64" || member.dtype === "int64" ? 8 : member.dtype === "int32" ? 4 : 0;
+  if (!width || raw.length % width !== 0) return null;
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  return Array.from({ length: raw.length / width }, (_, k) =>
+    member.dtype === "float64"
+      ? view.getFloat64(8 * k, true)
+      : member.dtype === "int32"
+        ? view.getInt32(4 * k, true)
+        : Number(view.getBigInt64(8 * k, true)),
+  );
+}
+
+/**
+ * The rules of a `surface.points` section that its definitions cannot express
+ * (spec § 5.20), as `[role, code, message]`: per-point members of one
+ * dimension and the length of `points`, finite positive areas, atom indices of
+ * the structure (`nAtoms` null when it does not resolve), one atom radius per
+ * atom, and a `meta.custom` entry for every `custom.<name>` member.
+ */
+function surfaceErrors(
+  sid: string,
+  members: Obj,
+  meta: unknown,
+  raws: ReadonlyMap<string, Uint8Array>,
+  nAtoms: number | null,
+): Array<[string, "E_MEMBER_MALFORMED" | "E_PAYLOAD_SCHEMA", string]> {
+  const errors: Array<[string, "E_MEMBER_MALFORMED" | "E_PAYLOAD_SCHEMA", string]> = [];
+  const sec = `section ${quote(sid)}: `;
+  const p = shapeOf(members.points);
+  const n = p !== null && p.length === 2 && p[1] === 3 ? (p[0] as number) : null;
+  for (const [role, member] of Object.entries(members)) {
+    if (!SURFACE_SCALAR_ROLES.has(role) && !role.startsWith("custom.")) continue;
+    const shape = shapeOf(member);
+    if (n !== null && shape !== null && !(shape.length === 1 && shape[0] === n)) {
+      errors.push([
+        role,
+        "E_MEMBER_MALFORMED",
+        `${sec}${role} has shape [${shape.join(", ")}] but points has ${n} points; a per-point member is [${n}] (spec § 5.20)`,
+      ]);
+    }
+  }
+  const areas = memberValues(members.areas_angstrom2, raws.get("areas_angstrom2"));
+  if (areas !== null && isObject(members.areas_angstrom2) && members.areas_angstrom2.dtype === "float64") {
+    const bad = areas.findIndex((a) => !(Number.isFinite(a) && a > 0));
+    if (bad >= 0) {
+      errors.push([
+        "areas_angstrom2",
+        "E_MEMBER_MALFORMED",
+        `${sec}areas_angstrom2[${bad}] is ${areas[bad]}; every segment area is finite and positive (spec § 5.20)`,
+      ]);
+    }
+  }
+  const index = memberValues(members.atom_index, raws.get("atom_index"));
+  if (index !== null && nAtoms !== null && isObject(members.atom_index) && members.atom_index.dtype !== "float64") {
+    const bad = index.findIndex((a) => !(a >= 0 && a < nAtoms));
+    if (bad >= 0) {
+      errors.push([
+        "atom_index",
+        "E_MEMBER_MALFORMED",
+        `${sec}atom_index[${bad}] is ${index[bad]} but the structure has ${nAtoms} atoms (spec § 5.20)`,
+      ]);
+    }
+  }
+  const custom = isObject(meta) ? meta.custom : undefined;
+  for (const role of Object.keys(members)) {
+    if (role.startsWith("custom.") && !(isObject(custom) && isObject(custom[role]))) {
+      errors.push([role, "E_MEMBER_MALFORMED", `${sec}member ${quote(role)} has no entry in meta.custom (spec § 5.20)`]);
+    }
+  }
+  const radii = isObject(meta) ? meta.atom_radii_angstrom : undefined;
+  if (Array.isArray(radii) && nAtoms !== null && radii.length !== nAtoms) {
+    errors.push([
+      "meta",
+      "E_PAYLOAD_SCHEMA",
+      `${sec}meta.atom_radii_angstrom has ${radii.length} entries but the structure has ${nAtoms} atoms (spec § 5.20)`,
+    ]);
+  }
+  return errors;
+}
+
 /** The property kinds (spec § 5.13). */
 const PROPERTY_KINDS: ReadonlySet<string> = new Set([
   "properties.electric",
@@ -2882,6 +2975,9 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
   const gridMembers: Array<{ where: string; sid: string; s: Obj; grid: Obj }> = [];
   // properties.* sections, checked the same way (the Born charges need the structures)
   const propertySections: Array<{ i: number; sid: string; kind: string; s: Obj; payload: unknown }> = [];
+  // surface.points sections, checked once every structure is known (spec § 5.20)
+  const surfaceSections: Array<{ i: number; sid: string; s: Obj; members: Obj; meta: unknown; raws: Map<string, Uint8Array> }> =
+    [];
   const declaredExtensions: Obj = isObject(manifest.extensions) ? manifest.extensions : {};
   const declaredPaths = new Set<string>();
   const seenIds = new Set<string>();
@@ -3107,6 +3203,9 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       for (const [role, doc] of docs) {
         if (isGridPayload(kind, role) && isObject(doc)) gridMembers.push({ where: memberPointer(i, role), sid, s, grid: doc });
       }
+    }
+    if (rank >= AT_SEMANTICS && kind === "surface.points") {
+      surfaceSections.push({ i, sid, s, members, meta: docs.get("meta"), raws: binaries });
     }
     if (rank >= AT_SEMANTICS && PROPERTY_KINDS.has(kind) && docs.has("properties")) {
       propertySections.push({ i, sid, kind, s, payload: docs.get("properties") });
@@ -3355,6 +3454,14 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       }
     }
   }
+  // surface.points: lengths, areas, atom indices (spec § 5.20).
+  for (const ss of surfaceSections) {
+    const ref = ss.s.structure_ref;
+    const nAtoms = typeof ref === "string" ? (nAtomsOf.get(ref) ?? null) : null;
+    for (const [role, code, msg] of surfaceErrors(ss.sid, ss.members, ss.meta, ss.raws, nAtoms)) {
+      out.error(code, memberPointer(ss.i, role), msg);
+    }
+  }
   // properties.*: rules JSON Schema cannot express (spec § 5.13).
   for (const p of propertySections) {
     for (const [code, msg] of propertyErrors(p.sid, p.kind, p.s, p.payload, manifest, structures)) {
@@ -3496,6 +3603,8 @@ async function checkPayload(c: PayloadContext): Promise<void> {
           `member ${quote(mpath)}: byte length ${bytes.length} != itemsize*prod(shape) ${want}`,
         );
       } else if (kind === "wavefunction.gto" && role === "overlap") {
+        binaries.set(role, bytes);
+      } else if (kind === "surface.points" && (role === "areas_angstrom2" || role === "atom_index")) {
         binaries.set(role, bytes);
       }
     }

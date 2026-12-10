@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_other_no_description.qvf",
+  "description": "A surface of purpose 'other' without its description (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

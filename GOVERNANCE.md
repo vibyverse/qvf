@@ -92,6 +92,131 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-10: Surfaces sampled at points: solvation cavities (#49)
+
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#49). The maintainer's answer to "may I
+implement qvf#43–#49 and record them as accepted provisional kinds for a
+following qvf release?" was: "Yes, accept and implement". One new canonical
+kind, `surface.points`, added directly because a reference consumer needs it
+(vibe-viewer draws the cavity of a continuum solvation model coloured by the
+screening charge density and its σ-profile) and no carrier exists: no
+released kind holds points with per-point values (`atom_properties` is per
+atom, `volume.*` are grids, dummy atoms in a `structure` break its formula,
+and `x_orca` is reserved for ORCA itself). The kind is appended to
+`registry.json` `canonical_kinds`, so no existing kind moves, with
+`"status": "provisional"` in `promotions`. The open questions of the request
+were settled by the proposer, conservatively and additively, and stay open
+for the provisional period. No release carries the kind yet.
+
+**Proposal.** `surface.points` (spec § 5.20). The section `structure_ref` is
+required (the schema requires it; § 4.1 resolves it). Members:
+
+- `points` (required, float64 [n_points, 3], Å, Cartesian in the frame of
+  the structure; n_points is its leading dimension);
+- per point, each optional and float64 [n_points]: `areas_angstrom2` (Å²),
+  `charge` (e), `charge_corrected` (e), `potential` (hartree / e),
+  `switching` and `weight` (dimensionless), and `custom.<name>` roles
+  described in `meta.custom`; `atom_index` (int32 or int64 [n_points],
+  0-based atoms of the structure);
+- `meta` (required, JSON, `$defs/SurfacePointsMetaPayload`, strict):
+  `purpose` (required: `solvation_cavity`, or `other` with `description`),
+  `component` (`solute` or `solvent`), `surface_type` (`vdw`, `sas`, `ses`,
+  `isodensity`, `other`, `x_`), `model` (`cpcm`, `cosmo`, `smd`, `cosmo_rs`,
+  `iefpcm`, `ddcosmo`, `alpb`, `x_`; required for a cavity), `solvent`,
+  `epsilon` (> 0, absent for a conductor reference), `charge_scheme`
+  (`point`, `gaussian`), `charge_scaling` (`scaled` required, `factor`,
+  `epsilon_function`; required for a cavity), `atom_radii_angstrom`,
+  `total_area_angstrom2`, `volume_angstrom3`, `surface_charge_e`,
+  `corrected_surface_charge_e` and `custom`.
+
+Rules JSON Schema cannot express, checked by the Python, C++, JavaScript and
+Rust validators (no finding code is added): every per-point member is
+[n_points] (`E_MEMBER_MALFORMED`); every area is finite and positive
+(`E_MEMBER_MALFORMED`); every `atom_index` names an atom of the section's
+structure (`E_MEMBER_MALFORMED`); `meta.atom_radii_angstrom` has one entry
+per atom of it (`E_PAYLOAD_SCHEMA`); every `custom.<name>` member has its
+`meta.custom` entry (`E_MEMBER_MALFORMED`, as for `atom_properties`). A
+missing `structure_ref` is `E_SCHEMA`, an unresolved one
+`E_REF_UNRESOLVED`, by existing rules. **No `qvf_version` bump.**
+
+**Decisions taken as proposer, and why.**
+
+* *Name and scope (open question 1): `surface.points`, any point-sampled
+  surface, with `meta.purpose`.* The geometry and the per-point values do
+  not depend on solvation, and an electrostatic potential sampled on an
+  isodensity surface has the same shape. Only `solvation_cavity` is
+  specified now; `other` must describe itself. A solvation-only kind would
+  need a second kind for the next such surface.
+* *Positions in Å.* Every position in the frame of a structure is in Å in
+  QVF (§ 4.3); bohr is used only for grid origins and voxel vectors. Areas
+  in Å², the radii in Å. A converter of ORCA's `.cpcm` converts from bohr.
+  Units are fixed by the member roles and field names, as for the other
+  recent kinds; the vocabulary gains no name.
+* *Triangle faces (open question 2): left for later.* A list of triangles
+  over `points` would be the wrong model for the cases the request names:
+  GEPOL tesserae have vertices of their own, distinct from the
+  representative points that carry the charges, and a Hirshfeld or
+  isodensity mesh carries values on its vertices but no segment areas or
+  charges. Whether a mesh becomes a `faces` member of this kind or a kind
+  of its own is better decided with a producer of meshes at hand; no
+  producer of the request writes triangles.
+* *σ (open question 3): no role.* σ = q / A follows from `charge` and
+  `areas_angstrom2`; a stored copy could disagree with them.
+* *Solvation energies (open question 4): in the root `energies`.* The
+  dielectric energy is a contribution to the calculation's energy, which
+  `energies.components.solvation` (§ 3.6) already names; finer terms (the
+  outlying-charge correction) are `x_` components there. The surface
+  section carries totals of the surface itself (area, volume, charge), not
+  energies. A COSMO-RS solvent's energy belongs to another calculation and
+  has no place in this archive's root; a later revision may add one.
+* *Two cavities (open question 5): two sections with roles.* A COSMO-RS job
+  writes one `surface.points` section per cavity, each with its own
+  `structure_ref` (the solvent's own `structure` section) and
+  `meta.component` (`solute` or `solvent`), tied by `group`. The released
+  section field `component` stays a display hint and is not given a
+  meaning.
+* *Charge scaling is stated, not assumed.* `charge_scaling.scaled` is
+  required for a cavity because producers differ: ORCA writes the charges
+  unscaled by f(ε) (checked on real ORCA 7.0.0 and 6.1.1 `.cpcm` files, as
+  the request states).
+* *The sums are not checked by validators.* The request checked on real
+  ORCA files that the charges sum to the printed surface charge, the areas
+  to the header area, and the corrected charges to zero. A validator check
+  would need a new warning code, and a producer's totals are its own; the
+  spec says a producer SHOULD make them agree. Areas must be positive: a
+  segment of zero or negative area has no σ.
+* *Lebedev weight, switching function, Gaussian exponent.* `weight` and
+  `switching` have roles because the request lists them for ORCA; the
+  Gaussian exponent (`G_width`) has none, because its unit after
+  conversion depends on the charge model, and is a `custom.` role meanwhile.
+* *ORCA facts.* The `.cpcm` columns map to `points`, `areas_angstrom2`,
+  `potential`, `charge`, `weight`, `switching` and `atom_index`;
+  `.cpcm_corr` to `charge_corrected`; `.orcacosmo` holds both for a COSMO-RS
+  cavity. These come from the request, which read real ORCA 7.0.0 and 6.1.1
+  files of water CPCM, SMD and COSMO-RS jobs; the files are not public
+  fixtures, so the corpus uses synthetic values, and no converter is part
+  of this change.
+
+**Open questions, kept for the provisional period.** (a) The name and the
+vocabulary of `purpose`, `surface_type` and `model`. (b) Triangulated
+surfaces and their vertex arrays. (c) A per-cavity energy for a solvent
+cavity of COSMO-RS. (d) A role for the Gaussian exponent. (e) Whether the
+sums should be checked, with which warning code. (f) Vector per-point
+values (surface normals, field components).
+
+**Compatibility.** Additive: a new kind, appended so no existing kind
+moves; every archive valid before stays valid. Producers: the Python
+`add_surface_points(points, structure_ref=, purpose=, areas_angstrom2=,
+atom_index=, charge=, charge_corrected=, potential=, switching=, weight=,
+custom=, model=, …)`, which refuses a section that breaks a rule; the
+generated typed kind `SurfacePoints` in C++ and Rust, the generated C entry
+point `qvf_writer_add_surface_points` with its Fortran binding, and the
+JavaScript writer through `addSection`. The corpus gains
+`surface_points_cavities.qvf` (synthetic values: a CPCM cavity of a single
+atom and the two cavities of a COSMO-RS job) and 24 negative archives
+named `surface_points_*`.
+
 ### 2026-12-10: Magnetic properties: the magnetizability (#47)
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-10 under

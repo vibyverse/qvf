@@ -174,6 +174,8 @@ PAYLOAD_DEFS: dict[tuple[str, str], str] = {
     ("spectra.2d", "metadata"): "Spectrum2DPayload",
     # Magnetic properties (spec § 5.13)
     ("properties.magnetic", "properties"): "MagneticPropertiesPayload",
+    # Surfaces sampled at points (spec § 5.20)
+    ("surface.points", "meta"): "SurfacePointsMetaPayload",
     ("volume.transition_density", "grid"): "VolumeGridPayload",
 }
 

@@ -375,17 +375,17 @@ int main(int argc, char** argv) {
         {
             Writer mw({"facade-test","1","magnetic"}); mw.set_auto_metadata(false); mw.add(structure());
             kinds::PropertiesMagnetic mag; mag.structure_ref="structure";
-            auto& m=mag.properties.magnetizability;
-            m.tensor={{{-2.331,0.0,0.0},{0.0,-2.404,0.0},{0.0,0.0,-2.391}}};
-            m.tensor_form="symmetrized"; m.gauge="giao";
-            m.explicit_=std::array<std::array<double,3>,3>{{{-3.012,0.0,0.0},{0.0,-2.841,0.0},{0.0,0.0,-2.953}}};
-            m.response=std::array<std::array<double,3>,3>{{{0.681,0.0,0.0},{0.0,0.437,0.0},{0.0,0.0,0.562}}};
+            auto& chi=mag.properties.magnetizability;
+            chi.tensor={{{-2.331,0.0,0.0},{0.0,-2.404,0.0},{0.0,0.0,-2.391}}};
+            chi.tensor_form="symmetrized"; chi.gauge="giao";
+            chi.explicit_=std::array<std::array<double,3>,3>{{{-3.012,0.0,0.0},{0.0,-2.841,0.0},{0.0,0.0,-2.953}}};
+            chi.response=std::array<std::array<double,3>,3>{{{0.681,0.0,0.0},{0.0,0.437,0.0},{0.0,0.0,0.562}}};
             mw.add(mag);
             auto mr=Reader::from_bytes(mw.to_bytes());
             check(mr.validate().ok,"typed magnetizability validates");
-            auto mback=mr.get<kinds::PropertiesMagnetic>("properties_magnetic");
-            check(mback.properties.magnetizability.explicit_ && mback.properties.magnetizability.gauge=="giao" &&
-                      mback.properties.magnetizability.convention=="minus_d2e_db2",
+            auto magnetic_back=mr.get<kinds::PropertiesMagnetic>("properties_magnetic");
+            check(magnetic_back.properties.magnetizability.explicit_ && magnetic_back.properties.magnetizability.gauge=="giao" &&
+                      magnetic_back.properties.magnetizability.convention=="minus_d2e_db2",
                   "typed magnetizability round-trips with its explicit and response terms");
             auto refused=[&](const char* what, const std::function<void(Writer&)>& add){
                 Writer bw({"facade-test","1","magnetic-bad"}); bw.set_auto_metadata(false); bw.add(structure());
@@ -393,8 +393,8 @@ int main(int argc, char** argv) {
                 check(thrown || !Reader::from_bytes(bw.to_bytes()).validate().ok,what);
             };
             refused("GIAO terms are not a dia/para split",[&](Writer& bw){
-                auto bad=mag; auto& b=bad.properties.magnetizability;
-                b.diamagnetic=b.explicit_; b.paramagnetic=b.response; b.explicit_.reset(); b.response.reset();
+                auto bad=mag; auto& split=bad.properties.magnetizability;
+                split.diamagnetic=split.explicit_; split.paramagnetic=split.response; split.explicit_.reset(); split.response.reset();
                 bw.add(bad);});
             refused("the parts sum to the tensor",[&](Writer& bw){
                 auto bad=mag; (*bad.properties.magnetizability.response)[2][2]=0.462; bw.add(bad);});

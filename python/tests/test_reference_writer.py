@@ -1148,6 +1148,18 @@ def _every_option_writer() -> QvfWriter:
         diamagnetic=[[-3.1, 0.0, 0.0], [0.0, -3.0, 0.0], [0.0, 0.0, -3.0]],
         paramagnetic=[[0.769, 0.0, 0.0], [0.0, 0.596, 0.0], [0.0, 0.0, 0.609]],
         section_id="magnetizability_common_origin")
+    cavity = np.array([[0.0, 0.0, 2.0], [0.0, 2.0, 0.0], [2.0, 0.0, 0.0],
+                       [0.0, -2.0, 0.0]])
+    w.add_surface_points(
+        cavity, structure_ref=sid, purpose="solvation_cavity",
+        areas_angstrom2=[12.5] * 4, atom_index=[0, 1, 0, 2],
+        charge=[0.01, -0.02, 0.0, 0.01], charge_corrected=[0.01, -0.02, 0.0, 0.01],
+        potential=[-0.01] * 4, switching=[1.0] * 4, weight=[0.25] * 4,
+        custom={"sigma": ([0.0008, -0.0016, 0.0, 0.0008],
+                          {"description": "q / A", "units": "dimensionless"})},
+        meta={"model": "cpcm", "charge_scaling": {"scaled": False},
+              "atom_radii_angstrom": [1.824, 1.32, 1.32]},
+        label="CPCM cavity", group="solvation", section_id="cavity")
     w.set_provenance(method="rks", functional="pbe",
                      scf_energy={"value": -76.38, "units": "hartree"})
     w.set_energies(-76.38, method="rks", units="hartree",

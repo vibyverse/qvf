@@ -1832,6 +1832,122 @@ fn bloch_errors(
     errors
 }
 
+// --- surface.points -----------------------------------------------------------------------------
+
+/// The little-endian values of a float64, int32 or int64 member, or `None`.
+fn member_values(member: Option<&Value>, raw: Option<&Vec<u8>>) -> Option<Vec<f64>> {
+    let raw = raw?;
+    let dtype = as_obj(member)?.get("dtype")?.as_str()?;
+    let width = match dtype {
+        "float64" | "int64" => 8,
+        "int32" => 4,
+        _ => return None,
+    };
+    if raw.len() % width != 0 {
+        return None;
+    }
+    Some(
+        raw.chunks_exact(width)
+            .map(|c| match dtype {
+                "float64" => f64::from_le_bytes(c.try_into().expect("8 bytes")),
+                "int32" => f64::from(i32::from_le_bytes(c.try_into().expect("4 bytes"))),
+                _ => i64::from_le_bytes(c.try_into().expect("8 bytes")) as f64,
+            })
+            .collect(),
+    )
+}
+
+/// The rules of a `surface.points` section that its definitions cannot express (spec § 5.20),
+/// as `(role, code, message)`: per-point members of one dimension and the length of `points`,
+/// finite positive areas, atom indices of the structure (`n_atoms`), one atom radius per atom,
+/// and a `meta.custom` entry for every `custom.<name>` member.
+fn surface_errors(
+    sid: &str,
+    members: &Obj,
+    meta: Option<&Value>,
+    raws: &HashMap<String, Vec<u8>>,
+    n_atoms: Option<i128>,
+) -> Vec<(String, Code, String)> {
+    const PER_POINT: [&str; 7] =
+        ["areas_angstrom2", "charge", "charge_corrected", "potential", "switching", "weight", "atom_index"];
+    let mut errors = Vec::new();
+    let s = sec(sid);
+    let n = shape_of(members.get("points")).filter(|p| p.len() == 2 && p[1] == 3.0).map(|p| p[0]);
+    let mut roles: Vec<&String> = members.keys().collect();
+    roles.sort();
+    for role in &roles {
+        if !PER_POINT.contains(&role.as_str()) && !role.starts_with("custom.") {
+            continue;
+        }
+        if let (Some(n), Some(shape)) = (n, shape_of(members.get(role.as_str()))) {
+            if shape.len() != 1 || shape[0] != n {
+                let dims: Vec<String> = shape.iter().map(|d| format!("{d}")).collect();
+                errors.push((
+                    role.to_string(),
+                    Code::E_MEMBER_MALFORMED,
+                    format!(
+                        "{s}{role} has shape [{}] but points has {n} points; a per-point member is [{n}] (spec § 5.20)",
+                        dims.join(", ")
+                    ),
+                ));
+            }
+        }
+    }
+    let area_member = members.get("areas_angstrom2");
+    if as_obj(area_member).and_then(|m| m.get("dtype")).and_then(Value::as_str) == Some("float64") {
+        if let Some(areas) = member_values(area_member, raws.get("areas_angstrom2")) {
+            if let Some(k) = areas.iter().position(|a| !(a.is_finite() && *a > 0.0)) {
+                errors.push((
+                    "areas_angstrom2".to_string(),
+                    Code::E_MEMBER_MALFORMED,
+                    format!(
+                        "{s}areas_angstrom2[{k}] is {}; every segment area is finite and positive (spec § 5.20)",
+                        num(areas[k])
+                    ),
+                ));
+            }
+        }
+    }
+    let index_member = members.get("atom_index");
+    let index_dtype = as_obj(index_member).and_then(|m| m.get("dtype")).and_then(Value::as_str);
+    if let (Some(n_atoms), true) = (n_atoms, matches!(index_dtype, Some("int32" | "int64"))) {
+        if let Some(index) = member_values(index_member, raws.get("atom_index")) {
+            if let Some(k) = index.iter().position(|a| !(*a >= 0.0 && (*a as i128) < n_atoms)) {
+                errors.push((
+                    "atom_index".to_string(),
+                    Code::E_MEMBER_MALFORMED,
+                    format!("{s}atom_index[{k}] is {} but the structure has {n_atoms} atoms (spec § 5.20)", index[k] as i128),
+                ));
+            }
+        }
+    }
+    let custom = as_obj(meta).and_then(|m| m.get("custom")).and_then(Value::as_object);
+    for role in &roles {
+        if role.starts_with("custom.") && !custom.and_then(|c| c.get(role.as_str())).is_some_and(Value::is_object) {
+            errors.push((
+                role.to_string(),
+                Code::E_MEMBER_MALFORMED,
+                format!("{s}member {} has no entry in meta.custom (spec § 5.20)", quote(role)),
+            ));
+        }
+    }
+    if let (Some(radii), Some(n_atoms)) =
+        (as_obj(meta).and_then(|m| m.get("atom_radii_angstrom")).and_then(Value::as_array), n_atoms)
+    {
+        if radii.len() as i128 != n_atoms {
+            errors.push((
+                "meta".to_string(),
+                Code::E_PAYLOAD_SCHEMA,
+                format!(
+                    "{s}meta.atom_radii_angstrom has {} entries but the structure has {n_atoms} atoms (spec § 5.20)",
+                    radii.len()
+                ),
+            ));
+        }
+    }
+    errors
+}
+
 // --- properties -------------------------------------------------------------------------------
 
 fn is_property_kind(kind: &str) -> bool {
@@ -3436,6 +3552,7 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
     let mut symmetry_sections: Vec<Deferred> = Vec::new();
     let mut grid_members: Vec<(Deferred, String)> = Vec::new(); // (section, role)
     let mut property_sections: Vec<(Deferred, &str)> = Vec::new();
+    let mut surface_sections: Vec<(Deferred, HashMap<String, Vec<u8>>)> = Vec::new();
     let declared_extensions = as_obj(manifest.get("extensions")).unwrap_or(&empty);
     let mut declared_paths: HashSet<&str> = HashSet::new();
     let mut seen_ids: HashSet<&str> = HashSet::new();
@@ -3705,6 +3822,9 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         if level >= Level::Semantics && is_property_kind(kind) && docs.contains_key("properties") {
             property_sections.push((d, kind));
         }
+        if level >= Level::Semantics && kind == "surface.points" {
+            surface_sections.push((d, binaries.clone()));
+        }
         if level >= Level::Semantics && kind == "wavefunction.bloch" {
             bloch_sections.push(d);
         }
@@ -3901,6 +4021,13 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
                     out.push(code, member_pointer(d.i, role), msg);
                 }
             }
+        }
+    }
+    for (d, raws) in &surface_sections {
+        let members = d.s.get("members").and_then(Value::as_object).unwrap_or(&empty);
+        let n_atoms = d.s.get("structure_ref").and_then(Value::as_str).and_then(|r| n_atoms_of.get(r)).map(|n| *n as i128);
+        for (role, code, msg) in surface_errors(d.sid, members, all_docs[d.i].get("meta"), raws, n_atoms) {
+            out.push(code, member_pointer(d.i, &role), msg);
         }
     }
     for (d, kind) in &property_sections {
@@ -4181,7 +4308,9 @@ fn check_payload(c: &PayloadContext, docs: &mut Docs, binaries: &mut HashMap<Str
                         mwhere,
                         format!("member {}: byte length {} != itemsize*prod(shape) {want}", quote(mpath), bytes.len()),
                     );
-                } else if kind == "wavefunction.gto" && role == "overlap" {
+                } else if (kind == "wavefunction.gto" && role == "overlap")
+                    || (kind == "surface.points" && (role == "areas_angstrom2" || role == "atom_index"))
+                {
                     binaries.insert(role.to_string(), bytes.clone());
                 }
             }

@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_no_structure_ref.qvf",
+  "description": "A surface.points section without structure_ref: the surface surrounds a structure (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

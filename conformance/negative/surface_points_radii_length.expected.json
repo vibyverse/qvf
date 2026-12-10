@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_radii_length.qvf",
+  "description": "Two atom radii for a structure of three atoms (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

@@ -73,6 +73,7 @@ export const CANONICAL_KINDS: readonly string[] = [
   "electrochemistry.impedance",
   "spectra.2d",
   "properties.magnetic",
+  "surface.points",
 ];
 
 /** The `qvf_version` values a consumer opens (registry `readable_versions`). */

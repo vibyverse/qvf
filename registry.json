@@ -110,7 +110,8 @@
     "electrochemistry.series",
     "electrochemistry.impedance",
     "spectra.2d",
-    "properties.magnetic"
+    "properties.magnetic",
+    "surface.points"
   ],
   "reserved_kinds": [
     "volume.orbital_projection",
@@ -150,6 +151,13 @@
     }
   ],
   "promotions": [
+    {
+      "kind": "surface.points",
+      "from": null,
+      "promoted_in": "1 (2026-12)",
+      "status": "provisional",
+      "note": "Accepted as provisional by maintainer decision of 2026-12-10 (GOVERNANCE.md, record of 2026-12-10 on surfaces sampled at points, vibyverse/qvf#49; Change process: clear ecosystem need + reference consumer). A surface given as points with per-point values, for now the cavity of a continuum solvation model: the required structure_ref names the structure the surface surrounds; binary members points (float64 [n_points, 3], angstrom, frame of the structure) and, per point, areas_angstrom2, atom_index, charge, charge_corrected, potential (hartree/e), switching, weight and custom.<name> values; a strict JSON meta with the purpose (solvation_cavity or other), component (solute or solvent, one section per cavity of a COSMO-RS job), surface type, model, solvent, epsilon, charge scheme, whether the charges include the scaling function f(epsilon), atom radii and the reported totals. Energies stay in the root energies block. Units are fixed by the roles and field names."
+    },
     {
       "kind": "properties.magnetic",
       "from": null,

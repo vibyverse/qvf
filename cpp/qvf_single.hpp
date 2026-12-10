@@ -560,6 +560,7 @@ namespace tables {
 inline constexpr const char* kDtypes0[] = {"float32", "float64"};
 inline constexpr const char* kDtypes1[] = {"float64"};
 inline constexpr const char* kDtypes2[] = {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"};
+inline constexpr const char* kDtypes3[] = {"int32", "int64"};
 
 // structure ($defs/SectionStructure)
 inline constexpr RoleInfo kRoles0[] = {
@@ -941,6 +942,19 @@ inline constexpr RoleInfo kRoles67[] = {
 inline constexpr RoleInfo kRoles68[] = {
     {"properties", true, Format::Json, nullptr, 0, -1, -1, "MagneticPropertiesPayload", false},
 };
+// surface.points ($defs/SectionSurfacePoints)
+inline constexpr RoleInfo kRoles69[] = {
+    {"points", true, Format::Binary, kDtypes1, 1, 2, 2, "", false},
+    {"meta", true, Format::Json, nullptr, 0, -1, -1, "SurfacePointsMetaPayload", false},
+    {"areas_angstrom2", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"atom_index", false, Format::Binary, kDtypes3, 2, 1, 1, "", false},
+    {"charge", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"charge_corrected", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"potential", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"switching", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"weight", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"^custom\\.[A-Za-z0-9_]+$", false, Format::Binary, kDtypes1, 1, 1, 1, "", true},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -1014,8 +1028,9 @@ inline constexpr KindInfo kKindInfos[] = {
     {"electrochemistry.impedance", tables::kRoles66, 1, false},
     {"spectra.2d", tables::kRoles67, 4, false},
     {"properties.magnetic", tables::kRoles68, 1, false},
+    {"surface.points", tables::kRoles69, 10, false},
 };
-inline constexpr std::size_t kKindCount = 69;
+inline constexpr std::size_t kKindCount = 70;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -1034,7 +1049,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
     "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
     "electrochemistry.series", "electrochemistry.impedance", "spectra.2d",
-    "properties.magnetic",
+    "properties.magnetic", "surface.points",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -1132,6 +1147,7 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"electrochemistry.impedance", "impedance", "ElectrochemistryImpedancePayload"},
     {"spectra.2d", "metadata", "Spectrum2DPayload"},
     {"properties.magnetic", "properties", "MagneticPropertiesPayload"},
+    {"surface.points", "meta", "SurfacePointsMetaPayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 
@@ -11003,6 +11019,128 @@ struct MagneticPropertiesPayload {
     }
 };
 
+struct SurfacePointsMetaPayloadChargeScaling {
+    bool scaled{};
+    std::optional<double> factor{};
+    std::optional<std::string> epsilon_function{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("scaled")) throw std::invalid_argument("use the typed field, not extra: scaled");
+        codec::put(out, "scaled", scaled);
+        if (out.has("factor")) throw std::invalid_argument("use the typed field, not extra: factor");
+        if (factor) codec::put(out, "factor", *factor);
+        if (out.has("epsilon_function")) throw std::invalid_argument("use the typed field, not extra: epsilon_function");
+        if (epsilon_function) codec::put(out, "epsilon_function", *epsilon_function);
+        return out;
+    }
+    static SurfacePointsMetaPayloadChargeScaling from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsMetaPayloadChargeScaling out;
+        out.scaled = codec::get<bool>(j, "scaled");
+        if (j.has("factor")) out.factor.emplace(codec::get<double>(j, "factor"));
+        if (j.has("epsilon_function")) out.epsilon_function.emplace(codec::get<std::string>(j, "epsilon_function"));
+        for (const auto& kv : j.items()) if (kv.first != "scaled" && kv.first != "factor" && kv.first != "epsilon_function") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct SurfacePointsCustomRole {
+    std::string description{};
+    std::optional<std::string> units{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        codec::put(out, "description", description);
+        if (out.has("units")) throw std::invalid_argument("use the typed field, not extra: units");
+        if (units) codec::put(out, "units", *units);
+        return out;
+    }
+    static SurfacePointsCustomRole from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsCustomRole out;
+        out.description = codec::get<std::string>(j, "description");
+        if (j.has("units")) out.units.emplace(codec::get<std::string>(j, "units"));
+        for (const auto& kv : j.items()) if (kv.first != "description" && kv.first != "units") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct SurfacePointsMetaPayload {
+    std::string purpose{};
+    std::optional<std::string> description{};
+    std::optional<std::string> component{};
+    std::optional<std::string> surface_type{};
+    std::optional<std::string> model{};
+    std::optional<std::string> solvent{};
+    std::optional<double> epsilon{};
+    std::optional<std::string> charge_scheme{};
+    std::optional<SurfacePointsMetaPayloadChargeScaling> charge_scaling{};
+    std::optional<std::vector<double>> atom_radii_angstrom{};
+    std::optional<double> total_area_angstrom2{};
+    std::optional<double> volume_angstrom3{};
+    std::optional<double> surface_charge_e{};
+    std::optional<double> corrected_surface_charge_e{};
+    std::optional<std::map<std::string, SurfacePointsCustomRole>> custom{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("purpose")) throw std::invalid_argument("use the typed field, not extra: purpose");
+        codec::put(out, "purpose", purpose);
+        if (out.has("description")) throw std::invalid_argument("use the typed field, not extra: description");
+        if (description) codec::put(out, "description", *description);
+        if (out.has("component")) throw std::invalid_argument("use the typed field, not extra: component");
+        if (component) codec::put(out, "component", *component);
+        if (out.has("surface_type")) throw std::invalid_argument("use the typed field, not extra: surface_type");
+        if (surface_type) codec::put(out, "surface_type", *surface_type);
+        if (out.has("model")) throw std::invalid_argument("use the typed field, not extra: model");
+        if (model) codec::put(out, "model", *model);
+        if (out.has("solvent")) throw std::invalid_argument("use the typed field, not extra: solvent");
+        if (solvent) codec::put(out, "solvent", *solvent);
+        if (out.has("epsilon")) throw std::invalid_argument("use the typed field, not extra: epsilon");
+        if (epsilon) codec::put(out, "epsilon", *epsilon);
+        if (out.has("charge_scheme")) throw std::invalid_argument("use the typed field, not extra: charge_scheme");
+        if (charge_scheme) codec::put(out, "charge_scheme", *charge_scheme);
+        if (out.has("charge_scaling")) throw std::invalid_argument("use the typed field, not extra: charge_scaling");
+        if (charge_scaling) codec::put(out, "charge_scaling", *charge_scaling);
+        if (out.has("atom_radii_angstrom")) throw std::invalid_argument("use the typed field, not extra: atom_radii_angstrom");
+        if (atom_radii_angstrom) codec::put(out, "atom_radii_angstrom", *atom_radii_angstrom);
+        if (out.has("total_area_angstrom2")) throw std::invalid_argument("use the typed field, not extra: total_area_angstrom2");
+        if (total_area_angstrom2) codec::put(out, "total_area_angstrom2", *total_area_angstrom2);
+        if (out.has("volume_angstrom3")) throw std::invalid_argument("use the typed field, not extra: volume_angstrom3");
+        if (volume_angstrom3) codec::put(out, "volume_angstrom3", *volume_angstrom3);
+        if (out.has("surface_charge_e")) throw std::invalid_argument("use the typed field, not extra: surface_charge_e");
+        if (surface_charge_e) codec::put(out, "surface_charge_e", *surface_charge_e);
+        if (out.has("corrected_surface_charge_e")) throw std::invalid_argument("use the typed field, not extra: corrected_surface_charge_e");
+        if (corrected_surface_charge_e) codec::put(out, "corrected_surface_charge_e", *corrected_surface_charge_e);
+        if (out.has("custom")) throw std::invalid_argument("use the typed field, not extra: custom");
+        if (custom) codec::put(out, "custom", *custom);
+        return out;
+    }
+    static SurfacePointsMetaPayload from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        SurfacePointsMetaPayload out;
+        out.purpose = codec::get<std::string>(j, "purpose");
+        if (j.has("description")) out.description.emplace(codec::get<std::string>(j, "description"));
+        if (j.has("component")) out.component.emplace(codec::get<std::string>(j, "component"));
+        if (j.has("surface_type")) out.surface_type.emplace(codec::get<std::string>(j, "surface_type"));
+        if (j.has("model")) out.model.emplace(codec::get<std::string>(j, "model"));
+        if (j.has("solvent")) out.solvent.emplace(codec::get<std::string>(j, "solvent"));
+        if (j.has("epsilon")) out.epsilon.emplace(codec::get<double>(j, "epsilon"));
+        if (j.has("charge_scheme")) out.charge_scheme.emplace(codec::get<std::string>(j, "charge_scheme"));
+        if (j.has("charge_scaling")) out.charge_scaling.emplace(codec::get<SurfacePointsMetaPayloadChargeScaling>(j, "charge_scaling"));
+        if (j.has("atom_radii_angstrom")) out.atom_radii_angstrom.emplace(codec::get<std::vector<double>>(j, "atom_radii_angstrom"));
+        if (j.has("total_area_angstrom2")) out.total_area_angstrom2.emplace(codec::get<double>(j, "total_area_angstrom2"));
+        if (j.has("volume_angstrom3")) out.volume_angstrom3.emplace(codec::get<double>(j, "volume_angstrom3"));
+        if (j.has("surface_charge_e")) out.surface_charge_e.emplace(codec::get<double>(j, "surface_charge_e"));
+        if (j.has("corrected_surface_charge_e")) out.corrected_surface_charge_e.emplace(codec::get<double>(j, "corrected_surface_charge_e"));
+        if (j.has("custom")) out.custom.emplace(codec::get<std::map<std::string, SurfacePointsCustomRole>>(j, "custom"));
+        for (const auto& kv : j.items()) if (kv.first != "purpose" && kv.first != "description" && kv.first != "component" && kv.first != "surface_type" && kv.first != "model" && kv.first != "solvent" && kv.first != "epsilon" && kv.first != "charge_scheme" && kv.first != "charge_scaling" && kv.first != "atom_radii_angstrom" && kv.first != "total_area_angstrom2" && kv.first != "volume_angstrom3" && kv.first != "surface_charge_e" && kv.first != "corrected_surface_charge_e" && kv.first != "custom") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
 struct Structure : SectionFields {
     static constexpr std::string_view kind = "structure";
     Structure() { id = "structure"; }
@@ -12655,6 +12793,51 @@ struct PropertiesMagnetic : SectionFields {
     }
 };
 
+struct SurfacePoints : SectionFields {
+    static constexpr std::string_view kind = "surface.points";
+    SurfacePoints() { id = "surface_points"; }
+    TensorData points{};
+    SurfacePointsMetaPayload meta{};
+    std::optional<TensorData> areas_angstrom2{};
+    std::optional<TensorData> atom_index{};
+    std::optional<TensorData> charge{};
+    std::optional<TensorData> charge_corrected{};
+    std::optional<TensorData> potential{};
+    std::optional<TensorData> switching{};
+    std::optional<TensorData> weight{};
+    std::map<std::string, TensorData> custom_members{};
+    std::string to_section(Writer& writer) const {
+        Section s = descriptor(std::string(kind));
+        std::vector<JsonPayload> json; std::vector<BinaryPayload> binary; std::vector<OpaquePayload> opaque;
+        binary.push_back({"points", points});
+        json.push_back({"meta", codec::Value<SurfacePointsMetaPayload>::encode(meta)});
+        if (areas_angstrom2) binary.push_back({"areas_angstrom2", (*areas_angstrom2)});
+        if (atom_index) binary.push_back({"atom_index", (*atom_index)});
+        if (charge) binary.push_back({"charge", (*charge)});
+        if (charge_corrected) binary.push_back({"charge_corrected", (*charge_corrected)});
+        if (potential) binary.push_back({"potential", (*potential)});
+        if (switching) binary.push_back({"switching", (*switching)});
+        if (weight) binary.push_back({"weight", (*weight)});
+        for (const auto& member : custom_members) binary.push_back({member.first, member.second});
+        return writer.add_payload(std::move(s), json, binary, opaque);
+    }
+    static SurfacePoints from_section(const Reader& reader, const Section& section) {
+        if (!section.kind || *section.kind != kind) throw std::invalid_argument("wrong section kind");
+        SurfacePoints out; out.load(section);
+        out.points = TensorData(reader.tensor(section, "points"));
+        out.meta = codec::Value<SurfacePointsMetaPayload>::decode(reader.json(section, "meta"));
+        if (section.member("areas_angstrom2")) out.areas_angstrom2.emplace(TensorData(reader.tensor(section, "areas_angstrom2")));
+        if (section.member("atom_index")) out.atom_index.emplace(TensorData(reader.tensor(section, "atom_index")));
+        if (section.member("charge")) out.charge.emplace(TensorData(reader.tensor(section, "charge")));
+        if (section.member("charge_corrected")) out.charge_corrected.emplace(TensorData(reader.tensor(section, "charge_corrected")));
+        if (section.member("potential")) out.potential.emplace(TensorData(reader.tensor(section, "potential")));
+        if (section.member("switching")) out.switching.emplace(TensorData(reader.tensor(section, "switching")));
+        if (section.member("weight")) out.weight.emplace(TensorData(reader.tensor(section, "weight")));
+        if (section.members) for (const auto& member : *section.members) if (member.first != "points" && member.first != "meta" && member.first != "areas_angstrom2" && member.first != "atom_index" && member.first != "charge" && member.first != "charge_corrected" && member.first != "potential" && member.first != "switching" && member.first != "weight") out.custom_members.emplace(member.first, TensorData(reader.tensor(section, member.first)));
+        return out;
+    }
+};
+
 inline std::string copy_section(const Reader& reader, const Section& section, Writer& writer) {
     if (!section.kind || !section.id) throw std::invalid_argument("section id/kind absent");
     if (*section.kind == "structure") return writer.add(Structure::from_section(reader, section));
@@ -12726,6 +12909,7 @@ inline std::string copy_section(const Reader& reader, const Section& section, Wr
     if (*section.kind == "electrochemistry.impedance") return writer.add(ElectrochemistryImpedance::from_section(reader, section));
     if (*section.kind == "spectra.2d") return writer.add(Spectra2D::from_section(reader, section));
     if (*section.kind == "properties.magnetic") return writer.add(PropertiesMagnetic::from_section(reader, section));
+    if (*section.kind == "surface.points") return writer.add(SurfacePoints::from_section(reader, section));
     throw std::invalid_argument("copy_section requires a canonical kind");
 }
 } } // qvf::kinds
@@ -13832,7 +14016,7 @@ struct RxOp { std::uint8_t code; std::int32_t x, y; };
 inline constexpr const char* kSchemaId = "https://vibe-qc.org/spec/qvf/1/manifest.schema.json";
 inline constexpr std::int32_t kRoot = 0;
 
-inline constexpr const char* kStrings[750] = {
+inline constexpr const char* kStrings[766] = {
     "qvf_version", "source", "sections", "schema_uri", "byte_order", "program", "version",
     "calculation", "provenance", "method", "functional", "basis", "charge", "multiplicity",
     "n_electrons", "scf_converged", "n_scf_iterations", "scf_energy", "fermi_energy",
@@ -13955,18 +14139,21 @@ inline constexpr const char* kStrings[750] = {
     "parameters", "range", "circuit", "uncertainty", "fixed", "min", "max", "r_squared",
     "chi_squared", "plane_ref", "fixed_axis", "at_ev", "range_ev", "y_axis", "magnetizability",
     "tensor_form", "gauge", "diamagnetic", "paramagnetic", "explicit", "response",
-    "principal_values", "principal_axes", "created_utc", "modified_utc", "uuid", "authors",
-    "license", "keywords", "derived_from", "tags", "orcid", "affiliation", "email", "url",
-    "zpve_eh", "entropy_cal_mol_k", "total_debye", "vector_debye", "frozen_atoms",
-    "distance_constraints", "target_angstrom", "components", "by_method", "units_note",
-    "nuclear_repulsion", "one_electron", "two_electron", "exchange_correlation", "exchange",
-    "correlation", "thermal", "embedding",
+    "principal_values", "principal_axes", "areas_angstrom2", "charge_corrected", "potential",
+    "switching", "purpose", "surface_type", "charge_scheme", "charge_scaling", "scaled",
+    "factor", "epsilon_function", "atom_radii_angstrom", "total_area_angstrom2",
+    "surface_charge_e", "corrected_surface_charge_e", "custom", "created_utc", "modified_utc",
+    "uuid", "authors", "license", "keywords", "derived_from", "tags", "orcid", "affiliation",
+    "email", "url", "zpve_eh", "entropy_cal_mol_k", "total_debye", "vector_debye",
+    "frozen_atoms", "distance_constraints", "target_angstrom", "components", "by_method",
+    "units_note", "nuclear_repulsion", "one_electron", "two_electron", "exchange_correlation",
+    "exchange", "correlation", "thermal", "embedding",
 };
 inline constexpr double kNumbers[9] = {
     0.0, 3.0, 1.0, 180.0, 10.0, 100.0, 7.0, 2.0, 230.0,
 };
 // JSON literals of const / enum, as JSON text.
-inline constexpr const char* kValues[432] = {
+inline constexpr const char* kValues[447] = {
     "1", "\"little\"", "\"pending\"", "\"running\"", "\"converged\"", "\"failed\"",
     "\"angstrom\"", "\"bohr\"", "\"hartree\"", "\"ev\"", "\"kcal_per_mol\"", "\"kj_per_mol\"",
     "\"cm-1\"", "\"nm\"", "\"debye\"", "\"mhz\"", "\"hz\"", "\"ppm\"", "\"km_per_mol\"",
@@ -14057,320 +14244,330 @@ inline constexpr const char* kValues[432] = {
     "\"y\"", "\"slice\"", "\"integrated\"", "\"spectra.2d\"", "\"direct\"", "\"interference\"",
     "\"rixs\"", "\"rxes\"", "\"incident_energy\"", "\"emission_energy\"",
     "\"energy_transfer\"", "\"properties.magnetic\"", "\"symmetrized\"", "\"giao\"",
-    "\"common_origin\"", "\"igauge\"", "\"csgt\"", "\"minus_d2e_db2\"",
+    "\"common_origin\"", "\"igauge\"", "\"csgt\"", "\"minus_d2e_db2\"", "\"surface.points\"",
+    "\"solvation_cavity\"", "\"solute\"", "\"solvent\"", "\"vdw\"", "\"sas\"", "\"ses\"",
+    "\"isodensity\"", "\"cpcm\"", "\"cosmo\"", "\"smd\"", "\"cosmo_rs\"", "\"iefpcm\"",
+    "\"ddcosmo\"", "\"alpb\"",
 };
 // Node lists, string lists and value lists (see the opcodes).
-inline constexpr std::int32_t kLists[1611] = {
-    0, 1, 2, 5, 6, 7, 2, 3, 4, 5, 41, 42, 297, 298, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+inline constexpr std::int32_t kLists[1660] = {
+    0, 1, 2, 5, 6, 7, 2, 3, 4, 5, 41, 42, 303, 304, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
     18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
     41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 47, 48, 49, 50, 51,
-    51, 50, 311, 313, 52, 34, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 54, 55, 56, 57, 58, 54,
-    55, 58, 61, 62, 63, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354,
-    355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372,
-    373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390,
-    391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408,
-    409, 410, 67, 68, 411, 412, 67, 68, 415, 416, 67, 68, 423, 424, 425, 426, 419, 420, 67, 68,
-    431, 432, 433, 434, 427, 428, 70, 47, 71, 73, 74, 73, 74, 79, 81, 75, 76, 77, 78, 79, 80,
-    76, 78, 83, 84, 82, 83, 84, 459, 460, 52, 85, 86, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90,
-    91, 465, 466, 87, 475, 86, 484, 485, 89, 88, 88, 89, 21, 21, 88, 21, 88, 21, 88, 489, 493,
-    499, 506, 512, 518, 52, 91, 92, 93, 81, 92, 94, 95, 94, 95, 96, 98, 99, 100, 545, 546, 539,
-    543, 101, 111, 112, 113, 114, 57, 100, 101, 111, 112, 110, 117, 111, 112, 111, 112, 111,
-    112, 106, 107, 108, 109, 110, 612, 613, 111, 100, 101, 111, 112, 120, 119, 121, 121, 123,
-    111, 112, 111, 112, 111, 112, 111, 112, 111, 112, 111, 112, 125, 62, 126, 118, 119, 120,
-    121, 62, 652, 658, 659, 666, 667, 662, 663, 42, 53, 62, 122, 123, 129, 129, 707, 708, 68,
-    67, 709, 710, 717, 718, 719, 713, 714, 720, 721, 729, 730, 732, 733, 734, 728, 731, 724,
-    725, 30, 154, 70, 71, 161, 162, 86, 748, 749, 750, 126, 127, 128, 129, 130, 121, 131, 132,
-    133, 134, 121, 68, 67, 774, 30, 154, 169, 64, 62, 136, 137, 138, 139, 140, 796, 817, 818,
-    820, 821, 822, 816, 819, 812, 813, 30, 180, 181, 39, 64, 171, 61, 62, 63, 128, 171, 191,
-    61, 62, 63, 192, 61, 193, 194, 144, 145, 146, 147, 67, 6, 201, 202, 201, 203, 204, 884,
-    885, 205, 206, 881, 208, 67, 200, 9, 68, 1, 901, 902, 5, 214, 215, 52, 58, 216, 930, 931,
-    30, 220, 221, 9, 232, 233, 234, 235, 963, 964, 965, 966, 149, 150, 151, 152, 968, 969, 239,
-    240, 241, 242, 81, 241, 153, 154, 995, 996, 244, 245, 155, 156, 157, 158, 244, 245, 246,
-    221, 247, 81, 158, 160, 161, 162, 163, 81, 254, 255, 254, 255, 1030, 1031, 81, 256, 253,
-    256, 1024, 1032, 164, 165, 166, 167, 168, 264, 266, 250, 264, 266, 170, 171, 172, 257, 165,
-    166, 1049, 1055, 1061, 267, 170, 169, 171, 172, 248, 239, 241, 246, 1089, 1090, 246, 246,
-    246, 246, 276, 281, 288, 289, 290, 246, 276, 246, 246, 246, 305, 307, 308, 276, 246, 1186,
-    1187, 11, 317, 318, 319, 320, 1203, 1204, 319, 320, 318, 1201, 1205, 1207, 1208, 325, 326,
-    327, 328, 326, 327, 328, 330, 325, 332, 67, 334, 39, 337, 118, 111, 184, 185, 186, 187,
-    188, 189, 190, 191, 192, 193, 194, 195, 121, 196, 197, 198, 199, 1269, 1270, 201, 202, 118,
-    339, 346, 340, 345, 275, 346, 118, 307, 309, 338, 39, 337, 226, 1298, 1299, 1300, 1301, 39,
-    337, 307, 309, 1304, 1305, 118, 342, 1287, 1293, 1306, 11, 355, 317, 318, 39, 337, 61, 62,
-    63, 1323, 1324, 1325, 1326, 1327, 1319, 1320, 1328, 1329, 1332, 1333, 355, 118, 360, 338,
-    335, 342, 361, 111, 184, 187, 188, 189, 190, 191, 192, 193, 194, 195, 121, 204, 118, 118,
-    1366, 1371, 363, 364, 1382, 1383, 1386, 1387, 1413, 1414, 39, 382, 0, 72, 39, 365, 0, 72,
-    93, 0, 1449, 1450, 39, 365, 387, 129, 39, 365, 387, 129, 64, 288, 289, 1476, 1478, 1489,
-    1490, 112, 401, 211, 212, 47, 407, 408, 102, 388, 288, 289, 412, 9, 388, 288, 289, 410,
-    413, 413, 414, 170, 54, 55, 58, 419, 54, 55, 58, 3, 4, 5, 424, 425, 1595, 1596, 61, 62, 63,
-    5, 429, 61, 62, 63, 430, 219, 220, 1609, 1610, 1611, 1613, 1614, 1615, 439, 80, 222, 223,
-    276, 451, 452, 453, 454, 455, 456, 200, 457, 458, 459, 225, 226, 227, 228, 229, 230, 231,
-    111, 112, 462, 39, 463, 439, 233, 234, 235, 236, 237, 357, 39, 478, 221, 1722, 1723, 1724,
-    1725, 1727, 1728, 1729, 1730, 1731, 1721, 1726, 1717, 1718, 129, 221, 382, 1755, 1756, 483,
-    484, 81, 47, 242, 243, 244, 245, 157, 61, 62, 63, 1800, 1801, 1796, 1797, 1806, 1807, 1802,
-    1803, 247, 294, 61, 62, 63, 1820, 1821, 244, 230, 493, 61, 62, 63, 494, 61, 62, 63, 493,
-    495, 496, 506, 507, 508, 100, 101, 494, 61, 62, 63, 494, 61, 62, 63, 513, 514, 515, 516,
-    517, 1889, 1890, 1891, 1892, 1893, 1895, 1896, 518, 294, 520, 491, 253, 80, 491, 285, 253,
-    80, 294, 285, 523, 162, 254, 255, 530, 111, 112, 535, 536, 61, 62, 63, 54, 55, 58, 60, 258,
-    259, 54, 55, 58, 60, 260, 258, 259, 537, 61, 62, 63, 191, 538, 202, 262, 263, 264, 265,
-    266, 267, 268, 269, 1989, 1990, 64, 86, 270, 271, 2019, 2020, 52, 207, 108, 272, 273, 274,
-    275, 276, 109, 110, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290,
-    2026, 2027, 100, 101, 519, 548, 2041, 2042, 81, 388, 291, 292, 2046, 2047, 293, 294, 495,
-    552, 207, 111, 100, 101, 355, 558, 113, 559, 125, 266, 248, 247, 296, 297, 560, 298, 299,
-    228, 491, 300, 301, 171, 172, 302, 303, 491, 245, 245, 562, 2093, 2094, 2087, 546, 304,
-    305, 81, 306, 307, 308, 309, 310, 311, 312, 313, 314, 91, 546, 192, 192, 2109, 125, 560,
-    566, 561, 113, 1, 7, 565, 546, 300, 301, 172, 2118, 2127, 2132, 81, 316, 317, 318, 319,
-    320, 321, 569, 571, 572, 573, 53, 2152, 2153, 2154, 2155, 322, 323, 1, 324, 325, 326, 158,
-    327, 158, 328, 329, 328, 330, 158, 327, 587, 158, 160, 161, 163, 162, 91, 590, 591, 592,
-    588, 589, 158, 327, 158, 327, 158, 327, 583, 584, 584, 2194, 597, 61, 62, 63, 67, 11, 559,
-    597, 598, 97, 332, 598, 599, 599, 2209, 602, 603, 609, 61, 62, 63, 67, 610, 611, 9, 612,
-    462, 613, 2240, 2241, 2242, 616, 617, 618, 2250, 2251, 2252, 620, 621, 622, 2265, 2266, 70,
-    620, 81, 334, 335, 336, 81, 623, 81, 625, 2284, 2288, 626, 545, 627, 628, 337, 338, 339,
-    340, 341, 342, 626, 545, 632, 628, 338, 343, 340, 341, 342, 636, 61, 62, 63, 67, 610, 611,
-    9, 637, 638, 640, 641, 637, 411, 642, 643, 2328, 2329, 21, 646, 61, 62, 63, 67, 610, 611,
-    9, 491, 245, 647, 126, 346, 347, 166, 348, 349, 350, 491, 648, 648, 2359, 649, 113, 125,
-    41, 248, 272, 296, 297, 352, 353, 354, 355, 356, 357, 91, 560, 358, 118, 359, 360, 361,
-    362, 560, 652, 652, 2376, 560, 363, 364, 365, 358, 366, 367, 368, 369, 370, 371, 372, 373,
-    145, 374, 91, 560, 654, 654, 654, 374, 91, 626, 560, 363, 364, 365, 653, 653, 560, 364,
-    367, 375, 376, 245, 560, 365, 368, 245, 245, 2389, 2395, 2399, 2405, 546, 158, 327, 378,
-    113, 1, 650, 565, 7, 7, 650, 651, 125, 560, 41, 560, 655, 660, 2457, 2460, 2463, 278, 278,
-    665, 197, 666, 278, 667, 125, 560, 2472, 2475, 2477, 650, 352, 353, 655, 656, 650, 655,
-    657, 658, 659, 650, 655, 660, 41, 560, 7, 11, 2500, 2503, 668, 2445, 2451, 2455, 2467,
-    2480, 2488, 2493, 2498, 669, 113, 669, 670, 671, 672, 296, 297, 560, 673, 382, 383, 384,
-    385, 560, 375, 376, 245, 245, 2518, 675, 386, 387, 371, 388, 389, 675, 658, 675, 676, 2541,
-    2545, 113, 1, 674, 565, 7, 7, 674, 678, 278, 278, 665, 197, 666, 278, 667, 2572, 2575,
-    2556, 2562, 2567, 665, 390, 379, 391, 392, 393, 394, 395, 396, 397, 398, 91, 665, 390, 379,
-    391, 392, 393, 394, 395, 396, 397, 398, 91, 665, 397, 91, 64, 2590, 546, 304, 305, 378, 81,
-    399, 306, 307, 400, 309, 401, 402, 403, 312, 404, 91, 546, 192, 192, 2613, 571, 572, 573,
-    53, 2629, 2630, 2631, 2632, 11, 380, 405, 406, 439, 407, 408, 409, 91, 439, 692, 692, 439,
-    693, 2643, 2649, 11, 375, 376, 377, 439, 113, 696, 697, 698, 320, 410, 91, 411, 412, 52,
-    41, 183, 702, 703, 439, 699, 699, 2682, 706, 707, 81, 413, 414, 415, 416, 81, 708, 709,
-    708, 2695, 342, 418, 419, 30, 248, 272, 247, 2709, 2710, 2713, 2714, 263, 710, 266, 420,
-    421, 560, 560, 423, 424, 172, 171, 266, 81, 158, 160, 161, 162, 163, 81, 254, 255, 254,
-    255, 2746, 2747, 81, 256, 253, 256, 2740, 2748, 494, 61, 62, 63, 711, 285, 712, 713, 491,
-    304, 426, 427, 428, 429, 430, 2766, 2767, 2769, 2770, 715, 714, 717, 716, 718, 714, 716,
-    713, 113, 714, 2779, 2781, 2785, 2793, 2794, 2795, 52, 52, 2830, 2831, 86, 738, 519, 9,
-    519, 6,
+    51, 50, 317, 319, 52, 34, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 54, 55, 56, 57, 58, 54,
+    55, 58, 61, 62, 63, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360,
+    361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378,
+    379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396,
+    397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414,
+    415, 416, 417, 67, 68, 418, 419, 67, 68, 422, 423, 67, 68, 430, 431, 432, 433, 426, 427,
+    67, 68, 438, 439, 440, 441, 434, 435, 70, 47, 71, 73, 74, 73, 74, 79, 81, 75, 76, 77, 78,
+    79, 80, 76, 78, 83, 84, 82, 83, 84, 466, 467, 52, 85, 86, 81, 82, 83, 84, 85, 86, 87, 88,
+    89, 90, 91, 472, 473, 87, 482, 86, 491, 492, 89, 88, 88, 89, 21, 21, 88, 21, 88, 21, 88,
+    496, 500, 506, 513, 519, 525, 52, 91, 92, 93, 81, 92, 94, 95, 94, 95, 96, 98, 99, 100, 552,
+    553, 546, 550, 101, 111, 112, 113, 114, 57, 100, 101, 111, 112, 110, 117, 111, 112, 111,
+    112, 111, 112, 106, 107, 108, 109, 110, 619, 620, 111, 100, 101, 111, 112, 120, 119, 121,
+    121, 123, 111, 112, 111, 112, 111, 112, 111, 112, 111, 112, 111, 112, 125, 62, 126, 118,
+    119, 120, 121, 62, 659, 665, 666, 673, 674, 669, 670, 42, 53, 62, 122, 123, 129, 129, 714,
+    715, 68, 67, 716, 717, 724, 725, 726, 720, 721, 727, 728, 736, 737, 739, 740, 741, 735,
+    738, 731, 732, 30, 154, 70, 71, 161, 162, 86, 755, 756, 757, 126, 127, 128, 129, 130, 121,
+    131, 132, 133, 134, 121, 68, 67, 781, 30, 154, 169, 64, 62, 136, 137, 138, 139, 140, 803,
+    824, 825, 827, 828, 829, 823, 826, 819, 820, 30, 180, 181, 39, 64, 171, 61, 62, 63, 128,
+    171, 191, 61, 62, 63, 192, 61, 193, 194, 144, 145, 146, 147, 67, 6, 201, 202, 201, 203,
+    204, 891, 892, 205, 206, 888, 208, 67, 200, 9, 68, 1, 908, 909, 5, 214, 215, 52, 58, 216,
+    937, 938, 30, 220, 221, 9, 232, 233, 234, 235, 970, 971, 972, 973, 149, 150, 151, 152, 975,
+    976, 239, 240, 241, 242, 81, 241, 153, 154, 1002, 1003, 244, 245, 155, 156, 157, 158, 244,
+    245, 246, 221, 247, 81, 158, 160, 161, 162, 163, 81, 254, 255, 254, 255, 1037, 1038, 81,
+    256, 253, 256, 1031, 1039, 164, 165, 166, 167, 168, 264, 266, 250, 264, 266, 170, 171, 172,
+    257, 165, 166, 1056, 1062, 1068, 267, 170, 169, 171, 172, 248, 239, 241, 246, 1096, 1097,
+    246, 246, 246, 246, 276, 281, 288, 289, 290, 246, 276, 246, 246, 246, 305, 307, 308, 276,
+    246, 1193, 1194, 11, 317, 318, 319, 320, 1210, 1211, 319, 320, 318, 1208, 1212, 1214, 1215,
+    325, 326, 327, 328, 326, 327, 328, 330, 325, 332, 67, 334, 39, 337, 118, 111, 184, 185,
+    186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 121, 196, 197, 198, 199, 1276, 1277, 201,
+    202, 118, 339, 346, 340, 345, 275, 346, 118, 307, 309, 338, 39, 337, 226, 1305, 1306, 1307,
+    1308, 39, 337, 307, 309, 1311, 1312, 118, 342, 1294, 1300, 1313, 11, 355, 317, 318, 39,
+    337, 61, 62, 63, 1330, 1331, 1332, 1333, 1334, 1326, 1327, 1335, 1336, 1339, 1340, 355,
+    118, 360, 338, 335, 342, 361, 111, 184, 187, 188, 189, 190, 191, 192, 193, 194, 195, 121,
+    204, 118, 118, 1373, 1378, 363, 364, 1389, 1390, 1393, 1394, 1420, 1421, 39, 382, 0, 72,
+    39, 365, 0, 72, 93, 0, 1456, 1457, 39, 365, 387, 129, 39, 365, 387, 129, 64, 288, 289,
+    1483, 1485, 1496, 1497, 112, 401, 211, 212, 47, 407, 408, 102, 388, 288, 289, 412, 9, 388,
+    288, 289, 410, 413, 413, 414, 170, 54, 55, 58, 419, 54, 55, 58, 3, 4, 5, 424, 425, 1602,
+    1603, 61, 62, 63, 5, 429, 61, 62, 63, 430, 219, 220, 1616, 1617, 1618, 1620, 1621, 1622,
+    439, 80, 222, 223, 276, 451, 452, 453, 454, 455, 456, 200, 457, 458, 459, 225, 226, 227,
+    228, 229, 230, 231, 111, 112, 462, 39, 463, 439, 233, 234, 235, 236, 237, 357, 39, 478,
+    221, 1729, 1730, 1731, 1732, 1734, 1735, 1736, 1737, 1738, 1728, 1733, 1724, 1725, 129,
+    221, 382, 1762, 1763, 483, 484, 81, 47, 242, 243, 244, 245, 157, 61, 62, 63, 1807, 1808,
+    1803, 1804, 1813, 1814, 1809, 1810, 247, 294, 61, 62, 63, 1827, 1828, 244, 230, 493, 61,
+    62, 63, 494, 61, 62, 63, 493, 495, 496, 506, 507, 508, 100, 101, 494, 61, 62, 63, 494, 61,
+    62, 63, 513, 514, 515, 516, 517, 1896, 1897, 1898, 1899, 1900, 1902, 1903, 518, 294, 520,
+    491, 253, 80, 491, 285, 253, 80, 294, 285, 523, 162, 254, 255, 530, 111, 112, 535, 536, 61,
+    62, 63, 54, 55, 58, 60, 258, 259, 54, 55, 58, 60, 260, 258, 259, 537, 61, 62, 63, 191, 538,
+    202, 262, 263, 264, 265, 266, 267, 268, 269, 1996, 1997, 64, 86, 270, 271, 2026, 2027, 52,
+    207, 108, 272, 273, 274, 275, 276, 109, 110, 277, 278, 279, 280, 281, 282, 283, 284, 285,
+    286, 287, 288, 289, 290, 2033, 2034, 100, 101, 519, 548, 2048, 2049, 81, 388, 291, 292,
+    2053, 2054, 293, 294, 495, 552, 207, 111, 100, 101, 355, 558, 113, 559, 125, 266, 248, 247,
+    296, 297, 560, 298, 299, 228, 491, 300, 301, 171, 172, 302, 303, 491, 245, 245, 562, 2100,
+    2101, 2094, 546, 304, 305, 81, 306, 307, 308, 309, 310, 311, 312, 313, 314, 91, 546, 192,
+    192, 2116, 125, 560, 566, 561, 113, 1, 7, 565, 546, 300, 301, 172, 2125, 2134, 2139, 81,
+    316, 317, 318, 319, 320, 321, 569, 571, 572, 573, 53, 2159, 2160, 2161, 2162, 322, 323, 1,
+    324, 325, 326, 158, 327, 158, 328, 329, 328, 330, 158, 327, 587, 158, 160, 161, 163, 162,
+    91, 590, 591, 592, 588, 589, 158, 327, 158, 327, 158, 327, 583, 584, 584, 2201, 597, 61,
+    62, 63, 67, 11, 559, 597, 598, 97, 332, 598, 599, 599, 2216, 602, 603, 609, 61, 62, 63, 67,
+    610, 611, 9, 612, 462, 613, 2247, 2248, 2249, 616, 617, 618, 2257, 2258, 2259, 620, 621,
+    622, 2272, 2273, 70, 620, 81, 334, 335, 336, 81, 623, 81, 625, 2291, 2295, 626, 545, 627,
+    628, 337, 338, 339, 340, 341, 342, 626, 545, 632, 628, 338, 343, 340, 341, 342, 636, 61,
+    62, 63, 67, 610, 611, 9, 637, 638, 640, 641, 637, 411, 642, 643, 2335, 2336, 21, 646, 61,
+    62, 63, 67, 610, 611, 9, 491, 245, 647, 126, 346, 347, 166, 348, 349, 350, 491, 648, 648,
+    2366, 649, 113, 125, 41, 248, 272, 296, 297, 352, 353, 354, 355, 356, 357, 91, 560, 358,
+    118, 359, 360, 361, 362, 560, 652, 652, 2383, 560, 363, 364, 365, 358, 366, 367, 368, 369,
+    370, 371, 372, 373, 145, 374, 91, 560, 654, 654, 654, 374, 91, 626, 560, 363, 364, 365,
+    653, 653, 560, 364, 367, 375, 376, 245, 560, 365, 368, 245, 245, 2396, 2402, 2406, 2412,
+    546, 158, 327, 378, 113, 1, 650, 565, 7, 7, 650, 651, 125, 560, 41, 560, 655, 660, 2464,
+    2467, 2470, 278, 278, 665, 197, 666, 278, 667, 125, 560, 2479, 2482, 2484, 650, 352, 353,
+    655, 656, 650, 655, 657, 658, 659, 650, 655, 660, 41, 560, 7, 11, 2507, 2510, 668, 2452,
+    2458, 2462, 2474, 2487, 2495, 2500, 2505, 669, 113, 669, 670, 671, 672, 296, 297, 560, 673,
+    382, 383, 384, 385, 560, 375, 376, 245, 245, 2525, 675, 386, 387, 371, 388, 389, 675, 658,
+    675, 676, 2548, 2552, 113, 1, 674, 565, 7, 7, 674, 678, 278, 278, 665, 197, 666, 278, 667,
+    2579, 2582, 2563, 2569, 2574, 665, 390, 379, 391, 392, 393, 394, 395, 396, 397, 398, 91,
+    665, 390, 379, 391, 392, 393, 394, 395, 396, 397, 398, 91, 665, 397, 91, 64, 2597, 546,
+    304, 305, 378, 81, 399, 306, 307, 400, 309, 401, 402, 403, 312, 404, 91, 546, 192, 192,
+    2620, 571, 572, 573, 53, 2636, 2637, 2638, 2639, 11, 380, 405, 406, 439, 407, 408, 409, 91,
+    439, 692, 692, 439, 693, 2650, 2656, 11, 375, 376, 377, 439, 113, 696, 697, 698, 320, 410,
+    91, 411, 412, 52, 41, 183, 702, 703, 439, 699, 699, 2689, 706, 707, 81, 413, 414, 415, 416,
+    81, 708, 709, 708, 2702, 342, 418, 419, 30, 248, 272, 247, 2716, 2717, 2720, 2721, 263,
+    710, 266, 420, 421, 560, 560, 423, 424, 172, 171, 266, 81, 158, 160, 161, 162, 163, 81,
+    254, 255, 254, 255, 2753, 2754, 81, 256, 253, 256, 2747, 2755, 494, 61, 62, 63, 711, 285,
+    712, 713, 491, 304, 426, 427, 428, 429, 430, 2773, 2774, 2776, 2777, 715, 714, 717, 716,
+    718, 714, 716, 713, 113, 714, 2786, 2788, 2792, 484, 129, 61, 62, 63, 67, 2813, 2814, 2809,
+    2810, 2815, 2816, 61, 62, 2819, 2820, 724, 433, 91, 434, 435, 436, 437, 438, 439, 91, 2828,
+    2829, 440, 441, 442, 443, 444, 445, 446, 2831, 2832, 140, 160, 728, 724, 439, 727, 724, 53,
+    2850, 2854, 53, 2864, 2865, 2866, 52, 52, 2901, 2902, 86, 754, 519, 9, 519, 6,
 };
 // (key, node) pairs: Properties, PatternProperties, DependentSchemas.
-inline constexpr std::int32_t kPairs[3684] = {
-    5, 253, 6, 254, 7, 255, 9, 257, 10, 258, 11, 259, 12, 260, 13, 261, 14, 262, 15, 263, 16,
-    264, 17, 265, 18, 266, 19, 267, 20, 268, 21, 269, 22, 270, 23, 271, 24, 273, 25, 274, 26,
-    275, 27, 276, 28, 277, 29, 278, 32, 282, 33, 284, 34, 286, 35, 287, 0, 249, 3, 250, 4, 251,
-    1, 252, 8, 256, 30, 279, 31, 280, 36, 288, 37, 289, 38, 290, 39, 291, 40, 292, 2, 293, 41,
-    295, 42, 296, 43, 299, 44, 300, 45, 301, 46, 302, 47, 306, 48, 307, 49, 308, 50, 309, 51,
-    310, 52, 315, 53, 316, 34, 317, 54, 319, 55, 320, 56, 321, 57, 322, 58, 324, 59, 325, 60,
-    326, 54, 327, 55, 328, 58, 329, 59, 330, 60, 331, 61, 332, 62, 333, 64, 334, 65, 335, 66,
-    336, 67, 337, 68, 338, 69, 339, 63, 340, 56, 413, 57, 414, 56, 417, 57, 418, 56, 421, 57,
-    422, 56, 429, 57, 430, 70, 435, 47, 436, 71, 437, 72, 438, 73, 439, 74, 440, 75, 441, 76,
-    442, 77, 443, 78, 444, 79, 446, 80, 448, 81, 449, 82, 450, 83, 451, 84, 453, 81, 455, 8,
-    462, 52, 463, 85, 464, 86, 467, 64, 469, 12, 470, 13, 471, 87, 472, 85, 478, 86, 479, 88,
-    481, 89, 483, 21, 486, 90, 487, 89, 491, 88, 495, 89, 498, 21, 501, 88, 503, 21, 508, 88,
-    510, 21, 514, 88, 516, 21, 520, 88, 522, 52, 524, 91, 525, 92, 526, 73, 527, 93, 528, 81,
-    530, 92, 531, 94, 532, 95, 533, 96, 534, 97, 535, 98, 536, 99, 537, 100, 538, 81, 542, 81,
-    548, 101, 551, 102, 552, 62, 549, 63, 550, 103, 553, 104, 555, 105, 557, 106, 559, 12, 561,
-    13, 562, 52, 563, 107, 564, 108, 565, 109, 566, 111, 570, 112, 571, 62, 567, 110, 568, 63,
-    569, 8, 572, 113, 584, 114, 585, 113, 573, 114, 574, 57, 576, 115, 578, 116, 580, 67, 581,
-    42, 582, 111, 591, 112, 592, 62, 586, 110, 587, 117, 588, 118, 589, 63, 590, 111, 596, 112,
-    597, 62, 593, 110, 594, 63, 595, 111, 600, 112, 601, 62, 598, 63, 599, 111, 604, 112, 605,
-    62, 602, 63, 603, 111, 617, 112, 618, 62, 606, 119, 607, 120, 608, 53, 609, 121, 610, 122,
-    611, 123, 614, 124, 615, 63, 616, 111, 621, 112, 622, 62, 619, 63, 620, 111, 625, 112, 626,
-    62, 623, 63, 624, 111, 629, 112, 630, 62, 627, 63, 628, 111, 633, 112, 634, 62, 631, 63,
-    632, 111, 637, 112, 638, 62, 635, 63, 636, 111, 641, 112, 642, 125, 643, 62, 639, 63, 640,
-    8, 644, 62, 645, 126, 646, 42, 648, 127, 649, 128, 651, 62, 654, 126, 656, 56, 660, 57,
-    661, 56, 664, 57, 665, 8, 668, 42, 669, 53, 670, 62, 671, 12, 672, 8, 673, 13, 679, 130,
-    681, 131, 682, 132, 683, 133, 684, 134, 685, 135, 686, 136, 687, 137, 688, 138, 689, 139,
-    690, 140, 691, 141, 692, 142, 693, 143, 694, 144, 695, 145, 696, 146, 697, 147, 698, 148,
-    699, 149, 700, 150, 701, 151, 702, 152, 703, 153, 704, 129, 705, 12, 706, 62, 674, 63, 675,
-    56, 711, 57, 712, 56, 715, 57, 716, 56, 722, 57, 723, 56, 726, 57, 727, 30, 737, 154, 738,
-    155, 739, 156, 740, 157, 741, 158, 742, 39, 743, 159, 744, 160, 745, 62, 735, 63, 736, 70,
-    746, 71, 747, 39, 768, 154, 769, 158, 770, 165, 771, 156, 772, 157, 773, 161, 751, 162,
-    753, 86, 755, 163, 757, 39, 758, 62, 760, 88, 761, 164, 763, 165, 764, 166, 765, 42, 766,
-    155, 777, 159, 778, 160, 779, 42, 775, 30, 782, 154, 783, 167, 784, 168, 785, 155, 786,
-    156, 787, 157, 788, 158, 789, 39, 790, 62, 780, 63, 781, 8, 791, 169, 792, 64, 793, 62,
-    794, 170, 795, 155, 811, 171, 797, 172, 799, 173, 801, 174, 802, 175, 803, 176, 804, 177,
-    806, 178, 808, 179, 809, 42, 810, 56, 814, 57, 815, 30, 825, 180, 826, 181, 827, 39, 828,
-    182, 829, 62, 823, 63, 824, 64, 830, 183, 831, 86, 832, 180, 834, 181, 835, 184, 836, 185,
-    837, 186, 838, 187, 839, 188, 840, 189, 841, 86, 842, 190, 844, 42, 845, 171, 850, 62, 847,
-    128, 848, 63, 849, 8, 851, 171, 852, 172, 854, 191, 858, 62, 856, 63, 857, 8, 859, 192,
-    860, 8, 862, 61, 863, 64, 864, 193, 865, 194, 867, 195, 869, 196, 871, 197, 872, 198, 874,
-    199, 875, 39, 876, 8, 877, 67, 878, 200, 879, 8, 880, 201, 883, 8, 889, 207, 890, 203, 891,
-    204, 892, 6, 887, 201, 888, 205, 893, 206, 894, 202, 895, 8, 897, 208, 898, 209, 899, 8,
-    900, 67, 903, 200, 904, 170, 906, 210, 907, 211, 908, 9, 909, 68, 910, 212, 911, 213, 912,
-    1, 913, 8, 914, 5, 915, 214, 916, 215, 917, 8, 918, 8, 924, 170, 925, 210, 926, 211, 927,
-    205, 928, 206, 929, 52, 919, 58, 920, 216, 921, 217, 922, 218, 923, 56, 932, 57, 933, 30,
-    937, 220, 938, 62, 934, 219, 935, 63, 936, 221, 939, 222, 941, 223, 943, 224, 945, 225,
-    947, 226, 949, 227, 951, 228, 953, 161, 954, 86, 956, 229, 958, 230, 959, 231, 961, 8, 962,
-    9, 967, 232, 970, 236, 972, 233, 974, 235, 977, 234, 978, 237, 980, 238, 982, 8, 984, 239,
-    985, 240, 986, 8, 987, 241, 988, 242, 990, 243, 991, 64, 992, 8, 993, 81, 994, 241, 997,
-    244, 999, 245, 1000, 244, 1002, 245, 1003, 246, 1006, 62, 1004, 63, 1005, 81, 1018, 253,
-    1019, 254, 1020, 255, 1021, 256, 1022, 42, 1023, 81, 1026, 81, 1034, 260, 1042, 261, 1043,
-    263, 1046, 221, 1007, 247, 1009, 248, 1011, 249, 1013, 250, 1014, 251, 1015, 252, 1017,
-    257, 1038, 258, 1039, 205, 1040, 259, 1041, 262, 1045, 264, 1047, 265, 1048, 266, 1052,
-    264, 1051, 266, 1058, 264, 1057, 250, 1060, 257, 1063, 221, 1065, 8, 1066, 267, 1067, 268,
-    1068, 93, 1069, 269, 1071, 270, 1072, 266, 1073, 271, 1074, 239, 1080, 275, 1081, 276,
-    1082, 241, 1083, 248, 1075, 272, 1076, 273, 1077, 64, 1078, 274, 1079, 246, 1088, 62, 1086,
-    63, 1087, 56, 1091, 57, 1092, 246, 1095, 62, 1093, 63, 1094, 246, 1098, 62, 1096, 63, 1097,
-    246, 1101, 62, 1099, 63, 1100, 246, 1104, 62, 1102, 63, 1103, 276, 1110, 70, 1111, 281,
-    1112, 282, 1113, 283, 1114, 276, 1117, 285, 1118, 286, 1120, 288, 1123, 289, 1124, 290,
-    1125, 291, 1126, 292, 1127, 277, 1105, 278, 1106, 279, 1107, 280, 1108, 284, 1115, 287,
-    1121, 246, 1130, 62, 1128, 63, 1129, 294, 1132, 295, 1134, 296, 1135, 276, 1138, 70, 1139,
-    277, 1140, 298, 1141, 299, 1142, 300, 1144, 302, 1146, 303, 1147, 304, 1148, 293, 1131,
-    297, 1136, 301, 1145, 246, 1152, 62, 1150, 63, 1151, 246, 1155, 62, 1153, 63, 1154, 246,
-    1158, 62, 1156, 63, 1157, 8, 1159, 8, 1164, 307, 1165, 309, 1166, 308, 1167, 64, 1168, 277,
-    1160, 278, 1161, 205, 1162, 306, 1163, 305, 1169, 8, 1171, 276, 1172, 70, 1173, 64, 1174,
-    310, 1175, 311, 1176, 283, 1177, 312, 1178, 313, 1179, 314, 1180, 315, 1181, 316, 1182,
-    246, 1185, 62, 1183, 63, 1184, 56, 1188, 57, 1189, 11, 1192, 317, 1193, 318, 1194, 319,
-    1195, 320, 1196, 321, 1197, 322, 1198, 323, 1199, 324, 1200, 62, 1190, 63, 1191, 56, 1209,
-    57, 1210, 8, 1211, 325, 1212, 326, 1213, 327, 1214, 328, 1216, 329, 1218, 8, 1219, 326,
-    1220, 327, 1221, 328, 1223, 330, 1225, 331, 1227, 8, 1228, 325, 1229, 332, 1230, 64, 1231,
-    333, 1232, 8, 1234, 67, 1235, 329, 1236, 335, 1237, 334, 1238, 336, 1240, 14, 1242, 8,
-    1243, 338, 1244, 39, 1245, 337, 1247, 226, 1249, 8, 1251, 118, 1252, 339, 1253, 335, 1254,
-    338, 1255, 39, 1256, 337, 1258, 226, 1260, 307, 1262, 309, 1263, 340, 1264, 341, 1265, 342,
-    1266, 343, 1267, 344, 1268, 345, 1271, 275, 1272, 346, 1273, 347, 1274, 348, 1275, 349,
-    1276, 350, 1279, 351, 1281, 352, 1283, 353, 1285, 354, 1286, 118, 1289, 339, 1290, 340,
-    1292, 118, 1295, 118, 1308, 342, 1310, 11, 1313, 355, 1314, 317, 1315, 318, 1316, 39, 1317,
-    337, 1318, 62, 1311, 63, 1312, 56, 1321, 57, 1322, 56, 1330, 57, 1331, 56, 1334, 57, 1335,
-    8, 1336, 355, 1349, 356, 1350, 358, 1351, 355, 1337, 356, 1339, 127, 1341, 357, 1343, 358,
-    1345, 359, 1346, 42, 1347, 8, 1352, 39, 1365, 118, 1353, 360, 1354, 338, 1355, 335, 1356,
-    339, 1357, 342, 1358, 361, 1359, 362, 1360, 18, 1362, 42, 1363, 118, 1368, 360, 1370, 118,
-    1373, 360, 1375, 363, 1378, 364, 1379, 365, 1380, 337, 1381, 62, 1376, 63, 1377, 56, 1384,
-    57, 1385, 56, 1388, 57, 1389, 8, 1390, 366, 1391, 367, 1392, 368, 1393, 369, 1394, 370,
-    1395, 371, 1396, 372, 1397, 8, 1398, 374, 1418, 375, 1419, 364, 1420, 355, 1399, 127, 1401,
-    373, 1403, 374, 1405, 375, 1406, 376, 1407, 360, 1408, 377, 1409, 378, 1410, 379, 1411,
-    380, 1415, 42, 1416, 62, 1421, 6, 1422, 381, 1423, 39, 1426, 382, 1427, 62, 1424, 63, 1425,
-    360, 1428, 383, 1429, 384, 1430, 375, 1431, 14, 1432, 39, 1435, 365, 1436, 385, 1444, 326,
-    1445, 386, 1446, 118, 1447, 64, 1448, 62, 1433, 63, 1434, 360, 1437, 383, 1438, 384, 1439,
-    375, 1440, 14, 1441, 379, 1442, 57, 1451, 39, 1454, 365, 1455, 387, 1456, 129, 1457, 62,
-    1452, 63, 1453, 39, 1460, 365, 1461, 387, 1462, 129, 1463, 62, 1458, 63, 1459, 385, 1464,
-    326, 1465, 386, 1466, 118, 1467, 64, 1468, 288, 1479, 289, 1480, 64, 1481, 389, 1482, 390,
-    1483, 391, 1484, 288, 1491, 289, 1492, 375, 1495, 39, 1496, 9, 1469, 360, 1470, 375, 1471,
-    383, 1472, 384, 1473, 388, 1474, 392, 1485, 379, 1487, 42, 1493, 112, 1499, 62, 1497, 63,
-    1498, 401, 1509, 402, 1511, 64, 1520, 47, 1521, 407, 1524, 408, 1525, 402, 1526, 393, 1500,
-    394, 1501, 395, 1502, 396, 1503, 397, 1504, 398, 1505, 399, 1506, 400, 1507, 403, 1512,
-    404, 1514, 405, 1516, 1, 1517, 305, 1518, 406, 1522, 409, 1527, 102, 1530, 62, 1528, 63,
-    1529, 8, 1531, 8, 1534, 288, 1535, 289, 1536, 410, 1537, 411, 1538, 388, 1532, 412, 1541,
-    62, 1539, 63, 1540, 8, 1542, 8, 1546, 288, 1547, 289, 1548, 410, 1549, 391, 1550, 389,
-    1551, 390, 1552, 411, 1553, 9, 1543, 388, 1544, 413, 1556, 62, 1554, 63, 1555, 8, 1557, 8,
-    1560, 414, 1561, 170, 1562, 415, 1563, 416, 1564, 417, 1565, 413, 1558, 418, 1566, 54,
-    1567, 55, 1568, 58, 1569, 59, 1570, 60, 1571, 419, 1574, 62, 1572, 63, 1573, 54, 1575, 55,
-    1576, 58, 1577, 59, 1578, 60, 1579, 424, 1591, 425, 1592, 426, 1593, 20, 1594, 62, 1580, 5,
-    1581, 214, 1582, 420, 1583, 421, 1584, 28, 1585, 29, 1586, 422, 1587, 423, 1588, 22, 1589,
-    63, 1590, 8, 1598, 427, 1599, 53, 1600, 60, 1601, 428, 1602, 21, 1597, 429, 1605, 62, 1603,
-    63, 1604, 430, 1606, 9, 1607, 11, 1608, 10, 1612, 12, 1616, 13, 1617, 355, 1618, 431, 1620,
-    67, 1622, 432, 1623, 433, 1624, 434, 1625, 435, 1626, 436, 1627, 437, 1628, 438, 1629, 8,
-    1630, 439, 1631, 279, 1632, 440, 1633, 8, 1634, 441, 1635, 442, 1636, 443, 1637, 444, 1638,
-    8, 1639, 441, 1640, 445, 1641, 446, 1642, 8, 1643, 447, 1644, 448, 1645, 449, 1646, 276,
-    1649, 451, 1650, 452, 1651, 453, 1652, 454, 1653, 460, 1655, 455, 1657, 456, 1658, 200,
-    1659, 457, 1660, 458, 1661, 459, 1662, 461, 1663, 111, 1665, 112, 1666, 62, 1647, 450,
-    1648, 63, 1664, 462, 1669, 39, 1670, 463, 1671, 62, 1667, 63, 1668, 8, 1672, 439, 1673,
-    464, 1674, 465, 1675, 466, 1676, 467, 1677, 468, 1678, 368, 1679, 469, 1680, 190, 1682,
-    470, 1683, 471, 1684, 357, 1687, 39, 1688, 62, 1685, 63, 1686, 8, 1689, 375, 1708, 39,
-    1709, 89, 1710, 477, 1711, 57, 1690, 472, 1692, 473, 1693, 474, 1694, 358, 1695, 475, 1696,
-    355, 1697, 375, 1699, 360, 1700, 476, 1701, 89, 1703, 477, 1704, 42, 1706, 56, 1719, 57,
-    1720, 478, 1714, 221, 1715, 479, 1716, 62, 1712, 63, 1713, 8, 1732, 221, 1748, 355, 1733,
-    127, 1735, 373, 1737, 377, 1739, 480, 1740, 228, 1741, 481, 1742, 379, 1743, 380, 1745, 42,
-    1746, 56, 1757, 57, 1758, 129, 1751, 221, 1752, 382, 1753, 482, 1754, 62, 1749, 63, 1750,
-    221, 1767, 480, 1759, 228, 1760, 383, 1761, 384, 1762, 379, 1763, 42, 1765, 483, 1770, 62,
-    1768, 63, 1769, 81, 1773, 47, 1774, 485, 1775, 486, 1776, 487, 1777, 488, 1778, 86, 1780,
-    86, 1784, 54, 1786, 47, 1790, 484, 1771, 489, 1782, 42, 1788, 157, 1793, 490, 1794, 129,
-    1795, 62, 1791, 63, 1792, 56, 1798, 57, 1799, 56, 1804, 57, 1805, 8, 1808, 67, 1809, 9,
-    1810, 491, 1811, 42, 1812, 8, 1813, 207, 1814, 492, 1815, 294, 1818, 129, 1819, 62, 1816,
-    63, 1817, 56, 1822, 57, 1823, 8, 1824, 67, 1825, 244, 1826, 482, 1827, 230, 1828, 42, 1830,
-    244, 1832, 493, 1837, 62, 1834, 110, 1835, 63, 1836, 494, 1840, 62, 1838, 63, 1839, 8,
-    1841, 493, 1842, 129, 1844, 8, 1845, 495, 1846, 496, 1847, 497, 1848, 13, 1849, 498, 1850,
-    499, 1851, 500, 1852, 501, 1853, 502, 1854, 503, 1855, 504, 1857, 505, 1858, 8, 1859, 506,
-    1860, 507, 1861, 118, 1862, 508, 1863, 8, 1864, 496, 1872, 497, 1873, 499, 1874, 501, 1875,
-    9, 1865, 509, 1866, 510, 1867, 511, 1868, 512, 1869, 42, 1870, 494, 1878, 62, 1876, 63,
-    1877, 494, 1881, 62, 1879, 63, 1880, 8, 1888, 8, 1898, 518, 1899, 519, 1900, 42, 1901, 8,
-    1903, 294, 1904, 520, 1905, 491, 1906, 491, 1908, 520, 1910, 8, 1912, 285, 1913, 491, 1914,
-    8, 1916, 294, 1917, 521, 1918, 295, 1919, 8, 1921, 285, 1922, 522, 1923, 8, 1926, 513,
-    1927, 113, 1928, 514, 1929, 515, 1930, 516, 1931, 517, 1932, 113, 1894, 513, 1897, 514,
-    1902, 515, 1911, 516, 1915, 517, 1920, 42, 1925, 8, 1933, 8, 1942, 523, 1943, 524, 1944,
-    525, 1945, 526, 1946, 527, 1947, 528, 1948, 523, 1934, 524, 1935, 525, 1936, 526, 1937,
-    527, 1938, 528, 1939, 529, 1940, 42, 1941, 8, 1949, 8, 1957, 530, 1958, 531, 1959, 532,
-    1960, 533, 1961, 534, 1962, 530, 1950, 531, 1951, 532, 1952, 533, 1953, 534, 1955, 42,
-    1956, 111, 1967, 112, 1968, 62, 1963, 535, 1964, 275, 1965, 63, 1966, 536, 1971, 411, 1972,
-    62, 1969, 63, 1970, 54, 1973, 55, 1974, 58, 1975, 59, 1976, 60, 1977, 54, 1978, 55, 1979,
-    58, 1980, 59, 1981, 60, 1982, 537, 1986, 62, 1983, 110, 1984, 63, 1985, 8, 1987, 8, 1996,
-    540, 1997, 191, 1988, 539, 1991, 9, 1992, 538, 1993, 39, 1995, 202, 1998, 541, 2000, 542,
-    2002, 115, 2003, 543, 2004, 8, 2005, 9, 2006, 10, 2007, 11, 2008, 433, 2009, 8, 2010, 64,
-    2011, 86, 2012, 544, 2014, 12, 2015, 13, 2016, 512, 2017, 11, 2018, 545, 2021, 546, 2022,
-    207, 2023, 8, 2024, 52, 2025, 207, 2028, 538, 2029, 547, 2031, 118, 2032, 544, 2033, 410,
-    2034, 64, 2035, 8, 2036, 41, 2043, 519, 2037, 548, 2038, 549, 2040, 8, 2044, 81, 2045, 550,
-    2048, 551, 2049, 519, 2050, 388, 2051, 8, 2053, 495, 2054, 118, 2055, 552, 2056, 207, 2057,
-    553, 2058, 554, 2059, 555, 2060, 556, 2062, 505, 2064, 64, 2065, 8, 2066, 355, 2067, 357,
-    2068, 557, 2070, 558, 2073, 62, 2071, 63, 2072, 8, 2074, 8, 2078, 560, 2079, 561, 2080, 8,
-    2082, 491, 2083, 245, 2084, 562, 2085, 563, 2086, 491, 2089, 8, 2102, 8, 2106, 81, 2107,
-    53, 2108, 546, 2103, 192, 2104, 546, 2111, 113, 2075, 559, 2076, 125, 2077, 266, 2081, 248,
-    2095, 247, 2097, 564, 2099, 565, 2101, 1, 2115, 7, 2116, 205, 2117, 560, 2121, 125, 2120,
-    559, 2123, 125, 2125, 113, 2129, 546, 2135, 565, 2134, 563, 2138, 491, 2139, 266, 2137, 8,
-    2140, 81, 2141, 566, 2142, 567, 2144, 568, 2145, 64, 2146, 8, 2147, 569, 2148, 570, 2149,
-    64, 2150, 8, 2151, 571, 2156, 574, 2157, 572, 2158, 573, 2159, 53, 2160, 575, 2161, 576,
-    2162, 577, 2163, 578, 2164, 8, 2165, 8, 2168, 1, 2169, 571, 2170, 581, 2171, 8, 2178, 8,
-    2183, 590, 2184, 591, 2185, 592, 2186, 587, 2179, 256, 2180, 588, 2181, 589, 2182, 8, 2189,
-    594, 2190, 595, 2191, 596, 2192, 53, 2193, 579, 2166, 580, 2167, 582, 2172, 583, 2173, 584,
-    2174, 75, 2175, 585, 2176, 586, 2177, 593, 2188, 583, 2196, 597, 2202, 62, 2200, 63, 2201,
-    8, 2203, 8, 2205, 598, 2206, 599, 2207, 64, 2208, 598, 2211, 11, 2204, 559, 2215, 7, 2216,
-    600, 2217, 601, 2218, 597, 2219, 8, 2221, 602, 2222, 603, 2224, 604, 2225, 13, 2227, 605,
-    2228, 606, 2231, 607, 2232, 266, 2233, 69, 2234, 608, 2235, 609, 2238, 62, 2236, 63, 2237,
-    8, 2239, 8, 2249, 616, 2253, 617, 2254, 618, 2255, 619, 2256, 614, 2243, 610, 2244, 611,
-    2245, 9, 2246, 615, 2247, 612, 2248, 462, 2257, 613, 2259, 8, 2261, 620, 2262, 52, 2263, 8,
-    2264, 621, 2267, 1, 2268, 571, 2269, 622, 2270, 8, 2272, 70, 2273, 620, 2274, 8, 2275, 81,
-    2276, 623, 2277, 624, 2278, 625, 2280, 418, 2281, 5, 2282, 53, 2283, 81, 2286, 81, 2290, 8,
-    2292, 626, 2293, 545, 2294, 627, 2295, 630, 2296, 631, 2297, 629, 2298, 628, 2299, 8, 2300,
-    626, 2301, 545, 2302, 632, 2303, 634, 2304, 635, 2305, 633, 2306, 628, 2307, 636, 2310, 62,
-    2308, 63, 2309, 8, 2311, 614, 2312, 610, 2313, 611, 2314, 9, 2315, 637, 2316, 638, 2318,
-    639, 2320, 8, 2322, 640, 2323, 641, 2324, 540, 2325, 64, 2326, 8, 2327, 643, 2330, 637,
-    2331, 411, 2333, 642, 2334, 644, 2335, 643, 2336, 8, 2337, 21, 2338, 645, 2339, 616, 2341,
-    617, 2342, 64, 2343, 646, 2346, 62, 2344, 63, 2345, 8, 2347, 614, 2348, 610, 2349, 611,
-    2350, 9, 2351, 491, 2352, 245, 2353, 648, 2354, 647, 2355, 126, 2357, 491, 2361, 649, 2367,
-    62, 2365, 63, 2366, 8, 2368, 8, 2373, 560, 2374, 652, 2375, 560, 2378, 8, 2383, 560, 2384,
-    653, 2385, 654, 2386, 626, 2387, 245, 2388, 560, 2391, 654, 2397, 560, 2401, 560, 2407, 11,
-    2410, 245, 2409, 560, 2413, 11, 2416, 245, 2415, 8, 2428, 8, 2436, 546, 2437, 630, 2438,
-    663, 2439, 656, 2429, 657, 2430, 658, 2431, 659, 2432, 660, 2433, 661, 2434, 662, 2435,
-    113, 2369, 650, 2370, 651, 2371, 125, 2372, 41, 2382, 248, 2419, 272, 2421, 564, 2423, 278,
-    2425, 197, 2426, 655, 2427, 565, 2440, 1, 2441, 7, 2442, 664, 2443, 113, 2447, 650, 2453,
-    560, 2459, 125, 2458, 560, 2462, 41, 2461, 660, 2465, 655, 2464, 665, 2470, 278, 2469, 666,
-    2474, 197, 2473, 278, 2476, 560, 2479, 125, 2478, 560, 2484, 650, 2482, 125, 2483, 655,
-    2487, 650, 2490, 655, 2492, 650, 2495, 655, 2497, 560, 2502, 41, 2501, 11, 2505, 7, 2504,
-    7, 2507, 669, 2510, 62, 2508, 63, 2509, 8, 2511, 8, 2514, 560, 2515, 673, 2516, 245, 2517,
-    560, 2520, 11, 2523, 245, 2522, 8, 2533, 675, 2534, 658, 2535, 676, 2536, 677, 2537, 678,
-    2538, 679, 2539, 680, 2540, 675, 2543, 675, 2547, 113, 2512, 669, 2513, 670, 2526, 671,
-    2528, 672, 2530, 674, 2532, 278, 2549, 197, 2550, 565, 2551, 1, 2552, 7, 2553, 664, 2554,
-    113, 2558, 678, 2565, 674, 2564, 665, 2570, 278, 2569, 666, 2574, 197, 2573, 278, 2576, 8,
-    2577, 8, 2583, 665, 2584, 681, 2585, 64, 2586, 683, 2587, 666, 2588, 53, 2589, 665, 2578,
-    681, 2579, 64, 2580, 682, 2581, 667, 2582, 665, 2592, 8, 2594, 666, 2595, 205, 2596, 684,
-    2597, 685, 2598, 279, 2599, 686, 2600, 687, 2601, 688, 2602, 689, 2603, 690, 2604, 691,
-    2605, 8, 2606, 8, 2610, 81, 2611, 53, 2612, 546, 2607, 192, 2608, 546, 2615, 8, 2619, 571,
-    2620, 574, 2621, 572, 2622, 573, 2623, 53, 2624, 575, 2625, 576, 2626, 577, 2627, 578,
-    2628, 8, 2633, 8, 2638, 439, 2639, 692, 2640, 693, 2641, 53, 2642, 439, 2645, 439, 2651,
-    11, 2634, 9, 2635, 432, 2636, 668, 2637, 53, 2653, 8, 2654, 11, 2655, 694, 2656, 695, 2657,
-    53, 2658, 8, 2659, 8, 2666, 52, 2667, 41, 2668, 183, 2669, 700, 2670, 701, 2671, 53, 2672,
-    8, 2674, 702, 2675, 703, 2676, 439, 2660, 113, 2661, 696, 2662, 699, 2663, 697, 2664, 698,
-    2673, 704, 2677, 705, 2678, 1, 2679, 64, 2680, 53, 2681, 439, 2684, 8, 2688, 706, 2689,
-    707, 2690, 81, 2691, 708, 2692, 709, 2693, 81, 2697, 30, 2705, 248, 2706, 272, 2707, 247,
-    2708, 62, 2702, 65, 2703, 63, 2704, 56, 2711, 57, 2712, 56, 2715, 57, 2716, 8, 2717, 8,
-    2720, 560, 2721, 271, 2722, 252, 2723, 8, 2725, 560, 2726, 271, 2727, 252, 2728, 650, 2718,
-    263, 2719, 710, 2724, 266, 2729, 264, 2730, 265, 2732, 205, 2733, 8, 2734, 81, 2735, 253,
-    2736, 254, 2737, 255, 2738, 256, 2739, 81, 2742, 81, 2750, 494, 2756, 62, 2754, 63, 2755,
-    8, 2757, 711, 2760, 113, 2761, 711, 2758, 42, 2759, 8, 2762, 285, 2763, 712, 2764, 713,
-    2765, 113, 2768, 491, 2771, 714, 2772, 715, 2773, 716, 2774, 717, 2775, 295, 2776, 718,
-    2777, 719, 2778, 713, 2783, 713, 2788, 62, 2790, 63, 2791, 8, 2796, 380, 2797, 53, 2798,
-    720, 2799, 721, 2800, 722, 2801, 723, 2802, 724, 2804, 571, 2805, 725, 2806, 726, 2808,
-    727, 2810, 8, 2812, 52, 2813, 728, 2814, 729, 2815, 730, 2816, 8, 2817, 52, 2818, 6, 2819,
-    731, 2820, 732, 2821, 210, 2822, 733, 2823, 211, 2824, 205, 2825, 206, 2826, 734, 2827,
-    735, 2828, 113, 2829, 86, 2836, 738, 2838, 736, 2832, 737, 2834, 8, 2839, 519, 2840, 9,
-    2841, 739, 2842, 740, 2843, 741, 2845, 8, 2846, 742, 2847, 530, 2848, 743, 2849, 744, 2850,
-    745, 2851, 746, 2852, 747, 2853, 433, 2854, 432, 2855, 235, 2856, 748, 2857, 749, 2858, 8,
-    2859, 9, 2860, 519, 2861, 739, 2862, 6, 2864, 3, 2865, 66, 2866, 26, 2863,
+inline constexpr std::int32_t kPairs[3770] = {
+    5, 259, 6, 260, 7, 261, 9, 263, 10, 264, 11, 265, 12, 266, 13, 267, 14, 268, 15, 269, 16,
+    270, 17, 271, 18, 272, 19, 273, 20, 274, 21, 275, 22, 276, 23, 277, 24, 279, 25, 280, 26,
+    281, 27, 282, 28, 283, 29, 284, 32, 288, 33, 290, 34, 292, 35, 293, 0, 255, 3, 256, 4, 257,
+    1, 258, 8, 262, 30, 285, 31, 286, 36, 294, 37, 295, 38, 296, 39, 297, 40, 298, 2, 299, 41,
+    301, 42, 302, 43, 305, 44, 306, 45, 307, 46, 308, 47, 312, 48, 313, 49, 314, 50, 315, 51,
+    316, 52, 321, 53, 322, 34, 323, 54, 325, 55, 326, 56, 327, 57, 328, 58, 330, 59, 331, 60,
+    332, 54, 333, 55, 334, 58, 335, 59, 336, 60, 337, 61, 338, 62, 339, 64, 340, 65, 341, 66,
+    342, 67, 343, 68, 344, 69, 345, 63, 346, 56, 420, 57, 421, 56, 424, 57, 425, 56, 428, 57,
+    429, 56, 436, 57, 437, 70, 442, 47, 443, 71, 444, 72, 445, 73, 446, 74, 447, 75, 448, 76,
+    449, 77, 450, 78, 451, 79, 453, 80, 455, 81, 456, 82, 457, 83, 458, 84, 460, 81, 462, 8,
+    469, 52, 470, 85, 471, 86, 474, 64, 476, 12, 477, 13, 478, 87, 479, 85, 485, 86, 486, 88,
+    488, 89, 490, 21, 493, 90, 494, 89, 498, 88, 502, 89, 505, 21, 508, 88, 510, 21, 515, 88,
+    517, 21, 521, 88, 523, 21, 527, 88, 529, 52, 531, 91, 532, 92, 533, 73, 534, 93, 535, 81,
+    537, 92, 538, 94, 539, 95, 540, 96, 541, 97, 542, 98, 543, 99, 544, 100, 545, 81, 549, 81,
+    555, 101, 558, 102, 559, 62, 556, 63, 557, 103, 560, 104, 562, 105, 564, 106, 566, 12, 568,
+    13, 569, 52, 570, 107, 571, 108, 572, 109, 573, 111, 577, 112, 578, 62, 574, 110, 575, 63,
+    576, 8, 579, 113, 591, 114, 592, 113, 580, 114, 581, 57, 583, 115, 585, 116, 587, 67, 588,
+    42, 589, 111, 598, 112, 599, 62, 593, 110, 594, 117, 595, 118, 596, 63, 597, 111, 603, 112,
+    604, 62, 600, 110, 601, 63, 602, 111, 607, 112, 608, 62, 605, 63, 606, 111, 611, 112, 612,
+    62, 609, 63, 610, 111, 624, 112, 625, 62, 613, 119, 614, 120, 615, 53, 616, 121, 617, 122,
+    618, 123, 621, 124, 622, 63, 623, 111, 628, 112, 629, 62, 626, 63, 627, 111, 632, 112, 633,
+    62, 630, 63, 631, 111, 636, 112, 637, 62, 634, 63, 635, 111, 640, 112, 641, 62, 638, 63,
+    639, 111, 644, 112, 645, 62, 642, 63, 643, 111, 648, 112, 649, 125, 650, 62, 646, 63, 647,
+    8, 651, 62, 652, 126, 653, 42, 655, 127, 656, 128, 658, 62, 661, 126, 663, 56, 667, 57,
+    668, 56, 671, 57, 672, 8, 675, 42, 676, 53, 677, 62, 678, 12, 679, 8, 680, 13, 686, 130,
+    688, 131, 689, 132, 690, 133, 691, 134, 692, 135, 693, 136, 694, 137, 695, 138, 696, 139,
+    697, 140, 698, 141, 699, 142, 700, 143, 701, 144, 702, 145, 703, 146, 704, 147, 705, 148,
+    706, 149, 707, 150, 708, 151, 709, 152, 710, 153, 711, 129, 712, 12, 713, 62, 681, 63, 682,
+    56, 718, 57, 719, 56, 722, 57, 723, 56, 729, 57, 730, 56, 733, 57, 734, 30, 744, 154, 745,
+    155, 746, 156, 747, 157, 748, 158, 749, 39, 750, 159, 751, 160, 752, 62, 742, 63, 743, 70,
+    753, 71, 754, 39, 775, 154, 776, 158, 777, 165, 778, 156, 779, 157, 780, 161, 758, 162,
+    760, 86, 762, 163, 764, 39, 765, 62, 767, 88, 768, 164, 770, 165, 771, 166, 772, 42, 773,
+    155, 784, 159, 785, 160, 786, 42, 782, 30, 789, 154, 790, 167, 791, 168, 792, 155, 793,
+    156, 794, 157, 795, 158, 796, 39, 797, 62, 787, 63, 788, 8, 798, 169, 799, 64, 800, 62,
+    801, 170, 802, 155, 818, 171, 804, 172, 806, 173, 808, 174, 809, 175, 810, 176, 811, 177,
+    813, 178, 815, 179, 816, 42, 817, 56, 821, 57, 822, 30, 832, 180, 833, 181, 834, 39, 835,
+    182, 836, 62, 830, 63, 831, 64, 837, 183, 838, 86, 839, 180, 841, 181, 842, 184, 843, 185,
+    844, 186, 845, 187, 846, 188, 847, 189, 848, 86, 849, 190, 851, 42, 852, 171, 857, 62, 854,
+    128, 855, 63, 856, 8, 858, 171, 859, 172, 861, 191, 865, 62, 863, 63, 864, 8, 866, 192,
+    867, 8, 869, 61, 870, 64, 871, 193, 872, 194, 874, 195, 876, 196, 878, 197, 879, 198, 881,
+    199, 882, 39, 883, 8, 884, 67, 885, 200, 886, 8, 887, 201, 890, 8, 896, 207, 897, 203, 898,
+    204, 899, 6, 894, 201, 895, 205, 900, 206, 901, 202, 902, 8, 904, 208, 905, 209, 906, 8,
+    907, 67, 910, 200, 911, 170, 913, 210, 914, 211, 915, 9, 916, 68, 917, 212, 918, 213, 919,
+    1, 920, 8, 921, 5, 922, 214, 923, 215, 924, 8, 925, 8, 931, 170, 932, 210, 933, 211, 934,
+    205, 935, 206, 936, 52, 926, 58, 927, 216, 928, 217, 929, 218, 930, 56, 939, 57, 940, 30,
+    944, 220, 945, 62, 941, 219, 942, 63, 943, 221, 946, 222, 948, 223, 950, 224, 952, 225,
+    954, 226, 956, 227, 958, 228, 960, 161, 961, 86, 963, 229, 965, 230, 966, 231, 968, 8, 969,
+    9, 974, 232, 977, 236, 979, 233, 981, 235, 984, 234, 985, 237, 987, 238, 989, 8, 991, 239,
+    992, 240, 993, 8, 994, 241, 995, 242, 997, 243, 998, 64, 999, 8, 1000, 81, 1001, 241, 1004,
+    244, 1006, 245, 1007, 244, 1009, 245, 1010, 246, 1013, 62, 1011, 63, 1012, 81, 1025, 253,
+    1026, 254, 1027, 255, 1028, 256, 1029, 42, 1030, 81, 1033, 81, 1041, 260, 1049, 261, 1050,
+    263, 1053, 221, 1014, 247, 1016, 248, 1018, 249, 1020, 250, 1021, 251, 1022, 252, 1024,
+    257, 1045, 258, 1046, 205, 1047, 259, 1048, 262, 1052, 264, 1054, 265, 1055, 266, 1059,
+    264, 1058, 266, 1065, 264, 1064, 250, 1067, 257, 1070, 221, 1072, 8, 1073, 267, 1074, 268,
+    1075, 93, 1076, 269, 1078, 270, 1079, 266, 1080, 271, 1081, 239, 1087, 275, 1088, 276,
+    1089, 241, 1090, 248, 1082, 272, 1083, 273, 1084, 64, 1085, 274, 1086, 246, 1095, 62, 1093,
+    63, 1094, 56, 1098, 57, 1099, 246, 1102, 62, 1100, 63, 1101, 246, 1105, 62, 1103, 63, 1104,
+    246, 1108, 62, 1106, 63, 1107, 246, 1111, 62, 1109, 63, 1110, 276, 1117, 70, 1118, 281,
+    1119, 282, 1120, 283, 1121, 276, 1124, 285, 1125, 286, 1127, 288, 1130, 289, 1131, 290,
+    1132, 291, 1133, 292, 1134, 277, 1112, 278, 1113, 279, 1114, 280, 1115, 284, 1122, 287,
+    1128, 246, 1137, 62, 1135, 63, 1136, 294, 1139, 295, 1141, 296, 1142, 276, 1145, 70, 1146,
+    277, 1147, 298, 1148, 299, 1149, 300, 1151, 302, 1153, 303, 1154, 304, 1155, 293, 1138,
+    297, 1143, 301, 1152, 246, 1159, 62, 1157, 63, 1158, 246, 1162, 62, 1160, 63, 1161, 246,
+    1165, 62, 1163, 63, 1164, 8, 1166, 8, 1171, 307, 1172, 309, 1173, 308, 1174, 64, 1175, 277,
+    1167, 278, 1168, 205, 1169, 306, 1170, 305, 1176, 8, 1178, 276, 1179, 70, 1180, 64, 1181,
+    310, 1182, 311, 1183, 283, 1184, 312, 1185, 313, 1186, 314, 1187, 315, 1188, 316, 1189,
+    246, 1192, 62, 1190, 63, 1191, 56, 1195, 57, 1196, 11, 1199, 317, 1200, 318, 1201, 319,
+    1202, 320, 1203, 321, 1204, 322, 1205, 323, 1206, 324, 1207, 62, 1197, 63, 1198, 56, 1216,
+    57, 1217, 8, 1218, 325, 1219, 326, 1220, 327, 1221, 328, 1223, 329, 1225, 8, 1226, 326,
+    1227, 327, 1228, 328, 1230, 330, 1232, 331, 1234, 8, 1235, 325, 1236, 332, 1237, 64, 1238,
+    333, 1239, 8, 1241, 67, 1242, 329, 1243, 335, 1244, 334, 1245, 336, 1247, 14, 1249, 8,
+    1250, 338, 1251, 39, 1252, 337, 1254, 226, 1256, 8, 1258, 118, 1259, 339, 1260, 335, 1261,
+    338, 1262, 39, 1263, 337, 1265, 226, 1267, 307, 1269, 309, 1270, 340, 1271, 341, 1272, 342,
+    1273, 343, 1274, 344, 1275, 345, 1278, 275, 1279, 346, 1280, 347, 1281, 348, 1282, 349,
+    1283, 350, 1286, 351, 1288, 352, 1290, 353, 1292, 354, 1293, 118, 1296, 339, 1297, 340,
+    1299, 118, 1302, 118, 1315, 342, 1317, 11, 1320, 355, 1321, 317, 1322, 318, 1323, 39, 1324,
+    337, 1325, 62, 1318, 63, 1319, 56, 1328, 57, 1329, 56, 1337, 57, 1338, 56, 1341, 57, 1342,
+    8, 1343, 355, 1356, 356, 1357, 358, 1358, 355, 1344, 356, 1346, 127, 1348, 357, 1350, 358,
+    1352, 359, 1353, 42, 1354, 8, 1359, 39, 1372, 118, 1360, 360, 1361, 338, 1362, 335, 1363,
+    339, 1364, 342, 1365, 361, 1366, 362, 1367, 18, 1369, 42, 1370, 118, 1375, 360, 1377, 118,
+    1380, 360, 1382, 363, 1385, 364, 1386, 365, 1387, 337, 1388, 62, 1383, 63, 1384, 56, 1391,
+    57, 1392, 56, 1395, 57, 1396, 8, 1397, 366, 1398, 367, 1399, 368, 1400, 369, 1401, 370,
+    1402, 371, 1403, 372, 1404, 8, 1405, 374, 1425, 375, 1426, 364, 1427, 355, 1406, 127, 1408,
+    373, 1410, 374, 1412, 375, 1413, 376, 1414, 360, 1415, 377, 1416, 378, 1417, 379, 1418,
+    380, 1422, 42, 1423, 62, 1428, 6, 1429, 381, 1430, 39, 1433, 382, 1434, 62, 1431, 63, 1432,
+    360, 1435, 383, 1436, 384, 1437, 375, 1438, 14, 1439, 39, 1442, 365, 1443, 385, 1451, 326,
+    1452, 386, 1453, 118, 1454, 64, 1455, 62, 1440, 63, 1441, 360, 1444, 383, 1445, 384, 1446,
+    375, 1447, 14, 1448, 379, 1449, 57, 1458, 39, 1461, 365, 1462, 387, 1463, 129, 1464, 62,
+    1459, 63, 1460, 39, 1467, 365, 1468, 387, 1469, 129, 1470, 62, 1465, 63, 1466, 385, 1471,
+    326, 1472, 386, 1473, 118, 1474, 64, 1475, 288, 1486, 289, 1487, 64, 1488, 389, 1489, 390,
+    1490, 391, 1491, 288, 1498, 289, 1499, 375, 1502, 39, 1503, 9, 1476, 360, 1477, 375, 1478,
+    383, 1479, 384, 1480, 388, 1481, 392, 1492, 379, 1494, 42, 1500, 112, 1506, 62, 1504, 63,
+    1505, 401, 1516, 402, 1518, 64, 1527, 47, 1528, 407, 1531, 408, 1532, 402, 1533, 393, 1507,
+    394, 1508, 395, 1509, 396, 1510, 397, 1511, 398, 1512, 399, 1513, 400, 1514, 403, 1519,
+    404, 1521, 405, 1523, 1, 1524, 305, 1525, 406, 1529, 409, 1534, 102, 1537, 62, 1535, 63,
+    1536, 8, 1538, 8, 1541, 288, 1542, 289, 1543, 410, 1544, 411, 1545, 388, 1539, 412, 1548,
+    62, 1546, 63, 1547, 8, 1549, 8, 1553, 288, 1554, 289, 1555, 410, 1556, 391, 1557, 389,
+    1558, 390, 1559, 411, 1560, 9, 1550, 388, 1551, 413, 1563, 62, 1561, 63, 1562, 8, 1564, 8,
+    1567, 414, 1568, 170, 1569, 415, 1570, 416, 1571, 417, 1572, 413, 1565, 418, 1573, 54,
+    1574, 55, 1575, 58, 1576, 59, 1577, 60, 1578, 419, 1581, 62, 1579, 63, 1580, 54, 1582, 55,
+    1583, 58, 1584, 59, 1585, 60, 1586, 424, 1598, 425, 1599, 426, 1600, 20, 1601, 62, 1587, 5,
+    1588, 214, 1589, 420, 1590, 421, 1591, 28, 1592, 29, 1593, 422, 1594, 423, 1595, 22, 1596,
+    63, 1597, 8, 1605, 427, 1606, 53, 1607, 60, 1608, 428, 1609, 21, 1604, 429, 1612, 62, 1610,
+    63, 1611, 430, 1613, 9, 1614, 11, 1615, 10, 1619, 12, 1623, 13, 1624, 355, 1625, 431, 1627,
+    67, 1629, 432, 1630, 433, 1631, 434, 1632, 435, 1633, 436, 1634, 437, 1635, 438, 1636, 8,
+    1637, 439, 1638, 279, 1639, 440, 1640, 8, 1641, 441, 1642, 442, 1643, 443, 1644, 444, 1645,
+    8, 1646, 441, 1647, 445, 1648, 446, 1649, 8, 1650, 447, 1651, 448, 1652, 449, 1653, 276,
+    1656, 451, 1657, 452, 1658, 453, 1659, 454, 1660, 460, 1662, 455, 1664, 456, 1665, 200,
+    1666, 457, 1667, 458, 1668, 459, 1669, 461, 1670, 111, 1672, 112, 1673, 62, 1654, 450,
+    1655, 63, 1671, 462, 1676, 39, 1677, 463, 1678, 62, 1674, 63, 1675, 8, 1679, 439, 1680,
+    464, 1681, 465, 1682, 466, 1683, 467, 1684, 468, 1685, 368, 1686, 469, 1687, 190, 1689,
+    470, 1690, 471, 1691, 357, 1694, 39, 1695, 62, 1692, 63, 1693, 8, 1696, 375, 1715, 39,
+    1716, 89, 1717, 477, 1718, 57, 1697, 472, 1699, 473, 1700, 474, 1701, 358, 1702, 475, 1703,
+    355, 1704, 375, 1706, 360, 1707, 476, 1708, 89, 1710, 477, 1711, 42, 1713, 56, 1726, 57,
+    1727, 478, 1721, 221, 1722, 479, 1723, 62, 1719, 63, 1720, 8, 1739, 221, 1755, 355, 1740,
+    127, 1742, 373, 1744, 377, 1746, 480, 1747, 228, 1748, 481, 1749, 379, 1750, 380, 1752, 42,
+    1753, 56, 1764, 57, 1765, 129, 1758, 221, 1759, 382, 1760, 482, 1761, 62, 1756, 63, 1757,
+    221, 1774, 480, 1766, 228, 1767, 383, 1768, 384, 1769, 379, 1770, 42, 1772, 483, 1777, 62,
+    1775, 63, 1776, 81, 1780, 47, 1781, 485, 1782, 486, 1783, 487, 1784, 488, 1785, 86, 1787,
+    86, 1791, 54, 1793, 47, 1797, 484, 1778, 489, 1789, 42, 1795, 157, 1800, 490, 1801, 129,
+    1802, 62, 1798, 63, 1799, 56, 1805, 57, 1806, 56, 1811, 57, 1812, 8, 1815, 67, 1816, 9,
+    1817, 491, 1818, 42, 1819, 8, 1820, 207, 1821, 492, 1822, 294, 1825, 129, 1826, 62, 1823,
+    63, 1824, 56, 1829, 57, 1830, 8, 1831, 67, 1832, 244, 1833, 482, 1834, 230, 1835, 42, 1837,
+    244, 1839, 493, 1844, 62, 1841, 110, 1842, 63, 1843, 494, 1847, 62, 1845, 63, 1846, 8,
+    1848, 493, 1849, 129, 1851, 8, 1852, 495, 1853, 496, 1854, 497, 1855, 13, 1856, 498, 1857,
+    499, 1858, 500, 1859, 501, 1860, 502, 1861, 503, 1862, 504, 1864, 505, 1865, 8, 1866, 506,
+    1867, 507, 1868, 118, 1869, 508, 1870, 8, 1871, 496, 1879, 497, 1880, 499, 1881, 501, 1882,
+    9, 1872, 509, 1873, 510, 1874, 511, 1875, 512, 1876, 42, 1877, 494, 1885, 62, 1883, 63,
+    1884, 494, 1888, 62, 1886, 63, 1887, 8, 1895, 8, 1905, 518, 1906, 519, 1907, 42, 1908, 8,
+    1910, 294, 1911, 520, 1912, 491, 1913, 491, 1915, 520, 1917, 8, 1919, 285, 1920, 491, 1921,
+    8, 1923, 294, 1924, 521, 1925, 295, 1926, 8, 1928, 285, 1929, 522, 1930, 8, 1933, 513,
+    1934, 113, 1935, 514, 1936, 515, 1937, 516, 1938, 517, 1939, 113, 1901, 513, 1904, 514,
+    1909, 515, 1918, 516, 1922, 517, 1927, 42, 1932, 8, 1940, 8, 1949, 523, 1950, 524, 1951,
+    525, 1952, 526, 1953, 527, 1954, 528, 1955, 523, 1941, 524, 1942, 525, 1943, 526, 1944,
+    527, 1945, 528, 1946, 529, 1947, 42, 1948, 8, 1956, 8, 1964, 530, 1965, 531, 1966, 532,
+    1967, 533, 1968, 534, 1969, 530, 1957, 531, 1958, 532, 1959, 533, 1960, 534, 1962, 42,
+    1963, 111, 1974, 112, 1975, 62, 1970, 535, 1971, 275, 1972, 63, 1973, 536, 1978, 411, 1979,
+    62, 1976, 63, 1977, 54, 1980, 55, 1981, 58, 1982, 59, 1983, 60, 1984, 54, 1985, 55, 1986,
+    58, 1987, 59, 1988, 60, 1989, 537, 1993, 62, 1990, 110, 1991, 63, 1992, 8, 1994, 8, 2003,
+    540, 2004, 191, 1995, 539, 1998, 9, 1999, 538, 2000, 39, 2002, 202, 2005, 541, 2007, 542,
+    2009, 115, 2010, 543, 2011, 8, 2012, 9, 2013, 10, 2014, 11, 2015, 433, 2016, 8, 2017, 64,
+    2018, 86, 2019, 544, 2021, 12, 2022, 13, 2023, 512, 2024, 11, 2025, 545, 2028, 546, 2029,
+    207, 2030, 8, 2031, 52, 2032, 207, 2035, 538, 2036, 547, 2038, 118, 2039, 544, 2040, 410,
+    2041, 64, 2042, 8, 2043, 41, 2050, 519, 2044, 548, 2045, 549, 2047, 8, 2051, 81, 2052, 550,
+    2055, 551, 2056, 519, 2057, 388, 2058, 8, 2060, 495, 2061, 118, 2062, 552, 2063, 207, 2064,
+    553, 2065, 554, 2066, 555, 2067, 556, 2069, 505, 2071, 64, 2072, 8, 2073, 355, 2074, 357,
+    2075, 557, 2077, 558, 2080, 62, 2078, 63, 2079, 8, 2081, 8, 2085, 560, 2086, 561, 2087, 8,
+    2089, 491, 2090, 245, 2091, 562, 2092, 563, 2093, 491, 2096, 8, 2109, 8, 2113, 81, 2114,
+    53, 2115, 546, 2110, 192, 2111, 546, 2118, 113, 2082, 559, 2083, 125, 2084, 266, 2088, 248,
+    2102, 247, 2104, 564, 2106, 565, 2108, 1, 2122, 7, 2123, 205, 2124, 560, 2128, 125, 2127,
+    559, 2130, 125, 2132, 113, 2136, 546, 2142, 565, 2141, 563, 2145, 491, 2146, 266, 2144, 8,
+    2147, 81, 2148, 566, 2149, 567, 2151, 568, 2152, 64, 2153, 8, 2154, 569, 2155, 570, 2156,
+    64, 2157, 8, 2158, 571, 2163, 574, 2164, 572, 2165, 573, 2166, 53, 2167, 575, 2168, 576,
+    2169, 577, 2170, 578, 2171, 8, 2172, 8, 2175, 1, 2176, 571, 2177, 581, 2178, 8, 2185, 8,
+    2190, 590, 2191, 591, 2192, 592, 2193, 587, 2186, 256, 2187, 588, 2188, 589, 2189, 8, 2196,
+    594, 2197, 595, 2198, 596, 2199, 53, 2200, 579, 2173, 580, 2174, 582, 2179, 583, 2180, 584,
+    2181, 75, 2182, 585, 2183, 586, 2184, 593, 2195, 583, 2203, 597, 2209, 62, 2207, 63, 2208,
+    8, 2210, 8, 2212, 598, 2213, 599, 2214, 64, 2215, 598, 2218, 11, 2211, 559, 2222, 7, 2223,
+    600, 2224, 601, 2225, 597, 2226, 8, 2228, 602, 2229, 603, 2231, 604, 2232, 13, 2234, 605,
+    2235, 606, 2238, 607, 2239, 266, 2240, 69, 2241, 608, 2242, 609, 2245, 62, 2243, 63, 2244,
+    8, 2246, 8, 2256, 616, 2260, 617, 2261, 618, 2262, 619, 2263, 614, 2250, 610, 2251, 611,
+    2252, 9, 2253, 615, 2254, 612, 2255, 462, 2264, 613, 2266, 8, 2268, 620, 2269, 52, 2270, 8,
+    2271, 621, 2274, 1, 2275, 571, 2276, 622, 2277, 8, 2279, 70, 2280, 620, 2281, 8, 2282, 81,
+    2283, 623, 2284, 624, 2285, 625, 2287, 418, 2288, 5, 2289, 53, 2290, 81, 2293, 81, 2297, 8,
+    2299, 626, 2300, 545, 2301, 627, 2302, 630, 2303, 631, 2304, 629, 2305, 628, 2306, 8, 2307,
+    626, 2308, 545, 2309, 632, 2310, 634, 2311, 635, 2312, 633, 2313, 628, 2314, 636, 2317, 62,
+    2315, 63, 2316, 8, 2318, 614, 2319, 610, 2320, 611, 2321, 9, 2322, 637, 2323, 638, 2325,
+    639, 2327, 8, 2329, 640, 2330, 641, 2331, 540, 2332, 64, 2333, 8, 2334, 643, 2337, 637,
+    2338, 411, 2340, 642, 2341, 644, 2342, 643, 2343, 8, 2344, 21, 2345, 645, 2346, 616, 2348,
+    617, 2349, 64, 2350, 646, 2353, 62, 2351, 63, 2352, 8, 2354, 614, 2355, 610, 2356, 611,
+    2357, 9, 2358, 491, 2359, 245, 2360, 648, 2361, 647, 2362, 126, 2364, 491, 2368, 649, 2374,
+    62, 2372, 63, 2373, 8, 2375, 8, 2380, 560, 2381, 652, 2382, 560, 2385, 8, 2390, 560, 2391,
+    653, 2392, 654, 2393, 626, 2394, 245, 2395, 560, 2398, 654, 2404, 560, 2408, 560, 2414, 11,
+    2417, 245, 2416, 560, 2420, 11, 2423, 245, 2422, 8, 2435, 8, 2443, 546, 2444, 630, 2445,
+    663, 2446, 656, 2436, 657, 2437, 658, 2438, 659, 2439, 660, 2440, 661, 2441, 662, 2442,
+    113, 2376, 650, 2377, 651, 2378, 125, 2379, 41, 2389, 248, 2426, 272, 2428, 564, 2430, 278,
+    2432, 197, 2433, 655, 2434, 565, 2447, 1, 2448, 7, 2449, 664, 2450, 113, 2454, 650, 2460,
+    560, 2466, 125, 2465, 560, 2469, 41, 2468, 660, 2472, 655, 2471, 665, 2477, 278, 2476, 666,
+    2481, 197, 2480, 278, 2483, 560, 2486, 125, 2485, 560, 2491, 650, 2489, 125, 2490, 655,
+    2494, 650, 2497, 655, 2499, 650, 2502, 655, 2504, 560, 2509, 41, 2508, 11, 2512, 7, 2511,
+    7, 2514, 669, 2517, 62, 2515, 63, 2516, 8, 2518, 8, 2521, 560, 2522, 673, 2523, 245, 2524,
+    560, 2527, 11, 2530, 245, 2529, 8, 2540, 675, 2541, 658, 2542, 676, 2543, 677, 2544, 678,
+    2545, 679, 2546, 680, 2547, 675, 2550, 675, 2554, 113, 2519, 669, 2520, 670, 2533, 671,
+    2535, 672, 2537, 674, 2539, 278, 2556, 197, 2557, 565, 2558, 1, 2559, 7, 2560, 664, 2561,
+    113, 2565, 678, 2572, 674, 2571, 665, 2577, 278, 2576, 666, 2581, 197, 2580, 278, 2583, 8,
+    2584, 8, 2590, 665, 2591, 681, 2592, 64, 2593, 683, 2594, 666, 2595, 53, 2596, 665, 2585,
+    681, 2586, 64, 2587, 682, 2588, 667, 2589, 665, 2599, 8, 2601, 666, 2602, 205, 2603, 684,
+    2604, 685, 2605, 279, 2606, 686, 2607, 687, 2608, 688, 2609, 689, 2610, 690, 2611, 691,
+    2612, 8, 2613, 8, 2617, 81, 2618, 53, 2619, 546, 2614, 192, 2615, 546, 2622, 8, 2626, 571,
+    2627, 574, 2628, 572, 2629, 573, 2630, 53, 2631, 575, 2632, 576, 2633, 577, 2634, 578,
+    2635, 8, 2640, 8, 2645, 439, 2646, 692, 2647, 693, 2648, 53, 2649, 439, 2652, 439, 2658,
+    11, 2641, 9, 2642, 432, 2643, 668, 2644, 53, 2660, 8, 2661, 11, 2662, 694, 2663, 695, 2664,
+    53, 2665, 8, 2666, 8, 2673, 52, 2674, 41, 2675, 183, 2676, 700, 2677, 701, 2678, 53, 2679,
+    8, 2681, 702, 2682, 703, 2683, 439, 2667, 113, 2668, 696, 2669, 699, 2670, 697, 2671, 698,
+    2680, 704, 2684, 705, 2685, 1, 2686, 64, 2687, 53, 2688, 439, 2691, 8, 2695, 706, 2696,
+    707, 2697, 81, 2698, 708, 2699, 709, 2700, 81, 2704, 30, 2712, 248, 2713, 272, 2714, 247,
+    2715, 62, 2709, 65, 2710, 63, 2711, 56, 2718, 57, 2719, 56, 2722, 57, 2723, 8, 2724, 8,
+    2727, 560, 2728, 271, 2729, 252, 2730, 8, 2732, 560, 2733, 271, 2734, 252, 2735, 650, 2725,
+    263, 2726, 710, 2731, 266, 2736, 264, 2737, 265, 2739, 205, 2740, 8, 2741, 81, 2742, 253,
+    2743, 254, 2744, 255, 2745, 256, 2746, 81, 2749, 81, 2757, 494, 2763, 62, 2761, 63, 2762,
+    8, 2764, 711, 2767, 113, 2768, 711, 2765, 42, 2766, 8, 2769, 285, 2770, 712, 2771, 713,
+    2772, 113, 2775, 491, 2778, 714, 2779, 715, 2780, 716, 2781, 717, 2782, 295, 2783, 718,
+    2784, 719, 2785, 713, 2790, 713, 2795, 484, 2799, 129, 2800, 720, 2801, 276, 2802, 12,
+    2803, 721, 2804, 722, 2805, 723, 2806, 508, 2807, 12, 2808, 62, 2797, 63, 2798, 56, 2811,
+    57, 2812, 56, 2817, 57, 2818, 56, 2821, 57, 2822, 8, 2823, 8, 2837, 728, 2838, 729, 2839,
+    730, 2840, 724, 2824, 53, 2825, 65, 2826, 725, 2827, 439, 2830, 279, 2833, 440, 2834, 726,
+    2835, 727, 2836, 731, 2841, 732, 2843, 627, 2844, 733, 2845, 734, 2846, 735, 2847, 724,
+    2852, 724, 2856, 8, 2858, 53, 2859, 42, 2860, 62, 2861, 63, 2862, 8, 2867, 380, 2868, 53,
+    2869, 736, 2870, 737, 2871, 738, 2872, 739, 2873, 740, 2875, 571, 2876, 741, 2877, 742,
+    2879, 743, 2881, 8, 2883, 52, 2884, 744, 2885, 745, 2886, 746, 2887, 8, 2888, 52, 2889, 6,
+    2890, 747, 2891, 748, 2892, 210, 2893, 749, 2894, 211, 2895, 205, 2896, 206, 2897, 750,
+    2898, 751, 2899, 113, 2900, 86, 2907, 754, 2909, 752, 2903, 753, 2905, 8, 2910, 519, 2911,
+    9, 2912, 755, 2913, 756, 2914, 757, 2916, 8, 2917, 758, 2918, 530, 2919, 759, 2920, 760,
+    2921, 761, 2922, 762, 2923, 763, 2924, 433, 2925, 432, 2926, 235, 2927, 764, 2928, 765,
+    2929, 8, 2930, 9, 2931, 519, 2932, 755, 2933, 6, 2935, 3, 2936, 66, 2937, 26, 2934,
 };
 // (name, list start, count) triples: DependentRequired.
 inline constexpr std::int32_t kTriples[48] = {
-    78, 200, 1, 117, 283, 1, 118, 284, 1, 119, 303, 1, 120, 304, 1, 122, 305, 1, 123, 306, 1,
-    124, 307, 1, 275, 918, 1, 629, 1176, 1, 633, 1186, 1, 714, 1585, 1, 715, 1586, 1, 716,
-    1587, 1, 717, 1588, 1, 719, 1589, 1,
+    78, 201, 1, 117, 284, 1, 118, 285, 1, 119, 304, 1, 120, 305, 1, 122, 306, 1, 123, 307, 1,
+    124, 308, 1, 275, 919, 1, 629, 1177, 1, 633, 1187, 1, 714, 1586, 1, 715, 1587, 1, 716,
+    1588, 1, 717, 1589, 1, 719, 1590, 1,
 };
 
-inline constexpr Node kNodes[2867] = {
+inline constexpr Node kNodes[2938] = {
     {0, 4}, {4, 4}, {8, 1}, {9, 1}, {10, 2}, {12, 4}, {16, 4}, {20, 5}, {25, 4}, {29, 2},
     {31, 4}, {35, 2}, {37, 2}, {39, 2}, {41, 4}, {45, 4}, {49, 4}, {53, 1}, {54, 1}, {55, 1},
     {56, 1}, {57, 4}, {61, 5}, {66, 4}, {70, 6}, {76, 4}, {80, 3}, {83, 4}, {87, 1}, {88, 1},
@@ -14397,336 +14594,345 @@ inline constexpr Node kNodes[2867] = {
     {631, 6}, {637, 2}, {639, 5}, {644, 5}, {649, 6}, {655, 5}, {660, 2}, {662, 6}, {668, 1},
     {669, 6}, {675, 1}, {676, 6}, {682, 6}, {688, 4}, {692, 6}, {698, 5}, {703, 5}, {708, 5},
     {713, 6}, {719, 6}, {725, 1}, {726, 1}, {727, 1}, {728, 5}, {733, 6}, {739, 2}, {741, 5},
-    {746, 7}, {753, 1}, {754, 4}, {758, 5}, {763, 5}, {768, 3}, {771, 3}, {774, 3}, {777, 5},
-    {782, 4}, {786, 5}, {791, 3}, {794, 2}, {796, 1}, {797, 1}, {798, 4}, {802, 2}, {804, 2},
-    {806, 1}, {807, 2}, {809, 1}, {810, 1}, {811, 1}, {812, 1}, {813, 1}, {814, 2}, {816, 1},
-    {817, 2}, {819, 1}, {820, 1}, {821, 2}, {823, 1}, {824, 3}, {827, 1}, {828, 2}, {830, 1},
-    {831, 2}, {833, 2}, {835, 2}, {837, 2}, {839, 2}, {841, 2}, {843, 1}, {844, 3}, {847, 1},
-    {848, 2}, {850, 1}, {851, 2}, {853, 1}, {854, 0}, {854, 0}, {854, 1}, {855, 1}, {856, 1},
-    {857, 1}, {858, 1}, {859, 2}, {861, 1}, {862, 1}, {863, 1}, {864, 1}, {865, 1}, {866, 1},
-    {867, 1}, {868, 3}, {871, 4}, {875, 2}, {877, 1}, {878, 1}, {879, 1}, {880, 1}, {881, 1},
-    {882, 3}, {885, 2}, {887, 2}, {889, 1}, {890, 2}, {892, 1}, {893, 2}, {895, 1}, {896, 1},
-    {897, 1}, {898, 1}, {899, 1}, {900, 1}, {901, 3}, {904, 2}, {906, 1}, {907, 1}, {908, 1},
-    {909, 1}, {910, 1}, {911, 1}, {912, 1}, {913, 1}, {914, 3}, {917, 1}, {918, 1}, {919, 1},
-    {920, 1}, {921, 1}, {922, 1}, {923, 1}, {924, 1}, {925, 1}, {926, 1}, {927, 1}, {928, 1},
-    {929, 1}, {930, 1}, {931, 1}, {932, 1}, {933, 1}, {934, 1}, {935, 1}, {936, 1}, {937, 1},
-    {938, 1}, {939, 1}, {940, 1}, {941, 1}, {942, 1}, {943, 1}, {944, 1}, {945, 1}, {946, 1},
-    {947, 1}, {948, 1}, {949, 1}, {950, 1}, {951, 1}, {952, 1}, {953, 1}, {954, 1}, {955, 1},
-    {956, 1}, {957, 1}, {958, 1}, {959, 1}, {960, 1}, {961, 1}, {962, 1}, {963, 1}, {964, 1},
-    {965, 1}, {966, 1}, {967, 1}, {968, 1}, {969, 1}, {970, 1}, {971, 1}, {972, 1}, {973, 1},
-    {974, 1}, {975, 1}, {976, 1}, {977, 1}, {978, 1}, {979, 1}, {980, 1}, {981, 1}, {982, 1},
-    {983, 1}, {984, 1}, {985, 1}, {986, 1}, {987, 1}, {988, 1}, {989, 1}, {990, 1}, {991, 1},
-    {992, 1}, {993, 1}, {994, 1}, {995, 1}, {996, 1}, {997, 1}, {998, 2}, {1000, 1}, {1001, 1},
-    {1002, 1}, {1003, 2}, {1005, 1}, {1006, 1}, {1007, 1}, {1008, 3}, {1011, 0}, {1011, 0},
-    {1011, 0}, {1011, 1}, {1012, 1}, {1013, 1}, {1014, 1}, {1015, 3}, {1018, 0}, {1018, 0},
-    {1018, 0}, {1018, 1}, {1019, 3}, {1022, 1}, {1023, 2}, {1025, 1}, {1026, 3}, {1029, 3},
-    {1032, 3}, {1035, 1}, {1036, 1}, {1037, 4}, {1041, 1}, {1042, 4}, {1046, 1}, {1047, 1},
-    {1048, 1}, {1049, 2}, {1051, 4}, {1055, 1}, {1056, 1}, {1057, 1}, {1058, 1}, {1059, 1},
-    {1060, 2}, {1062, 1}, {1063, 1}, {1064, 1}, {1065, 1}, {1066, 0}, {1066, 2}, {1068, 1},
-    {1069, 1}, {1070, 2}, {1072, 4}, {1076, 2}, {1078, 2}, {1080, 1}, {1081, 2}, {1083, 4},
-    {1087, 4}, {1091, 2}, {1093, 1}, {1094, 1}, {1095, 1}, {1096, 1}, {1097, 2}, {1099, 1},
-    {1100, 4}, {1104, 1}, {1105, 1}, {1106, 1}, {1107, 1}, {1108, 3}, {1111, 3}, {1114, 1},
-    {1115, 1}, {1116, 2}, {1118, 1}, {1119, 1}, {1120, 1}, {1121, 2}, {1123, 1}, {1124, 1},
-    {1125, 2}, {1127, 1}, {1128, 1}, {1129, 2}, {1131, 1}, {1132, 1}, {1133, 1}, {1134, 1},
-    {1135, 1}, {1136, 1}, {1137, 2}, {1139, 1}, {1140, 2}, {1142, 1}, {1143, 1}, {1144, 1},
-    {1145, 2}, {1147, 1}, {1148, 2}, {1150, 1}, {1151, 1}, {1152, 1}, {1153, 2}, {1155, 1},
-    {1156, 2}, {1158, 1}, {1159, 1}, {1160, 1}, {1161, 1}, {1162, 1}, {1163, 3}, {1166, 2},
-    {1168, 2}, {1170, 1}, {1171, 1}, {1172, 1}, {1173, 1}, {1174, 3}, {1177, 3}, {1180, 3},
-    {1183, 3}, {1186, 2}, {1188, 1}, {1189, 1}, {1190, 1}, {1191, 1}, {1192, 1}, {1193, 1},
-    {1194, 1}, {1195, 1}, {1196, 1}, {1197, 1}, {1198, 1}, {1199, 4}, {1203, 1}, {1204, 1},
-    {1205, 2}, {1207, 1}, {1208, 2}, {1210, 1}, {1211, 2}, {1213, 1}, {1214, 2}, {1216, 1},
-    {1217, 1}, {1218, 2}, {1220, 2}, {1222, 2}, {1224, 2}, {1226, 2}, {1228, 1}, {1229, 1},
-    {1230, 4}, {1234, 1}, {1235, 1}, {1236, 0}, {1236, 1}, {1237, 4}, {1241, 1}, {1242, 4},
-    {1246, 2}, {1248, 4}, {1252, 1}, {1253, 1}, {1254, 1}, {1255, 3}, {1258, 1}, {1259, 1},
-    {1260, 1}, {1261, 1}, {1262, 1}, {1263, 2}, {1265, 1}, {1266, 4}, {1270, 1}, {1271, 1},
-    {1272, 1}, {1273, 1}, {1274, 4}, {1278, 1}, {1279, 1}, {1280, 1}, {1281, 4}, {1285, 1},
-    {1286, 1}, {1287, 1}, {1288, 4}, {1292, 1}, {1293, 1}, {1294, 1}, {1295, 1}, {1296, 1},
-    {1297, 1}, {1298, 1}, {1299, 1}, {1300, 1}, {1301, 2}, {1303, 2}, {1305, 1}, {1306, 4},
-    {1310, 1}, {1311, 1}, {1312, 1}, {1313, 4}, {1317, 1}, {1318, 1}, {1319, 1}, {1320, 4},
-    {1324, 1}, {1325, 1}, {1326, 1}, {1327, 4}, {1331, 1}, {1332, 1}, {1333, 1}, {1334, 4},
-    {1338, 1}, {1339, 1}, {1340, 1}, {1341, 4}, {1345, 1}, {1346, 1}, {1347, 1}, {1348, 4},
-    {1352, 1}, {1353, 1}, {1354, 1}, {1355, 0}, {1355, 1}, {1356, 2}, {1358, 1}, {1359, 1},
-    {1360, 2}, {1362, 1}, {1363, 1}, {1364, 1}, {1365, 2}, {1367, 1}, {1368, 1}, {1369, 1},
-    {1370, 2}, {1372, 1}, {1373, 1}, {1374, 1}, {1375, 2}, {1377, 1}, {1378, 1}, {1379, 1},
-    {1380, 3}, {1383, 0}, {1383, 1}, {1384, 0}, {1384, 2}, {1386, 2}, {1388, 1}, {1389, 1},
-    {1390, 0}, {1390, 1}, {1391, 7}, {1398, 2}, {1400, 1}, {1401, 1}, {1402, 1}, {1403, 1},
-    {1404, 1}, {1405, 1}, {1406, 1}, {1407, 1}, {1408, 1}, {1409, 1}, {1410, 1}, {1411, 1},
-    {1412, 1}, {1413, 1}, {1414, 1}, {1415, 1}, {1416, 1}, {1417, 1}, {1418, 1}, {1419, 1},
-    {1420, 1}, {1421, 1}, {1422, 1}, {1423, 1}, {1424, 1}, {1425, 1}, {1426, 1}, {1427, 1},
-    {1428, 1}, {1429, 1}, {1430, 1}, {1431, 1}, {1432, 1}, {1433, 1}, {1434, 1}, {1435, 2},
-    {1437, 1}, {1438, 1}, {1439, 1}, {1440, 3}, {1443, 0}, {1443, 0}, {1443, 1}, {1444, 1},
-    {1445, 1}, {1446, 1}, {1447, 2}, {1449, 1}, {1450, 1}, {1451, 1}, {1452, 1}, {1453, 4},
-    {1457, 1}, {1458, 1}, {1459, 4}, {1463, 2}, {1465, 1}, {1466, 1}, {1467, 1}, {1468, 4},
-    {1472, 1}, {1473, 1}, {1474, 1}, {1475, 1}, {1476, 1}, {1477, 1}, {1478, 1}, {1479, 1},
-    {1480, 1}, {1481, 3}, {1484, 2}, {1486, 1}, {1487, 1}, {1488, 1}, {1489, 2}, {1491, 3},
-    {1494, 2}, {1496, 2}, {1498, 2}, {1500, 1}, {1501, 2}, {1503, 2}, {1505, 1}, {1506, 1},
-    {1507, 4}, {1511, 1}, {1512, 1}, {1513, 2}, {1515, 1}, {1516, 3}, {1519, 1}, {1520, 1},
-    {1521, 1}, {1522, 1}, {1523, 1}, {1524, 1}, {1525, 1}, {1526, 1}, {1527, 3}, {1530, 1},
-    {1531, 1}, {1532, 1}, {1533, 1}, {1534, 1}, {1535, 4}, {1539, 1}, {1540, 1}, {1541, 1},
-    {1542, 1}, {1543, 1}, {1544, 1}, {1545, 1}, {1546, 1}, {1547, 1}, {1548, 0}, {1548, 2},
-    {1550, 1}, {1551, 1}, {1552, 1}, {1553, 1}, {1554, 2}, {1556, 1}, {1557, 2}, {1559, 1},
-    {1560, 1}, {1561, 1}, {1562, 3}, {1565, 2}, {1567, 3}, {1570, 2}, {1572, 2}, {1574, 1},
-    {1575, 1}, {1576, 2}, {1578, 1}, {1579, 1}, {1580, 1}, {1581, 1}, {1582, 1}, {1583, 4},
-    {1587, 1}, {1588, 1}, {1589, 4}, {1593, 2}, {1595, 1}, {1596, 1}, {1597, 1}, {1598, 4},
-    {1602, 1}, {1603, 1}, {1604, 1}, {1605, 1}, {1606, 1}, {1607, 1}, {1608, 1}, {1609, 2},
-    {1611, 2}, {1613, 1}, {1614, 1}, {1615, 1}, {1616, 1}, {1617, 1}, {1618, 1}, {1619, 1},
-    {1620, 1}, {1621, 2}, {1623, 1}, {1624, 1}, {1625, 2}, {1627, 1}, {1628, 1}, {1629, 1},
-    {1630, 4}, {1634, 1}, {1635, 0}, {1635, 2}, {1637, 1}, {1638, 2}, {1640, 1}, {1641, 1},
-    {1642, 4}, {1646, 1}, {1647, 0}, {1647, 3}, {1650, 1}, {1651, 0}, {1651, 2}, {1653, 1},
-    {1654, 3}, {1657, 1}, {1658, 3}, {1661, 1}, {1662, 2}, {1664, 1}, {1665, 1}, {1666, 2},
-    {1668, 1}, {1669, 3}, {1672, 1}, {1673, 1}, {1674, 0}, {1674, 2}, {1676, 2}, {1678, 0},
-    {1678, 1}, {1679, 2}, {1681, 1}, {1682, 1}, {1683, 1}, {1684, 1}, {1685, 1}, {1686, 5},
-    {1691, 0}, {1691, 1}, {1692, 1}, {1693, 1}, {1694, 2}, {1696, 2}, {1698, 3}, {1701, 1},
-    {1702, 0}, {1702, 1}, {1703, 1}, {1704, 0}, {1704, 1}, {1705, 1}, {1706, 2}, {1708, 2},
-    {1710, 1}, {1711, 1}, {1712, 1}, {1713, 1}, {1714, 1}, {1715, 2}, {1717, 2}, {1719, 2},
-    {1721, 1}, {1722, 0}, {1722, 2}, {1724, 2}, {1726, 1}, {1727, 0}, {1727, 3}, {1730, 2},
-    {1732, 2}, {1734, 2}, {1736, 4}, {1740, 0}, {1740, 2}, {1742, 2}, {1744, 2}, {1746, 2},
-    {1748, 2}, {1750, 1}, {1751, 1}, {1752, 1}, {1753, 2}, {1755, 1}, {1756, 2}, {1758, 4},
-    {1762, 1}, {1763, 1}, {1764, 2}, {1766, 1}, {1767, 2}, {1769, 1}, {1770, 2}, {1772, 1},
-    {1773, 2}, {1775, 1}, {1776, 2}, {1778, 1}, {1779, 2}, {1781, 1}, {1782, 2}, {1784, 1},
-    {1785, 2}, {1787, 2}, {1789, 3}, {1792, 2}, {1794, 1}, {1795, 1}, {1796, 2}, {1798, 2},
-    {1800, 1}, {1801, 0}, {1801, 1}, {1802, 1}, {1803, 1}, {1804, 1}, {1805, 1}, {1806, 1},
-    {1807, 2}, {1809, 2}, {1811, 1}, {1812, 2}, {1814, 1}, {1815, 2}, {1817, 2}, {1819, 1},
-    {1820, 1}, {1821, 2}, {1823, 1}, {1824, 2}, {1826, 1}, {1827, 2}, {1829, 1}, {1830, 0},
-    {1830, 2}, {1832, 2}, {1834, 0}, {1834, 3}, {1837, 1}, {1838, 1}, {1839, 1}, {1840, 1},
-    {1841, 0}, {1841, 1}, {1842, 1}, {1843, 2}, {1845, 4}, {1849, 2}, {1851, 1}, {1852, 1},
-    {1853, 2}, {1855, 1}, {1856, 1}, {1857, 1}, {1858, 4}, {1862, 1}, {1863, 2}, {1865, 1},
-    {1866, 2}, {1868, 1}, {1869, 2}, {1871, 1}, {1872, 1}, {1873, 1}, {1874, 2}, {1876, 1},
-    {1877, 4}, {1881, 1}, {1882, 2}, {1884, 2}, {1886, 2}, {1888, 3}, {1891, 1}, {1892, 1},
-    {1893, 2}, {1895, 1}, {1896, 1}, {1897, 1}, {1898, 1}, {1899, 1}, {1900, 1}, {1901, 1},
-    {1902, 2}, {1904, 1}, {1905, 1}, {1906, 1}, {1907, 1}, {1908, 1}, {1909, 1}, {1910, 2},
-    {1912, 2}, {1914, 2}, {1916, 2}, {1918, 1}, {1919, 2}, {1921, 1}, {1922, 1}, {1923, 1},
-    {1924, 1}, {1925, 2}, {1927, 2}, {1929, 1}, {1930, 1}, {1931, 1}, {1932, 1}, {1933, 2},
-    {1935, 2}, {1937, 1}, {1938, 1}, {1939, 1}, {1940, 1}, {1941, 2}, {1943, 1}, {1944, 1},
-    {1945, 1}, {1946, 0}, {1946, 2}, {1948, 2}, {1950, 4}, {1954, 2}, {1956, 2}, {1958, 2},
-    {1960, 1}, {1961, 1}, {1962, 1}, {1963, 1}, {1964, 2}, {1966, 1}, {1967, 3}, {1970, 2},
-    {1972, 2}, {1974, 2}, {1976, 3}, {1979, 1}, {1980, 1}, {1981, 1}, {1982, 4}, {1986, 1},
-    {1987, 1}, {1988, 1}, {1989, 1}, {1990, 2}, {1992, 1}, {1993, 4}, {1997, 1}, {1998, 1},
-    {1999, 4}, {2003, 1}, {2004, 1}, {2005, 4}, {2009, 1}, {2010, 1}, {2011, 4}, {2015, 1},
-    {2016, 1}, {2017, 1}, {2018, 1}, {2019, 2}, {2021, 3}, {2024, 2}, {2026, 1}, {2027, 1},
-    {2028, 1}, {2029, 1}, {2030, 2}, {2032, 2}, {2034, 2}, {2036, 4}, {2040, 1}, {2041, 1},
-    {2042, 2}, {2044, 3}, {2047, 2}, {2049, 2}, {2051, 1}, {2052, 1}, {2053, 1}, {2054, 1},
-    {2055, 4}, {2059, 1}, {2060, 2}, {2062, 4}, {2066, 1}, {2067, 1}, {2068, 1}, {2069, 2},
-    {2071, 3}, {2074, 2}, {2076, 1}, {2077, 1}, {2078, 1}, {2079, 4}, {2083, 1}, {2084, 1},
-    {2085, 2}, {2087, 1}, {2088, 1}, {2089, 4}, {2093, 1}, {2094, 1}, {2095, 4}, {2099, 1},
-    {2100, 1}, {2101, 4}, {2105, 1}, {2106, 1}, {2107, 4}, {2111, 1}, {2112, 0}, {2112, 2},
-    {2114, 2}, {2116, 2}, {2118, 5}, {2123, 0}, {2123, 1}, {2124, 1}, {2125, 1}, {2126, 2},
-    {2128, 3}, {2131, 1}, {2132, 0}, {2132, 2}, {2134, 1}, {2135, 1}, {2136, 1}, {2137, 1},
-    {2138, 3}, {2141, 1}, {2142, 2}, {2144, 1}, {2145, 2}, {2147, 3}, {2150, 1}, {2151, 4},
-    {2155, 1}, {2156, 1}, {2157, 1}, {2158, 1}, {2159, 2}, {2161, 1}, {2162, 5}, {2167, 1},
-    {2168, 1}, {2169, 1}, {2170, 1}, {2171, 1}, {2172, 1}, {2173, 1}, {2174, 1}, {2175, 1},
-    {2176, 2}, {2178, 1}, {2179, 1}, {2180, 1}, {2181, 2}, {2183, 1}, {2184, 1}, {2185, 1},
-    {2186, 1}, {2187, 2}, {2189, 0}, {2189, 2}, {2191, 3}, {2194, 3}, {2197, 2}, {2199, 3},
-    {2202, 1}, {2203, 1}, {2204, 0}, {2204, 2}, {2206, 3}, {2209, 2}, {2211, 3}, {2214, 1},
-    {2215, 3}, {2218, 1}, {2219, 1}, {2220, 0}, {2220, 2}, {2222, 2}, {2224, 1}, {2225, 2},
-    {2227, 1}, {2228, 0}, {2228, 2}, {2230, 1}, {2231, 2}, {2233, 2}, {2235, 1}, {2236, 2},
-    {2238, 1}, {2239, 2}, {2241, 0}, {2241, 2}, {2243, 2}, {2245, 1}, {2246, 2}, {2248, 1},
-    {2249, 2}, {2251, 1}, {2252, 0}, {2252, 1}, {2253, 1}, {2254, 2}, {2256, 2}, {2258, 2},
-    {2260, 1}, {2261, 2}, {2263, 1}, {2264, 2}, {2266, 1}, {2267, 1}, {2268, 1}, {2269, 1},
-    {2270, 1}, {2271, 1}, {2272, 1}, {2273, 4}, {2277, 1}, {2278, 1}, {2279, 1}, {2280, 2},
-    {2282, 1}, {2283, 1}, {2284, 2}, {2286, 2}, {2288, 2}, {2290, 1}, {2291, 2}, {2293, 1},
-    {2294, 2}, {2296, 2}, {2298, 2}, {2300, 1}, {2301, 2}, {2303, 1}, {2304, 1}, {2305, 2},
-    {2307, 1}, {2308, 1}, {2309, 2}, {2311, 1}, {2312, 1}, {2313, 2}, {2315, 1}, {2316, 2},
-    {2318, 1}, {2319, 1}, {2320, 1}, {2321, 1}, {2322, 1}, {2323, 2}, {2325, 1}, {2326, 1},
-    {2327, 1}, {2328, 1}, {2329, 2}, {2331, 1}, {2332, 2}, {2334, 1}, {2335, 1}, {2336, 4},
-    {2340, 1}, {2341, 1}, {2342, 1}, {2343, 1}, {2344, 1}, {2345, 1}, {2346, 1}, {2347, 1},
-    {2348, 1}, {2349, 3}, {2352, 0}, {2352, 2}, {2354, 0}, {2354, 0}, {2354, 1}, {2355, 1},
-    {2356, 1}, {2357, 1}, {2358, 2}, {2360, 1}, {2361, 1}, {2362, 1}, {2363, 2}, {2365, 0},
-    {2365, 3}, {2368, 1}, {2369, 2}, {2371, 2}, {2373, 2}, {2375, 1}, {2376, 4}, {2380, 2},
-    {2382, 1}, {2383, 1}, {2384, 3}, {2387, 1}, {2388, 1}, {2389, 1}, {2390, 1}, {2391, 0},
-    {2391, 1}, {2392, 3}, {2395, 2}, {2397, 2}, {2399, 1}, {2400, 1}, {2401, 1}, {2402, 2},
-    {2404, 2}, {2406, 1}, {2407, 3}, {2410, 1}, {2411, 1}, {2412, 1}, {2413, 2}, {2415, 1},
-    {2416, 1}, {2417, 1}, {2418, 1}, {2419, 2}, {2421, 1}, {2422, 1}, {2423, 1}, {2424, 1},
-    {2425, 4}, {2429, 1}, {2430, 1}, {2431, 1}, {2432, 1}, {2433, 1}, {2434, 1}, {2435, 1},
-    {2436, 2}, {2438, 1}, {2439, 1}, {2440, 1}, {2441, 2}, {2443, 0}, {2443, 2}, {2445, 2},
-    {2447, 2}, {2449, 1}, {2450, 1}, {2451, 1}, {2452, 1}, {2453, 0}, {2453, 2}, {2455, 1},
-    {2456, 2}, {2458, 1}, {2459, 2}, {2461, 1}, {2462, 1}, {2463, 1}, {2464, 1}, {2465, 3},
-    {2468, 2}, {2470, 2}, {2472, 2}, {2474, 1}, {2475, 1}, {2476, 1}, {2477, 1}, {2478, 3},
-    {2481, 1}, {2482, 1}, {2483, 1}, {2484, 1}, {2485, 1}, {2486, 1}, {2487, 1}, {2488, 1},
-    {2489, 4}, {2493, 1}, {2494, 1}, {2495, 2}, {2497, 2}, {2499, 1}, {2500, 1}, {2501, 2},
-    {2503, 1}, {2504, 4}, {2508, 1}, {2509, 1}, {2510, 2}, {2512, 2}, {2514, 1}, {2515, 1},
-    {2516, 2}, {2518, 2}, {2520, 2}, {2522, 2}, {2524, 2}, {2526, 1}, {2527, 2}, {2529, 1},
-    {2530, 1}, {2531, 1}, {2532, 2}, {2534, 1}, {2535, 4}, {2539, 1}, {2540, 1}, {2541, 1},
-    {2542, 1}, {2543, 1}, {2544, 4}, {2548, 1}, {2549, 1}, {2550, 1}, {2551, 1}, {2552, 2},
-    {2554, 2}, {2556, 1}, {2557, 3}, {2560, 1}, {2561, 1}, {2562, 3}, {2565, 1}, {2566, 2},
-    {2568, 1}, {2569, 2}, {2571, 1}, {2572, 4}, {2576, 2}, {2578, 3}, {2581, 2}, {2583, 2},
-    {2585, 1}, {2586, 1}, {2587, 1}, {2588, 2}, {2590, 2}, {2592, 1}, {2593, 2}, {2595, 1},
-    {2596, 1}, {2597, 1}, {2598, 2}, {2600, 2}, {2602, 3}, {2605, 1}, {2606, 1}, {2607, 1},
-    {2608, 1}, {2609, 4}, {2613, 1}, {2614, 3}, {2617, 1}, {2618, 1}, {2619, 1}, {2620, 1},
-    {2621, 3}, {2624, 1}, {2625, 2}, {2627, 3}, {2630, 4}, {2634, 1}, {2635, 1}, {2636, 2},
-    {2638, 1}, {2639, 2}, {2641, 2}, {2643, 2}, {2645, 1}, {2646, 2}, {2648, 3}, {2651, 2},
-    {2653, 1}, {2654, 2}, {2656, 3}, {2659, 2}, {2661, 2}, {2663, 1}, {2664, 2}, {2666, 1},
-    {2667, 4}, {2671, 1}, {2672, 0}, {2672, 2}, {2674, 5}, {2679, 0}, {2679, 2}, {2681, 2},
-    {2683, 2}, {2685, 1}, {2686, 1}, {2687, 4}, {2691, 1}, {2692, 0}, {2692, 2}, {2694, 2},
-    {2696, 5}, {2701, 0}, {2701, 2}, {2703, 2}, {2705, 1}, {2706, 2}, {2708, 1}, {2709, 1},
-    {2710, 1}, {2711, 1}, {2712, 4}, {2716, 1}, {2717, 0}, {2717, 2}, {2719, 5}, {2724, 0},
-    {2724, 2}, {2726, 1}, {2727, 1}, {2728, 1}, {2729, 1}, {2730, 1}, {2731, 1}, {2732, 1},
-    {2733, 1}, {2734, 1}, {2735, 1}, {2736, 1}, {2737, 4}, {2741, 1}, {2742, 1}, {2743, 1},
-    {2744, 1}, {2745, 1}, {2746, 1}, {2747, 1}, {2748, 2}, {2750, 1}, {2751, 1}, {2752, 1},
-    {2753, 1}, {2754, 1}, {2755, 2}, {2757, 1}, {2758, 1}, {2759, 5}, {2764, 1}, {2765, 1},
-    {2766, 1}, {2767, 1}, {2768, 1}, {2769, 1}, {2770, 4}, {2774, 0}, {2774, 2}, {2776, 1},
-    {2777, 2}, {2779, 1}, {2780, 1}, {2781, 4}, {2785, 1}, {2786, 1}, {2787, 2}, {2789, 1},
-    {2790, 2}, {2792, 1}, {2793, 1}, {2794, 1}, {2795, 2}, {2797, 1}, {2798, 1}, {2799, 1},
-    {2800, 2}, {2802, 4}, {2806, 2}, {2808, 2}, {2810, 2}, {2812, 2}, {2814, 1}, {2815, 2},
-    {2817, 2}, {2819, 1}, {2820, 1}, {2821, 1}, {2822, 1}, {2823, 0}, {2823, 2}, {2825, 2},
-    {2827, 2}, {2829, 0}, {2829, 2}, {2831, 2}, {2833, 2}, {2835, 1}, {2836, 0}, {2836, 2},
-    {2838, 2}, {2840, 1}, {2841, 0}, {2841, 2}, {2843, 2}, {2845, 2}, {2847, 1}, {2848, 4},
-    {2852, 2}, {2854, 3}, {2857, 2}, {2859, 2}, {2861, 4}, {2865, 1}, {2866, 4}, {2870, 2},
-    {2872, 2}, {2874, 2}, {2876, 1}, {2877, 1}, {2878, 1}, {2879, 2}, {2881, 1}, {2882, 4},
-    {2886, 1}, {2887, 1}, {2888, 1}, {2889, 4}, {2893, 1}, {2894, 1}, {2895, 1}, {2896, 0},
-    {2896, 1}, {2897, 1}, {2898, 1}, {2899, 1}, {2900, 1}, {2901, 2}, {2903, 2}, {2905, 2},
-    {2907, 1}, {2908, 1}, {2909, 1}, {2910, 1}, {2911, 1}, {2912, 4}, {2916, 1}, {2917, 1},
-    {2918, 0}, {2918, 4}, {2922, 2}, {2924, 2}, {2926, 2}, {2928, 2}, {2930, 1}, {2931, 1},
-    {2932, 2}, {2934, 1}, {2935, 1}, {2936, 3}, {2939, 2}, {2941, 2}, {2943, 1}, {2944, 4},
-    {2948, 1}, {2949, 3}, {2952, 1}, {2953, 1}, {2954, 1}, {2955, 1}, {2956, 1}, {2957, 1},
-    {2958, 4}, {2962, 1}, {2963, 1}, {2964, 1}, {2965, 1}, {2966, 1}, {2967, 1}, {2968, 1},
-    {2969, 3}, {2972, 0}, {2972, 0}, {2972, 0}, {2972, 1}, {2973, 3}, {2976, 0}, {2976, 0},
-    {2976, 0}, {2976, 1}, {2977, 1}, {2978, 0}, {2978, 2}, {2980, 1}, {2981, 2}, {2983, 1},
-    {2984, 2}, {2986, 1}, {2987, 2}, {2989, 2}, {2991, 2}, {2993, 1}, {2994, 2}, {2996, 1},
-    {2997, 1}, {2998, 3}, {3001, 1}, {3002, 1}, {3003, 1}, {3004, 4}, {3008, 1}, {3009, 1},
-    {3010, 1}, {3011, 1}, {3012, 1}, {3013, 1}, {3014, 1}, {3015, 2}, {3017, 2}, {3019, 2},
-    {3021, 2}, {3023, 1}, {3024, 2}, {3026, 1}, {3027, 3}, {3030, 1}, {3031, 1}, {3032, 1},
-    {3033, 4}, {3037, 1}, {3038, 2}, {3040, 3}, {3043, 1}, {3044, 1}, {3045, 1}, {3046, 1},
-    {3047, 1}, {3048, 4}, {3052, 2}, {3054, 2}, {3056, 2}, {3058, 2}, {3060, 2}, {3062, 4},
-    {3066, 2}, {3068, 2}, {3070, 1}, {3071, 3}, {3074, 1}, {3075, 1}, {3076, 1}, {3077, 4},
-    {3081, 1}, {3082, 1}, {3083, 1}, {3084, 1}, {3085, 1}, {3086, 1}, {3087, 3}, {3090, 0},
-    {3090, 1}, {3091, 1}, {3092, 1}, {3093, 1}, {3094, 3}, {3097, 1}, {3098, 1}, {3099, 0},
-    {3099, 2}, {3101, 2}, {3103, 1}, {3104, 1}, {3105, 0}, {3105, 1}, {3106, 1}, {3107, 1},
-    {3108, 4}, {3112, 1}, {3113, 1}, {3114, 1}, {3115, 1}, {3116, 1}, {3117, 2}, {3119, 0},
-    {3119, 2}, {3121, 1}, {3122, 1}, {3123, 2}, {3125, 2}, {3127, 1}, {3128, 2}, {3130, 1},
-    {3131, 1}, {3132, 1}, {3133, 1}, {3134, 4}, {3138, 1}, {3139, 1}, {3140, 4}, {3144, 1},
-    {3145, 0}, {3145, 2}, {3147, 1}, {3148, 1}, {3149, 0}, {3149, 2}, {3151, 1}, {3152, 1},
-    {3153, 2}, {3155, 1}, {3156, 2}, {3158, 1}, {3159, 1}, {3160, 1}, {3161, 2}, {3163, 1},
-    {3164, 1}, {3165, 1}, {3166, 0}, {3166, 2}, {3168, 2}, {3170, 1}, {3171, 1}, {3172, 0},
-    {3172, 2}, {3174, 1}, {3175, 2}, {3177, 1}, {3178, 1}, {3179, 3}, {3182, 1}, {3183, 1},
-    {3184, 1}, {3185, 1}, {3186, 1}, {3187, 1}, {3188, 4}, {3192, 1}, {3193, 1}, {3194, 4},
-    {3198, 1}, {3199, 1}, {3200, 4}, {3204, 1}, {3205, 4}, {3209, 1}, {3210, 1}, {3211, 0},
-    {3211, 1}, {3212, 1}, {3213, 1}, {3214, 1}, {3215, 1}, {3216, 1}, {3217, 2}, {3219, 1},
-    {3220, 5}, {3225, 0}, {3225, 1}, {3226, 2}, {3228, 2}, {3230, 6}, {3236, 0}, {3236, 1},
-    {3237, 1}, {3238, 1}, {3239, 2}, {3241, 1}, {3242, 1}, {3243, 1}, {3244, 5}, {3249, 0},
-    {3249, 1}, {3250, 1}, {3251, 5}, {3256, 0}, {3256, 1}, {3257, 2}, {3259, 1}, {3260, 5},
-    {3265, 0}, {3265, 1}, {3266, 4}, {3270, 1}, {3271, 4}, {3275, 0}, {3275, 1}, {3276, 1},
-    {3277, 1}, {3278, 1}, {3279, 1}, {3280, 1}, {3281, 0}, {3281, 1}, {3282, 1}, {3283, 1},
-    {3284, 1}, {3285, 1}, {3286, 1}, {3287, 1}, {3288, 4}, {3292, 0}, {3292, 1}, {3293, 1},
+    {746, 7}, {753, 2}, {755, 1}, {756, 1}, {757, 1}, {758, 6}, {764, 5}, {769, 1}, {770, 4},
+    {774, 5}, {779, 5}, {784, 3}, {787, 3}, {790, 3}, {793, 5}, {798, 4}, {802, 5}, {807, 3},
+    {810, 2}, {812, 1}, {813, 1}, {814, 4}, {818, 2}, {820, 2}, {822, 1}, {823, 2}, {825, 1},
+    {826, 1}, {827, 1}, {828, 1}, {829, 1}, {830, 2}, {832, 1}, {833, 2}, {835, 1}, {836, 1},
+    {837, 2}, {839, 1}, {840, 3}, {843, 1}, {844, 2}, {846, 1}, {847, 2}, {849, 2}, {851, 2},
+    {853, 2}, {855, 2}, {857, 2}, {859, 1}, {860, 3}, {863, 1}, {864, 2}, {866, 1}, {867, 2},
+    {869, 1}, {870, 0}, {870, 0}, {870, 1}, {871, 1}, {872, 1}, {873, 1}, {874, 1}, {875, 2},
+    {877, 1}, {878, 1}, {879, 1}, {880, 1}, {881, 1}, {882, 1}, {883, 1}, {884, 3}, {887, 4},
+    {891, 2}, {893, 1}, {894, 1}, {895, 1}, {896, 1}, {897, 1}, {898, 3}, {901, 2}, {903, 2},
+    {905, 1}, {906, 2}, {908, 1}, {909, 2}, {911, 1}, {912, 1}, {913, 1}, {914, 1}, {915, 1},
+    {916, 1}, {917, 3}, {920, 2}, {922, 1}, {923, 1}, {924, 1}, {925, 1}, {926, 1}, {927, 1},
+    {928, 1}, {929, 1}, {930, 3}, {933, 1}, {934, 1}, {935, 1}, {936, 1}, {937, 1}, {938, 1},
+    {939, 1}, {940, 1}, {941, 1}, {942, 1}, {943, 1}, {944, 1}, {945, 1}, {946, 1}, {947, 1},
+    {948, 1}, {949, 1}, {950, 1}, {951, 1}, {952, 1}, {953, 1}, {954, 1}, {955, 1}, {956, 1},
+    {957, 1}, {958, 1}, {959, 1}, {960, 1}, {961, 1}, {962, 1}, {963, 1}, {964, 1}, {965, 1},
+    {966, 1}, {967, 1}, {968, 1}, {969, 1}, {970, 1}, {971, 1}, {972, 1}, {973, 1}, {974, 1},
+    {975, 1}, {976, 1}, {977, 1}, {978, 1}, {979, 1}, {980, 1}, {981, 1}, {982, 1}, {983, 1},
+    {984, 1}, {985, 1}, {986, 1}, {987, 1}, {988, 1}, {989, 1}, {990, 1}, {991, 1}, {992, 1},
+    {993, 1}, {994, 1}, {995, 1}, {996, 1}, {997, 1}, {998, 1}, {999, 1}, {1000, 1}, {1001, 1},
+    {1002, 1}, {1003, 1}, {1004, 1}, {1005, 1}, {1006, 1}, {1007, 1}, {1008, 1}, {1009, 1},
+    {1010, 1}, {1011, 1}, {1012, 1}, {1013, 1}, {1014, 1}, {1015, 2}, {1017, 1}, {1018, 1},
+    {1019, 1}, {1020, 2}, {1022, 1}, {1023, 1}, {1024, 1}, {1025, 3}, {1028, 0}, {1028, 0},
+    {1028, 0}, {1028, 1}, {1029, 1}, {1030, 1}, {1031, 1}, {1032, 3}, {1035, 0}, {1035, 0},
+    {1035, 0}, {1035, 1}, {1036, 3}, {1039, 1}, {1040, 2}, {1042, 1}, {1043, 3}, {1046, 3},
+    {1049, 3}, {1052, 1}, {1053, 1}, {1054, 4}, {1058, 1}, {1059, 4}, {1063, 1}, {1064, 1},
+    {1065, 1}, {1066, 2}, {1068, 4}, {1072, 1}, {1073, 1}, {1074, 1}, {1075, 1}, {1076, 1},
+    {1077, 2}, {1079, 1}, {1080, 1}, {1081, 1}, {1082, 1}, {1083, 0}, {1083, 2}, {1085, 1},
+    {1086, 1}, {1087, 2}, {1089, 4}, {1093, 2}, {1095, 2}, {1097, 1}, {1098, 2}, {1100, 4},
+    {1104, 4}, {1108, 2}, {1110, 1}, {1111, 1}, {1112, 1}, {1113, 1}, {1114, 2}, {1116, 1},
+    {1117, 4}, {1121, 1}, {1122, 1}, {1123, 1}, {1124, 1}, {1125, 3}, {1128, 3}, {1131, 1},
+    {1132, 1}, {1133, 2}, {1135, 1}, {1136, 1}, {1137, 1}, {1138, 2}, {1140, 1}, {1141, 1},
+    {1142, 2}, {1144, 1}, {1145, 1}, {1146, 2}, {1148, 1}, {1149, 1}, {1150, 1}, {1151, 1},
+    {1152, 1}, {1153, 1}, {1154, 2}, {1156, 1}, {1157, 2}, {1159, 1}, {1160, 1}, {1161, 1},
+    {1162, 2}, {1164, 1}, {1165, 2}, {1167, 1}, {1168, 1}, {1169, 1}, {1170, 2}, {1172, 1},
+    {1173, 2}, {1175, 1}, {1176, 1}, {1177, 1}, {1178, 1}, {1179, 1}, {1180, 3}, {1183, 2},
+    {1185, 2}, {1187, 1}, {1188, 1}, {1189, 1}, {1190, 1}, {1191, 3}, {1194, 3}, {1197, 3},
+    {1200, 3}, {1203, 2}, {1205, 1}, {1206, 1}, {1207, 1}, {1208, 1}, {1209, 1}, {1210, 1},
+    {1211, 1}, {1212, 1}, {1213, 1}, {1214, 1}, {1215, 1}, {1216, 4}, {1220, 1}, {1221, 1},
+    {1222, 2}, {1224, 1}, {1225, 2}, {1227, 1}, {1228, 2}, {1230, 1}, {1231, 2}, {1233, 1},
+    {1234, 1}, {1235, 2}, {1237, 2}, {1239, 2}, {1241, 2}, {1243, 2}, {1245, 1}, {1246, 1},
+    {1247, 4}, {1251, 1}, {1252, 1}, {1253, 0}, {1253, 1}, {1254, 4}, {1258, 1}, {1259, 4},
+    {1263, 2}, {1265, 4}, {1269, 1}, {1270, 1}, {1271, 1}, {1272, 3}, {1275, 1}, {1276, 1},
+    {1277, 1}, {1278, 1}, {1279, 1}, {1280, 2}, {1282, 1}, {1283, 4}, {1287, 1}, {1288, 1},
+    {1289, 1}, {1290, 1}, {1291, 4}, {1295, 1}, {1296, 1}, {1297, 1}, {1298, 4}, {1302, 1},
+    {1303, 1}, {1304, 1}, {1305, 4}, {1309, 1}, {1310, 1}, {1311, 1}, {1312, 1}, {1313, 1},
+    {1314, 1}, {1315, 1}, {1316, 1}, {1317, 1}, {1318, 2}, {1320, 2}, {1322, 1}, {1323, 4},
+    {1327, 1}, {1328, 1}, {1329, 1}, {1330, 4}, {1334, 1}, {1335, 1}, {1336, 1}, {1337, 4},
+    {1341, 1}, {1342, 1}, {1343, 1}, {1344, 4}, {1348, 1}, {1349, 1}, {1350, 1}, {1351, 4},
+    {1355, 1}, {1356, 1}, {1357, 1}, {1358, 4}, {1362, 1}, {1363, 1}, {1364, 1}, {1365, 4},
+    {1369, 1}, {1370, 1}, {1371, 1}, {1372, 0}, {1372, 1}, {1373, 2}, {1375, 1}, {1376, 1},
+    {1377, 2}, {1379, 1}, {1380, 1}, {1381, 1}, {1382, 2}, {1384, 1}, {1385, 1}, {1386, 1},
+    {1387, 2}, {1389, 1}, {1390, 1}, {1391, 1}, {1392, 2}, {1394, 1}, {1395, 1}, {1396, 1},
+    {1397, 3}, {1400, 0}, {1400, 1}, {1401, 0}, {1401, 2}, {1403, 2}, {1405, 1}, {1406, 1},
+    {1407, 0}, {1407, 1}, {1408, 7}, {1415, 2}, {1417, 1}, {1418, 1}, {1419, 1}, {1420, 1},
+    {1421, 1}, {1422, 1}, {1423, 1}, {1424, 1}, {1425, 1}, {1426, 1}, {1427, 1}, {1428, 1},
+    {1429, 1}, {1430, 1}, {1431, 1}, {1432, 1}, {1433, 1}, {1434, 1}, {1435, 1}, {1436, 1},
+    {1437, 1}, {1438, 1}, {1439, 1}, {1440, 1}, {1441, 1}, {1442, 1}, {1443, 1}, {1444, 1},
+    {1445, 1}, {1446, 1}, {1447, 1}, {1448, 1}, {1449, 1}, {1450, 1}, {1451, 1}, {1452, 2},
+    {1454, 1}, {1455, 1}, {1456, 1}, {1457, 3}, {1460, 0}, {1460, 0}, {1460, 1}, {1461, 1},
+    {1462, 1}, {1463, 1}, {1464, 2}, {1466, 1}, {1467, 1}, {1468, 1}, {1469, 1}, {1470, 4},
+    {1474, 1}, {1475, 1}, {1476, 4}, {1480, 2}, {1482, 1}, {1483, 1}, {1484, 1}, {1485, 4},
+    {1489, 1}, {1490, 1}, {1491, 1}, {1492, 1}, {1493, 1}, {1494, 1}, {1495, 1}, {1496, 1},
+    {1497, 1}, {1498, 3}, {1501, 2}, {1503, 1}, {1504, 1}, {1505, 1}, {1506, 2}, {1508, 3},
+    {1511, 2}, {1513, 2}, {1515, 2}, {1517, 1}, {1518, 2}, {1520, 2}, {1522, 1}, {1523, 1},
+    {1524, 4}, {1528, 1}, {1529, 1}, {1530, 2}, {1532, 1}, {1533, 3}, {1536, 1}, {1537, 1},
+    {1538, 1}, {1539, 1}, {1540, 1}, {1541, 1}, {1542, 1}, {1543, 1}, {1544, 3}, {1547, 1},
+    {1548, 1}, {1549, 1}, {1550, 1}, {1551, 1}, {1552, 4}, {1556, 1}, {1557, 1}, {1558, 1},
+    {1559, 1}, {1560, 1}, {1561, 1}, {1562, 1}, {1563, 1}, {1564, 1}, {1565, 0}, {1565, 2},
+    {1567, 1}, {1568, 1}, {1569, 1}, {1570, 1}, {1571, 2}, {1573, 1}, {1574, 2}, {1576, 1},
+    {1577, 1}, {1578, 1}, {1579, 3}, {1582, 2}, {1584, 3}, {1587, 2}, {1589, 2}, {1591, 1},
+    {1592, 1}, {1593, 2}, {1595, 1}, {1596, 1}, {1597, 1}, {1598, 1}, {1599, 1}, {1600, 4},
+    {1604, 1}, {1605, 1}, {1606, 4}, {1610, 2}, {1612, 1}, {1613, 1}, {1614, 1}, {1615, 4},
+    {1619, 1}, {1620, 1}, {1621, 1}, {1622, 1}, {1623, 1}, {1624, 1}, {1625, 1}, {1626, 2},
+    {1628, 2}, {1630, 1}, {1631, 1}, {1632, 1}, {1633, 1}, {1634, 1}, {1635, 1}, {1636, 1},
+    {1637, 1}, {1638, 2}, {1640, 1}, {1641, 1}, {1642, 2}, {1644, 1}, {1645, 1}, {1646, 1},
+    {1647, 4}, {1651, 1}, {1652, 0}, {1652, 2}, {1654, 1}, {1655, 2}, {1657, 1}, {1658, 1},
+    {1659, 4}, {1663, 1}, {1664, 0}, {1664, 3}, {1667, 1}, {1668, 0}, {1668, 2}, {1670, 1},
+    {1671, 3}, {1674, 1}, {1675, 3}, {1678, 1}, {1679, 2}, {1681, 1}, {1682, 1}, {1683, 2},
+    {1685, 1}, {1686, 3}, {1689, 1}, {1690, 1}, {1691, 0}, {1691, 2}, {1693, 2}, {1695, 0},
+    {1695, 1}, {1696, 2}, {1698, 1}, {1699, 1}, {1700, 1}, {1701, 1}, {1702, 1}, {1703, 5},
+    {1708, 0}, {1708, 1}, {1709, 1}, {1710, 1}, {1711, 2}, {1713, 2}, {1715, 3}, {1718, 1},
+    {1719, 0}, {1719, 1}, {1720, 1}, {1721, 0}, {1721, 1}, {1722, 1}, {1723, 2}, {1725, 2},
+    {1727, 1}, {1728, 1}, {1729, 1}, {1730, 1}, {1731, 1}, {1732, 2}, {1734, 2}, {1736, 2},
+    {1738, 1}, {1739, 0}, {1739, 2}, {1741, 2}, {1743, 1}, {1744, 0}, {1744, 3}, {1747, 2},
+    {1749, 2}, {1751, 2}, {1753, 4}, {1757, 0}, {1757, 2}, {1759, 2}, {1761, 2}, {1763, 2},
+    {1765, 2}, {1767, 1}, {1768, 1}, {1769, 1}, {1770, 2}, {1772, 1}, {1773, 2}, {1775, 4},
+    {1779, 1}, {1780, 1}, {1781, 2}, {1783, 1}, {1784, 2}, {1786, 1}, {1787, 2}, {1789, 1},
+    {1790, 2}, {1792, 1}, {1793, 2}, {1795, 1}, {1796, 2}, {1798, 1}, {1799, 2}, {1801, 1},
+    {1802, 2}, {1804, 2}, {1806, 3}, {1809, 2}, {1811, 1}, {1812, 1}, {1813, 2}, {1815, 2},
+    {1817, 1}, {1818, 0}, {1818, 1}, {1819, 1}, {1820, 1}, {1821, 1}, {1822, 1}, {1823, 1},
+    {1824, 2}, {1826, 2}, {1828, 1}, {1829, 2}, {1831, 1}, {1832, 2}, {1834, 2}, {1836, 1},
+    {1837, 1}, {1838, 2}, {1840, 1}, {1841, 2}, {1843, 1}, {1844, 2}, {1846, 1}, {1847, 0},
+    {1847, 2}, {1849, 2}, {1851, 0}, {1851, 3}, {1854, 1}, {1855, 1}, {1856, 1}, {1857, 1},
+    {1858, 0}, {1858, 1}, {1859, 1}, {1860, 2}, {1862, 4}, {1866, 2}, {1868, 1}, {1869, 1},
+    {1870, 2}, {1872, 1}, {1873, 1}, {1874, 1}, {1875, 4}, {1879, 1}, {1880, 2}, {1882, 1},
+    {1883, 2}, {1885, 1}, {1886, 2}, {1888, 1}, {1889, 1}, {1890, 1}, {1891, 2}, {1893, 1},
+    {1894, 4}, {1898, 1}, {1899, 2}, {1901, 2}, {1903, 2}, {1905, 3}, {1908, 1}, {1909, 1},
+    {1910, 2}, {1912, 1}, {1913, 1}, {1914, 1}, {1915, 1}, {1916, 1}, {1917, 1}, {1918, 1},
+    {1919, 2}, {1921, 1}, {1922, 1}, {1923, 1}, {1924, 1}, {1925, 1}, {1926, 1}, {1927, 2},
+    {1929, 2}, {1931, 2}, {1933, 2}, {1935, 1}, {1936, 2}, {1938, 1}, {1939, 1}, {1940, 1},
+    {1941, 1}, {1942, 2}, {1944, 2}, {1946, 1}, {1947, 1}, {1948, 1}, {1949, 1}, {1950, 2},
+    {1952, 2}, {1954, 1}, {1955, 1}, {1956, 1}, {1957, 1}, {1958, 2}, {1960, 1}, {1961, 1},
+    {1962, 1}, {1963, 0}, {1963, 2}, {1965, 2}, {1967, 4}, {1971, 2}, {1973, 2}, {1975, 2},
+    {1977, 1}, {1978, 1}, {1979, 1}, {1980, 1}, {1981, 2}, {1983, 1}, {1984, 3}, {1987, 2},
+    {1989, 2}, {1991, 2}, {1993, 3}, {1996, 1}, {1997, 1}, {1998, 1}, {1999, 4}, {2003, 1},
+    {2004, 1}, {2005, 1}, {2006, 1}, {2007, 2}, {2009, 1}, {2010, 4}, {2014, 1}, {2015, 1},
+    {2016, 4}, {2020, 1}, {2021, 1}, {2022, 4}, {2026, 1}, {2027, 1}, {2028, 4}, {2032, 1},
+    {2033, 1}, {2034, 1}, {2035, 1}, {2036, 2}, {2038, 3}, {2041, 2}, {2043, 1}, {2044, 1},
+    {2045, 1}, {2046, 1}, {2047, 2}, {2049, 2}, {2051, 2}, {2053, 4}, {2057, 1}, {2058, 1},
+    {2059, 2}, {2061, 3}, {2064, 2}, {2066, 2}, {2068, 1}, {2069, 1}, {2070, 1}, {2071, 1},
+    {2072, 4}, {2076, 1}, {2077, 2}, {2079, 4}, {2083, 1}, {2084, 1}, {2085, 1}, {2086, 2},
+    {2088, 3}, {2091, 2}, {2093, 1}, {2094, 1}, {2095, 1}, {2096, 4}, {2100, 1}, {2101, 1},
+    {2102, 2}, {2104, 1}, {2105, 1}, {2106, 4}, {2110, 1}, {2111, 1}, {2112, 4}, {2116, 1},
+    {2117, 1}, {2118, 4}, {2122, 1}, {2123, 1}, {2124, 4}, {2128, 1}, {2129, 0}, {2129, 2},
+    {2131, 2}, {2133, 2}, {2135, 5}, {2140, 0}, {2140, 1}, {2141, 1}, {2142, 1}, {2143, 2},
+    {2145, 3}, {2148, 1}, {2149, 0}, {2149, 2}, {2151, 1}, {2152, 1}, {2153, 1}, {2154, 1},
+    {2155, 3}, {2158, 1}, {2159, 2}, {2161, 1}, {2162, 2}, {2164, 3}, {2167, 1}, {2168, 4},
+    {2172, 1}, {2173, 1}, {2174, 1}, {2175, 1}, {2176, 2}, {2178, 1}, {2179, 5}, {2184, 1},
+    {2185, 1}, {2186, 1}, {2187, 1}, {2188, 1}, {2189, 1}, {2190, 1}, {2191, 1}, {2192, 1},
+    {2193, 2}, {2195, 1}, {2196, 1}, {2197, 1}, {2198, 2}, {2200, 1}, {2201, 1}, {2202, 1},
+    {2203, 1}, {2204, 2}, {2206, 0}, {2206, 2}, {2208, 3}, {2211, 3}, {2214, 2}, {2216, 3},
+    {2219, 1}, {2220, 1}, {2221, 0}, {2221, 2}, {2223, 3}, {2226, 2}, {2228, 3}, {2231, 1},
+    {2232, 3}, {2235, 1}, {2236, 1}, {2237, 0}, {2237, 2}, {2239, 2}, {2241, 1}, {2242, 2},
+    {2244, 1}, {2245, 0}, {2245, 2}, {2247, 1}, {2248, 2}, {2250, 2}, {2252, 1}, {2253, 2},
+    {2255, 1}, {2256, 2}, {2258, 0}, {2258, 2}, {2260, 2}, {2262, 1}, {2263, 2}, {2265, 1},
+    {2266, 2}, {2268, 1}, {2269, 0}, {2269, 1}, {2270, 1}, {2271, 2}, {2273, 2}, {2275, 2},
+    {2277, 1}, {2278, 2}, {2280, 1}, {2281, 2}, {2283, 1}, {2284, 1}, {2285, 1}, {2286, 1},
+    {2287, 1}, {2288, 1}, {2289, 1}, {2290, 4}, {2294, 1}, {2295, 1}, {2296, 1}, {2297, 2},
+    {2299, 1}, {2300, 1}, {2301, 2}, {2303, 2}, {2305, 2}, {2307, 1}, {2308, 2}, {2310, 1},
+    {2311, 2}, {2313, 2}, {2315, 2}, {2317, 1}, {2318, 2}, {2320, 1}, {2321, 1}, {2322, 2},
+    {2324, 1}, {2325, 1}, {2326, 2}, {2328, 1}, {2329, 1}, {2330, 2}, {2332, 1}, {2333, 2},
+    {2335, 1}, {2336, 1}, {2337, 1}, {2338, 1}, {2339, 1}, {2340, 2}, {2342, 1}, {2343, 1},
+    {2344, 1}, {2345, 1}, {2346, 2}, {2348, 1}, {2349, 2}, {2351, 1}, {2352, 1}, {2353, 4},
+    {2357, 1}, {2358, 1}, {2359, 1}, {2360, 1}, {2361, 1}, {2362, 1}, {2363, 1}, {2364, 1},
+    {2365, 1}, {2366, 3}, {2369, 0}, {2369, 2}, {2371, 0}, {2371, 0}, {2371, 1}, {2372, 1},
+    {2373, 1}, {2374, 1}, {2375, 2}, {2377, 1}, {2378, 1}, {2379, 1}, {2380, 2}, {2382, 0},
+    {2382, 3}, {2385, 1}, {2386, 2}, {2388, 2}, {2390, 2}, {2392, 1}, {2393, 4}, {2397, 2},
+    {2399, 1}, {2400, 1}, {2401, 3}, {2404, 1}, {2405, 1}, {2406, 1}, {2407, 1}, {2408, 0},
+    {2408, 1}, {2409, 3}, {2412, 2}, {2414, 2}, {2416, 1}, {2417, 1}, {2418, 1}, {2419, 2},
+    {2421, 2}, {2423, 1}, {2424, 3}, {2427, 1}, {2428, 1}, {2429, 1}, {2430, 2}, {2432, 1},
+    {2433, 1}, {2434, 1}, {2435, 1}, {2436, 2}, {2438, 1}, {2439, 1}, {2440, 1}, {2441, 1},
+    {2442, 4}, {2446, 1}, {2447, 1}, {2448, 1}, {2449, 1}, {2450, 1}, {2451, 1}, {2452, 1},
+    {2453, 2}, {2455, 1}, {2456, 1}, {2457, 1}, {2458, 2}, {2460, 0}, {2460, 2}, {2462, 2},
+    {2464, 2}, {2466, 1}, {2467, 1}, {2468, 1}, {2469, 1}, {2470, 0}, {2470, 2}, {2472, 1},
+    {2473, 2}, {2475, 1}, {2476, 2}, {2478, 1}, {2479, 1}, {2480, 1}, {2481, 1}, {2482, 3},
+    {2485, 2}, {2487, 2}, {2489, 2}, {2491, 1}, {2492, 1}, {2493, 1}, {2494, 1}, {2495, 3},
+    {2498, 1}, {2499, 1}, {2500, 1}, {2501, 1}, {2502, 1}, {2503, 1}, {2504, 1}, {2505, 1},
+    {2506, 4}, {2510, 1}, {2511, 1}, {2512, 2}, {2514, 2}, {2516, 1}, {2517, 1}, {2518, 2},
+    {2520, 1}, {2521, 4}, {2525, 1}, {2526, 1}, {2527, 2}, {2529, 2}, {2531, 1}, {2532, 1},
+    {2533, 2}, {2535, 2}, {2537, 2}, {2539, 2}, {2541, 2}, {2543, 1}, {2544, 2}, {2546, 1},
+    {2547, 1}, {2548, 1}, {2549, 2}, {2551, 1}, {2552, 4}, {2556, 1}, {2557, 1}, {2558, 1},
+    {2559, 1}, {2560, 1}, {2561, 4}, {2565, 1}, {2566, 1}, {2567, 1}, {2568, 1}, {2569, 2},
+    {2571, 2}, {2573, 1}, {2574, 3}, {2577, 1}, {2578, 1}, {2579, 3}, {2582, 1}, {2583, 2},
+    {2585, 1}, {2586, 2}, {2588, 1}, {2589, 4}, {2593, 2}, {2595, 3}, {2598, 2}, {2600, 2},
+    {2602, 1}, {2603, 1}, {2604, 1}, {2605, 2}, {2607, 2}, {2609, 1}, {2610, 2}, {2612, 1},
+    {2613, 1}, {2614, 1}, {2615, 2}, {2617, 2}, {2619, 3}, {2622, 1}, {2623, 1}, {2624, 1},
+    {2625, 1}, {2626, 4}, {2630, 1}, {2631, 3}, {2634, 1}, {2635, 1}, {2636, 1}, {2637, 1},
+    {2638, 3}, {2641, 1}, {2642, 2}, {2644, 3}, {2647, 4}, {2651, 1}, {2652, 1}, {2653, 2},
+    {2655, 1}, {2656, 2}, {2658, 2}, {2660, 2}, {2662, 1}, {2663, 2}, {2665, 3}, {2668, 2},
+    {2670, 1}, {2671, 2}, {2673, 3}, {2676, 2}, {2678, 2}, {2680, 1}, {2681, 2}, {2683, 1},
+    {2684, 4}, {2688, 1}, {2689, 0}, {2689, 2}, {2691, 5}, {2696, 0}, {2696, 2}, {2698, 2},
+    {2700, 2}, {2702, 1}, {2703, 1}, {2704, 4}, {2708, 1}, {2709, 0}, {2709, 2}, {2711, 2},
+    {2713, 5}, {2718, 0}, {2718, 2}, {2720, 2}, {2722, 1}, {2723, 2}, {2725, 1}, {2726, 1},
+    {2727, 1}, {2728, 1}, {2729, 4}, {2733, 1}, {2734, 0}, {2734, 2}, {2736, 5}, {2741, 0},
+    {2741, 2}, {2743, 1}, {2744, 1}, {2745, 1}, {2746, 1}, {2747, 1}, {2748, 1}, {2749, 1},
+    {2750, 1}, {2751, 1}, {2752, 1}, {2753, 1}, {2754, 4}, {2758, 1}, {2759, 1}, {2760, 1},
+    {2761, 1}, {2762, 1}, {2763, 1}, {2764, 1}, {2765, 2}, {2767, 1}, {2768, 1}, {2769, 1},
+    {2770, 1}, {2771, 1}, {2772, 2}, {2774, 1}, {2775, 1}, {2776, 5}, {2781, 1}, {2782, 1},
+    {2783, 1}, {2784, 1}, {2785, 1}, {2786, 1}, {2787, 4}, {2791, 0}, {2791, 2}, {2793, 1},
+    {2794, 2}, {2796, 1}, {2797, 1}, {2798, 4}, {2802, 1}, {2803, 1}, {2804, 2}, {2806, 1},
+    {2807, 2}, {2809, 1}, {2810, 1}, {2811, 1}, {2812, 2}, {2814, 1}, {2815, 1}, {2816, 1},
+    {2817, 2}, {2819, 4}, {2823, 2}, {2825, 2}, {2827, 2}, {2829, 2}, {2831, 1}, {2832, 2},
+    {2834, 2}, {2836, 1}, {2837, 1}, {2838, 1}, {2839, 1}, {2840, 0}, {2840, 2}, {2842, 2},
+    {2844, 2}, {2846, 0}, {2846, 2}, {2848, 2}, {2850, 2}, {2852, 1}, {2853, 0}, {2853, 2},
+    {2855, 2}, {2857, 1}, {2858, 0}, {2858, 2}, {2860, 2}, {2862, 2}, {2864, 1}, {2865, 4},
+    {2869, 2}, {2871, 3}, {2874, 2}, {2876, 2}, {2878, 4}, {2882, 1}, {2883, 4}, {2887, 2},
+    {2889, 2}, {2891, 2}, {2893, 1}, {2894, 1}, {2895, 1}, {2896, 2}, {2898, 1}, {2899, 4},
+    {2903, 1}, {2904, 1}, {2905, 1}, {2906, 4}, {2910, 1}, {2911, 1}, {2912, 1}, {2913, 0},
+    {2913, 1}, {2914, 1}, {2915, 1}, {2916, 1}, {2917, 1}, {2918, 2}, {2920, 2}, {2922, 2},
+    {2924, 1}, {2925, 1}, {2926, 1}, {2927, 1}, {2928, 1}, {2929, 4}, {2933, 1}, {2934, 1},
+    {2935, 0}, {2935, 4}, {2939, 2}, {2941, 2}, {2943, 2}, {2945, 2}, {2947, 1}, {2948, 1},
+    {2949, 2}, {2951, 1}, {2952, 1}, {2953, 3}, {2956, 2}, {2958, 2}, {2960, 1}, {2961, 4},
+    {2965, 1}, {2966, 3}, {2969, 1}, {2970, 1}, {2971, 1}, {2972, 1}, {2973, 1}, {2974, 1},
+    {2975, 4}, {2979, 1}, {2980, 1}, {2981, 1}, {2982, 1}, {2983, 1}, {2984, 1}, {2985, 1},
+    {2986, 3}, {2989, 0}, {2989, 0}, {2989, 0}, {2989, 1}, {2990, 3}, {2993, 0}, {2993, 0},
+    {2993, 0}, {2993, 1}, {2994, 1}, {2995, 0}, {2995, 2}, {2997, 1}, {2998, 2}, {3000, 1},
+    {3001, 2}, {3003, 1}, {3004, 2}, {3006, 2}, {3008, 2}, {3010, 1}, {3011, 2}, {3013, 1},
+    {3014, 1}, {3015, 3}, {3018, 1}, {3019, 1}, {3020, 1}, {3021, 4}, {3025, 1}, {3026, 1},
+    {3027, 1}, {3028, 1}, {3029, 1}, {3030, 1}, {3031, 1}, {3032, 2}, {3034, 2}, {3036, 2},
+    {3038, 2}, {3040, 1}, {3041, 2}, {3043, 1}, {3044, 3}, {3047, 1}, {3048, 1}, {3049, 1},
+    {3050, 4}, {3054, 1}, {3055, 2}, {3057, 3}, {3060, 1}, {3061, 1}, {3062, 1}, {3063, 1},
+    {3064, 1}, {3065, 4}, {3069, 2}, {3071, 2}, {3073, 2}, {3075, 2}, {3077, 2}, {3079, 4},
+    {3083, 2}, {3085, 2}, {3087, 1}, {3088, 3}, {3091, 1}, {3092, 1}, {3093, 1}, {3094, 4},
+    {3098, 1}, {3099, 1}, {3100, 1}, {3101, 1}, {3102, 1}, {3103, 1}, {3104, 3}, {3107, 0},
+    {3107, 1}, {3108, 1}, {3109, 1}, {3110, 1}, {3111, 3}, {3114, 1}, {3115, 1}, {3116, 0},
+    {3116, 2}, {3118, 2}, {3120, 1}, {3121, 1}, {3122, 0}, {3122, 1}, {3123, 1}, {3124, 1},
+    {3125, 4}, {3129, 1}, {3130, 1}, {3131, 1}, {3132, 1}, {3133, 1}, {3134, 2}, {3136, 0},
+    {3136, 2}, {3138, 1}, {3139, 1}, {3140, 2}, {3142, 2}, {3144, 1}, {3145, 2}, {3147, 1},
+    {3148, 1}, {3149, 1}, {3150, 1}, {3151, 4}, {3155, 1}, {3156, 1}, {3157, 4}, {3161, 1},
+    {3162, 0}, {3162, 2}, {3164, 1}, {3165, 1}, {3166, 0}, {3166, 2}, {3168, 1}, {3169, 1},
+    {3170, 2}, {3172, 1}, {3173, 2}, {3175, 1}, {3176, 1}, {3177, 1}, {3178, 2}, {3180, 1},
+    {3181, 1}, {3182, 1}, {3183, 0}, {3183, 2}, {3185, 2}, {3187, 1}, {3188, 1}, {3189, 0},
+    {3189, 2}, {3191, 1}, {3192, 2}, {3194, 1}, {3195, 1}, {3196, 3}, {3199, 1}, {3200, 1},
+    {3201, 1}, {3202, 1}, {3203, 1}, {3204, 1}, {3205, 4}, {3209, 1}, {3210, 1}, {3211, 4},
+    {3215, 1}, {3216, 1}, {3217, 4}, {3221, 1}, {3222, 4}, {3226, 1}, {3227, 1}, {3228, 0},
+    {3228, 1}, {3229, 1}, {3230, 1}, {3231, 1}, {3232, 1}, {3233, 1}, {3234, 2}, {3236, 1},
+    {3237, 5}, {3242, 0}, {3242, 1}, {3243, 2}, {3245, 2}, {3247, 6}, {3253, 0}, {3253, 1},
+    {3254, 1}, {3255, 1}, {3256, 2}, {3258, 1}, {3259, 1}, {3260, 1}, {3261, 5}, {3266, 0},
+    {3266, 1}, {3267, 1}, {3268, 5}, {3273, 0}, {3273, 1}, {3274, 2}, {3276, 1}, {3277, 5},
+    {3282, 0}, {3282, 1}, {3283, 4}, {3287, 1}, {3288, 4}, {3292, 0}, {3292, 1}, {3293, 1},
     {3294, 1}, {3295, 1}, {3296, 1}, {3297, 1}, {3298, 0}, {3298, 1}, {3299, 1}, {3300, 1},
-    {3301, 3}, {3304, 1}, {3305, 1}, {3306, 4}, {3310, 0}, {3310, 1}, {3311, 1}, {3312, 1},
-    {3313, 1}, {3314, 1}, {3315, 1}, {3316, 1}, {3317, 2}, {3319, 4}, {3323, 1}, {3324, 1},
-    {3325, 1}, {3326, 4}, {3330, 1}, {3331, 1}, {3332, 1}, {3333, 1}, {3334, 1}, {3335, 1},
-    {3336, 1}, {3337, 1}, {3338, 1}, {3339, 1}, {3340, 1}, {3341, 1}, {3342, 1}, {3343, 1},
-    {3344, 4}, {3348, 1}, {3349, 0}, {3349, 1}, {3350, 1}, {3351, 2}, {3353, 1}, {3354, 1},
-    {3355, 3}, {3358, 1}, {3359, 5}, {3364, 0}, {3364, 1}, {3365, 3}, {3368, 1}, {3369, 2},
-    {3371, 1}, {3372, 1}, {3373, 1}, {3374, 1}, {3375, 0}, {3375, 1}, {3376, 1}, {3377, 1},
-    {3378, 1}, {3379, 0}, {3379, 2}, {3381, 4}, {3385, 2}, {3387, 2}, {3389, 1}, {3390, 2},
-    {3392, 1}, {3393, 1}, {3394, 1}, {3395, 2}, {3397, 2}, {3399, 1}, {3400, 1}, {3401, 0},
-    {3401, 1}, {3402, 1}, {3403, 2}, {3405, 1}, {3406, 3}, {3409, 2}, {3411, 1}, {3412, 1},
-    {3413, 2}, {3415, 1}, {3416, 1}, {3417, 0}, {3417, 2}, {3419, 4}, {3423, 2}, {3425, 1},
-    {3426, 1}, {3427, 1}, {3428, 1}, {3429, 0}, {3429, 1}, {3430, 1}, {3431, 2}, {3433, 1},
-    {3434, 2}, {3436, 1}, {3437, 2}, {3439, 1}, {3440, 0}, {3440, 2}, {3442, 1}, {3443, 2},
-    {3445, 1}, {3446, 2}, {3448, 2}, {3450, 2}, {3452, 2}, {3454, 2}, {3456, 1}, {3457, 1},
-    {3458, 1}, {3459, 0}, {3459, 1}, {3460, 4}, {3464, 2}, {3466, 1}, {3467, 1}, {3468, 4},
-    {3472, 1}, {3473, 0}, {3473, 1}, {3474, 1}, {3475, 5}, {3480, 0}, {3480, 1}, {3481, 1},
-    {3482, 6}, {3488, 0}, {3488, 1}, {3489, 1}, {3490, 2}, {3492, 1}, {3493, 1}, {3494, 2},
-    {3496, 1}, {3497, 1}, {3498, 1}, {3499, 1}, {3500, 1}, {3501, 1}, {3502, 3}, {3505, 1},
-    {3506, 3}, {3509, 1}, {3510, 3}, {3513, 2}, {3515, 6}, {3521, 0}, {3521, 1}, {3522, 3},
-    {3525, 5}, {3530, 0}, {3530, 1}, {3531, 2}, {3533, 1}, {3534, 2}, {3536, 1}, {3537, 1},
-    {3538, 1}, {3539, 1}, {3540, 1}, {3541, 1}, {3542, 2}, {3544, 1}, {3545, 2}, {3547, 2},
-    {3549, 1}, {3550, 1}, {3551, 1}, {3552, 1}, {3553, 1}, {3554, 1}, {3555, 1}, {3556, 2},
-    {3558, 1}, {3559, 2}, {3561, 1}, {3562, 1}, {3563, 2}, {3565, 2}, {3567, 1}, {3568, 1},
-    {3569, 1}, {3570, 1}, {3571, 1}, {3572, 0}, {3572, 1}, {3573, 3}, {3576, 1}, {3577, 1},
-    {3578, 3}, {3581, 2}, {3583, 0}, {3583, 2}, {3585, 2}, {3587, 2}, {3589, 0}, {3589, 1},
-    {3590, 1}, {3591, 1}, {3592, 1}, {3593, 2}, {3595, 2}, {3597, 2}, {3599, 2}, {3601, 2},
-    {3603, 1}, {3604, 2}, {3606, 2}, {3608, 2}, {3610, 0}, {3610, 1}, {3611, 5}, {3616, 0},
-    {3616, 2}, {3618, 2}, {3620, 1}, {3621, 1}, {3622, 1}, {3623, 2}, {3625, 1}, {3626, 1},
-    {3627, 6}, {3633, 0}, {3633, 1}, {3634, 3}, {3637, 2}, {3639, 5}, {3644, 0}, {3644, 1},
-    {3645, 1}, {3646, 1}, {3647, 1}, {3648, 4}, {3652, 0}, {3652, 1}, {3653, 1}, {3654, 1},
-    {3655, 2}, {3657, 1}, {3658, 2}, {3660, 1}, {3661, 1}, {3662, 1}, {3663, 1}, {3664, 1},
-    {3665, 4}, {3669, 1}, {3670, 0}, {3670, 6}, {3676, 0}, {3676, 1}, {3677, 1}, {3678, 2},
-    {3680, 1}, {3681, 2}, {3683, 1}, {3684, 1}, {3685, 1}, {3686, 1}, {3687, 1}, {3688, 1},
-    {3689, 2}, {3691, 2}, {3693, 3}, {3696, 1}, {3697, 0}, {3697, 4}, {3701, 1}, {3702, 2},
-    {3704, 3}, {3707, 3}, {3710, 2}, {3712, 3}, {3715, 4}, {3719, 1}, {3720, 2}, {3722, 2},
-    {3724, 2}, {3726, 2}, {3728, 1}, {3729, 1}, {3730, 4}, {3734, 1}, {3735, 0}, {3735, 1},
-    {3736, 1}, {3737, 1}, {3738, 1}, {3739, 1}, {3740, 1}, {3741, 1}, {3742, 2}, {3744, 5},
-    {3749, 0}, {3749, 1}, {3750, 1}, {3751, 1}, {3752, 2}, {3754, 2}, {3756, 2}, {3758, 2},
-    {3760, 3}, {3763, 1}, {3764, 3}, {3767, 1}, {3768, 0}, {3768, 2}, {3770, 2}, {3772, 0},
-    {3772, 1}, {3773, 1}, {3774, 2}, {3776, 2}, {3778, 2}, {3780, 3}, {3783, 1}, {3784, 0},
-    {3784, 2}, {3786, 2}, {3788, 0}, {3788, 1}, {3789, 2}, {3791, 4}, {3795, 2}, {3797, 2},
-    {3799, 1}, {3800, 2}, {3802, 2}, {3804, 1}, {3805, 2}, {3807, 1}, {3808, 1}, {3809, 1},
-    {3810, 2}, {3812, 1}, {3813, 1}, {3814, 0}, {3814, 1}, {3815, 1}, {3816, 2}, {3818, 3},
-    {3821, 2}, {3823, 2}, {3825, 2}, {3827, 0}, {3827, 1}, {3828, 1}, {3829, 2}, {3831, 2},
-    {3833, 2}, {3835, 2}, {3837, 2}, {3839, 1}, {3840, 4}, {3844, 1}, {3845, 0}, {3845, 1},
-    {3846, 1}, {3847, 1}, {3848, 1}, {3849, 3}, {3852, 1}, {3853, 2}, {3855, 1}, {3856, 3},
-    {3859, 1}, {3860, 0}, {3860, 1}, {3861, 2}, {3863, 2}, {3865, 2}, {3867, 0}, {3867, 1},
-    {3868, 2}, {3870, 1}, {3871, 4}, {3875, 2}, {3877, 1}, {3878, 2}, {3880, 1}, {3881, 1},
-    {3882, 0}, {3882, 3}, {3885, 3}, {3888, 1}, {3889, 2}, {3891, 2}, {3893, 2}, {3895, 1},
-    {3896, 4}, {3900, 1}, {3901, 0}, {3901, 1}, {3902, 1}, {3903, 1}, {3904, 1}, {3905, 1},
-    {3906, 1}, {3907, 2}, {3909, 3}, {3912, 2}, {3914, 3}, {3917, 2}, {3919, 1}, {3920, 2},
-    {3922, 1}, {3923, 1}, {3924, 1}, {3925, 1}, {3926, 1}, {3927, 4}, {3931, 1}, {3932, 0},
-    {3932, 1}, {3933, 1}, {3934, 2}, {3936, 6}, {3942, 0}, {3942, 1}, {3943, 2}, {3945, 1},
-    {3946, 2}, {3948, 1}, {3949, 1}, {3950, 1}, {3951, 1}, {3952, 6}, {3958, 0}, {3958, 1},
-    {3959, 1}, {3960, 1}, {3961, 2}, {3963, 1}, {3964, 1}, {3965, 2}, {3967, 1}, {3968, 1},
-    {3969, 1}, {3970, 1}, {3971, 1}, {3972, 2}, {3974, 1}, {3975, 1}, {3976, 1}, {3977, 2},
-    {3979, 1}, {3980, 1}, {3981, 1}, {3982, 1}, {3983, 1}, {3984, 2}, {3986, 1}, {3987, 2},
-    {3989, 1}, {3990, 1}, {3991, 1}, {3992, 2}, {3994, 1}, {3995, 2}, {3997, 1}, {3998, 1},
-    {3999, 1}, {4000, 1}, {4001, 3}, {4004, 1}, {4005, 3}, {4008, 1}, {4009, 3}, {4012, 2},
-    {4014, 1}, {4015, 1}, {4016, 4}, {4020, 0}, {4020, 2}, {4022, 2}, {4024, 2}, {4026, 2},
-    {4028, 1}, {4029, 2}, {4031, 5}, {4036, 0}, {4036, 1}, {4037, 3}, {4040, 2}, {4042, 1},
-    {4043, 1}, {4044, 1}, {4045, 3}, {4048, 1}, {4049, 1}, {4050, 2}, {4052, 1}, {4053, 2},
-    {4055, 1}, {4056, 1}, {4057, 1}, {4058, 2}, {4060, 1}, {4061, 1}, {4062, 1}, {4063, 1},
-    {4064, 2}, {4066, 2}, {4068, 1}, {4069, 2}, {4071, 2}, {4073, 1}, {4074, 2}, {4076, 2},
-    {4078, 1}, {4079, 1}, {4080, 1}, {4081, 2}, {4083, 2}, {4085, 1}, {4086, 1}, {4087, 2},
-    {4089, 2}, {4091, 1}, {4092, 2}, {4094, 1}, {4095, 2}, {4097, 2}, {4099, 1}, {4100, 1},
-    {4101, 2}, {4103, 1}, {4104, 1}, {4105, 1}, {4106, 1}, {4107, 2}, {4109, 1}, {4110, 1},
-    {4111, 2}, {4113, 1}, {4114, 2}, {4116, 1}, {4117, 1}, {4118, 2}, {4120, 1}, {4121, 2},
-    {4123, 1}, {4124, 1}, {4125, 1}, {4126, 2}, {4128, 2}, {4130, 1}, {4131, 2}, {4133, 2},
-    {4135, 1}, {4136, 1}, {4137, 1}, {4138, 1}, {4139, 4}, {4143, 1}, {4144, 0}, {4144, 1},
-    {4145, 6}, {4151, 0}, {4151, 1}, {4152, 1}, {4153, 1}, {4154, 1}, {4155, 2}, {4157, 1},
-    {4158, 2}, {4160, 1}, {4161, 1}, {4162, 1}, {4163, 1}, {4164, 3}, {4167, 2}, {4169, 3},
-    {4172, 1}, {4173, 3}, {4176, 1}, {4177, 6}, {4183, 0}, {4183, 1}, {4184, 2}, {4186, 2},
-    {4188, 1}, {4189, 1}, {4190, 1}, {4191, 1}, {4192, 1}, {4193, 2}, {4195, 1}, {4196, 1},
-    {4197, 1}, {4198, 2}, {4200, 1}, {4201, 1}, {4202, 1}, {4203, 1}, {4204, 1}, {4205, 1},
-    {4206, 1}, {4207, 3}, {4210, 1}, {4211, 1}, {4212, 2}, {4214, 1}, {4215, 2}, {4217, 1},
-    {4218, 1}, {4219, 1}, {4220, 2}, {4222, 2}, {4224, 1}, {4225, 1}, {4226, 1}, {4227, 2},
-    {4229, 2}, {4231, 1}, {4232, 1}, {4233, 2}, {4235, 2}, {4237, 1}, {4238, 2}, {4240, 1},
-    {4241, 0}, {4241, 1}, {4242, 2}, {4244, 2}, {4246, 1}, {4247, 5}, {4252, 0}, {4252, 1},
-    {4253, 2}, {4255, 2}, {4257, 1}, {4258, 1}, {4259, 2}, {4261, 1}, {4262, 2}, {4264, 1},
-    {4265, 1}, {4266, 0}, {4266, 1}, {4267, 2}, {4269, 2}, {4271, 2}, {4273, 2}, {4275, 2},
-    {4277, 2}, {4279, 2}, {4281, 2}, {4283, 2}, {4285, 2}, {4287, 0}, {4287, 1}, {4288, 3},
-    {4291, 5}, {4296, 0}, {4296, 1}, {4297, 2}, {4299, 1}, {4300, 2}, {4302, 1}, {4303, 1},
-    {4304, 1}, {4305, 1}, {4306, 0}, {4306, 2}, {4308, 2}, {4310, 2}, {4312, 2}, {4314, 2},
-    {4316, 1}, {4317, 2}, {4319, 2}, {4321, 2}, {4323, 1}, {4324, 1}, {4325, 1}, {4326, 1},
-    {4327, 0}, {4327, 1}, {4328, 2}, {4330, 2}, {4332, 6}, {4338, 0}, {4338, 1}, {4339, 1},
-    {4340, 2}, {4342, 2}, {4344, 1}, {4345, 2}, {4347, 1}, {4348, 1}, {4349, 1}, {4350, 1},
-    {4351, 1}, {4352, 2}, {4354, 1}, {4355, 1}, {4356, 2}, {4358, 0}, {4358, 1}, {4359, 2},
-    {4361, 2}, {4363, 2}, {4365, 0}, {4365, 1}, {4366, 1}, {4367, 2}, {4369, 2}, {4371, 3},
-    {4374, 5}, {4379, 0}, {4379, 2}, {4381, 1}, {4382, 2}, {4384, 2}, {4386, 1}, {4387, 2},
-    {4389, 5}, {4394, 0}, {4394, 1}, {4395, 1}, {4396, 2}, {4398, 2}, {4400, 1}, {4401, 2},
-    {4403, 2}, {4405, 1}, {4406, 2}, {4408, 1}, {4409, 1}, {4410, 1}, {4411, 1}, {4412, 0},
-    {4412, 1}, {4413, 1}, {4414, 1}, {4415, 1}, {4416, 4}, {4420, 1}, {4421, 1}, {4422, 2},
-    {4424, 1}, {4425, 2}, {4427, 1}, {4428, 1}, {4429, 1}, {4430, 1}, {4431, 1}, {4432, 4},
-    {4436, 1}, {4437, 1}, {4438, 1}, {4439, 1}, {4440, 1}, {4441, 1}, {4442, 1}, {4443, 2},
-    {4445, 1}, {4446, 1}, {4447, 1}, {4448, 2}, {4450, 0}, {4450, 1}, {4451, 5}, {4456, 0},
-    {4456, 1}, {4457, 1}, {4458, 1}, {4459, 5}, {4464, 0}, {4464, 1}, {4465, 1}, {4466, 1},
-    {4467, 1}, {4468, 2}, {4470, 1}, {4471, 1}, {4472, 2}, {4474, 0}, {4474, 1}, {4475, 2},
-    {4477, 2}, {4479, 2}, {4481, 3}, {4484, 1}, {4485, 2}, {4487, 1}, {4488, 1}, {4489, 1},
-    {4490, 1}, {4491, 1}, {4492, 1}, {4493, 1}, {4494, 2}, {4496, 1}, {4497, 1}, {4498, 1},
-    {4499, 1}, {4500, 1}, {4501, 4}, {4505, 1}, {4506, 0}, {4506, 1}, {4507, 3}, {4510, 2},
-    {4512, 2}, {4514, 0}, {4514, 1}, {4515, 1}, {4516, 1}, {4517, 1}, {4518, 2}, {4520, 1},
-    {4521, 2}, {4523, 1}, {4524, 1}, {4525, 1}, {4526, 1}, {4527, 1}, {4528, 1}, {4529, 1},
-    {4530, 1}, {4531, 1}, {4532, 1}, {4533, 1}, {4534, 1}, {4535, 2}, {4537, 1}, {4538, 1},
-    {4539, 1}, {4540, 1}, {4541, 1}, {4542, 1}, {4543, 1}, {4544, 2}, {4546, 2}, {4548, 1},
-    {4549, 1}, {4550, 1}, {4551, 1}, {4552, 0}, {4552, 1}, {4553, 1}, {4554, 2}, {4556, 2},
-    {4558, 2}, {4560, 2}, {4562, 1}, {4563, 2}, {4565, 2}, {4567, 2}, {4569, 1}, {4570, 2},
-    {4572, 1}, {4573, 2}, {4575, 1}, {4576, 0}, {4576, 2}, {4578, 1}, {4579, 1}, {4580, 1},
-    {4581, 0}, {4581, 2}, {4583, 1}, {4584, 1}, {4585, 1}, {4586, 1}, {4587, 1}, {4588, 1},
-    {4589, 2}, {4591, 2}, {4593, 1}, {4594, 1}, {4595, 1}, {4596, 1}, {4597, 1}, {4598, 2},
-    {4600, 2}, {4602, 2}, {4604, 4}, {4608, 4}, {4612, 2}, {4614, 2}, {4616, 0}, {4616, 1},
-    {4617, 2}, {4619, 1}, {4620, 2}, {4622, 1}, {4623, 1}, {4624, 1}, {4625, 1}, {4626, 1},
-    {4627, 1}, {4628, 1}, {4629, 1}, {4630, 1}, {4631, 1}, {4632, 1}, {4633, 1}, {4634, 1},
-    {4635, 1}, {4636, 1}, {4637, 0}, {4637, 2}, {4639, 1}, {4640, 1}, {4641, 4}, {4645, 2},
-    {4647, 1}, {4648, 1},
+    {3301, 1}, {3302, 1}, {3303, 1}, {3304, 1}, {3305, 4}, {3309, 0}, {3309, 1}, {3310, 1},
+    {3311, 1}, {3312, 1}, {3313, 1}, {3314, 1}, {3315, 0}, {3315, 1}, {3316, 1}, {3317, 1},
+    {3318, 3}, {3321, 1}, {3322, 1}, {3323, 4}, {3327, 0}, {3327, 1}, {3328, 1}, {3329, 1},
+    {3330, 1}, {3331, 1}, {3332, 1}, {3333, 1}, {3334, 2}, {3336, 4}, {3340, 1}, {3341, 1},
+    {3342, 1}, {3343, 4}, {3347, 1}, {3348, 1}, {3349, 1}, {3350, 1}, {3351, 1}, {3352, 1},
+    {3353, 1}, {3354, 1}, {3355, 1}, {3356, 1}, {3357, 1}, {3358, 1}, {3359, 1}, {3360, 1},
+    {3361, 4}, {3365, 1}, {3366, 0}, {3366, 1}, {3367, 1}, {3368, 2}, {3370, 1}, {3371, 1},
+    {3372, 3}, {3375, 1}, {3376, 5}, {3381, 0}, {3381, 1}, {3382, 3}, {3385, 1}, {3386, 2},
+    {3388, 1}, {3389, 1}, {3390, 1}, {3391, 1}, {3392, 0}, {3392, 1}, {3393, 1}, {3394, 1},
+    {3395, 1}, {3396, 0}, {3396, 2}, {3398, 4}, {3402, 2}, {3404, 2}, {3406, 1}, {3407, 2},
+    {3409, 1}, {3410, 1}, {3411, 1}, {3412, 2}, {3414, 2}, {3416, 1}, {3417, 1}, {3418, 0},
+    {3418, 1}, {3419, 1}, {3420, 2}, {3422, 1}, {3423, 3}, {3426, 2}, {3428, 1}, {3429, 1},
+    {3430, 2}, {3432, 1}, {3433, 1}, {3434, 0}, {3434, 2}, {3436, 4}, {3440, 2}, {3442, 1},
+    {3443, 1}, {3444, 1}, {3445, 1}, {3446, 0}, {3446, 1}, {3447, 1}, {3448, 2}, {3450, 1},
+    {3451, 2}, {3453, 1}, {3454, 2}, {3456, 1}, {3457, 0}, {3457, 2}, {3459, 1}, {3460, 2},
+    {3462, 1}, {3463, 2}, {3465, 2}, {3467, 2}, {3469, 2}, {3471, 2}, {3473, 1}, {3474, 1},
+    {3475, 1}, {3476, 0}, {3476, 1}, {3477, 4}, {3481, 2}, {3483, 1}, {3484, 1}, {3485, 4},
+    {3489, 1}, {3490, 0}, {3490, 1}, {3491, 1}, {3492, 5}, {3497, 0}, {3497, 1}, {3498, 1},
+    {3499, 6}, {3505, 0}, {3505, 1}, {3506, 1}, {3507, 2}, {3509, 1}, {3510, 1}, {3511, 2},
+    {3513, 1}, {3514, 1}, {3515, 1}, {3516, 1}, {3517, 1}, {3518, 1}, {3519, 3}, {3522, 1},
+    {3523, 3}, {3526, 1}, {3527, 3}, {3530, 2}, {3532, 6}, {3538, 0}, {3538, 1}, {3539, 3},
+    {3542, 5}, {3547, 0}, {3547, 1}, {3548, 2}, {3550, 1}, {3551, 2}, {3553, 1}, {3554, 1},
+    {3555, 1}, {3556, 1}, {3557, 1}, {3558, 1}, {3559, 2}, {3561, 1}, {3562, 2}, {3564, 2},
+    {3566, 1}, {3567, 1}, {3568, 1}, {3569, 1}, {3570, 1}, {3571, 1}, {3572, 1}, {3573, 2},
+    {3575, 1}, {3576, 2}, {3578, 1}, {3579, 1}, {3580, 2}, {3582, 2}, {3584, 1}, {3585, 1},
+    {3586, 1}, {3587, 1}, {3588, 1}, {3589, 0}, {3589, 1}, {3590, 3}, {3593, 1}, {3594, 1},
+    {3595, 3}, {3598, 2}, {3600, 0}, {3600, 2}, {3602, 2}, {3604, 2}, {3606, 0}, {3606, 1},
+    {3607, 1}, {3608, 1}, {3609, 1}, {3610, 2}, {3612, 2}, {3614, 2}, {3616, 2}, {3618, 2},
+    {3620, 1}, {3621, 2}, {3623, 2}, {3625, 2}, {3627, 0}, {3627, 1}, {3628, 5}, {3633, 0},
+    {3633, 2}, {3635, 2}, {3637, 1}, {3638, 1}, {3639, 1}, {3640, 2}, {3642, 1}, {3643, 1},
+    {3644, 6}, {3650, 0}, {3650, 1}, {3651, 3}, {3654, 2}, {3656, 5}, {3661, 0}, {3661, 1},
+    {3662, 1}, {3663, 1}, {3664, 1}, {3665, 4}, {3669, 0}, {3669, 1}, {3670, 1}, {3671, 1},
+    {3672, 2}, {3674, 1}, {3675, 2}, {3677, 1}, {3678, 1}, {3679, 1}, {3680, 1}, {3681, 1},
+    {3682, 4}, {3686, 1}, {3687, 0}, {3687, 6}, {3693, 0}, {3693, 1}, {3694, 1}, {3695, 2},
+    {3697, 1}, {3698, 2}, {3700, 1}, {3701, 1}, {3702, 1}, {3703, 1}, {3704, 1}, {3705, 1},
+    {3706, 2}, {3708, 2}, {3710, 3}, {3713, 1}, {3714, 0}, {3714, 4}, {3718, 1}, {3719, 2},
+    {3721, 3}, {3724, 3}, {3727, 2}, {3729, 3}, {3732, 4}, {3736, 1}, {3737, 2}, {3739, 2},
+    {3741, 2}, {3743, 2}, {3745, 1}, {3746, 1}, {3747, 4}, {3751, 1}, {3752, 0}, {3752, 1},
+    {3753, 1}, {3754, 1}, {3755, 1}, {3756, 1}, {3757, 1}, {3758, 1}, {3759, 2}, {3761, 5},
+    {3766, 0}, {3766, 1}, {3767, 1}, {3768, 1}, {3769, 2}, {3771, 2}, {3773, 2}, {3775, 2},
+    {3777, 3}, {3780, 1}, {3781, 3}, {3784, 1}, {3785, 0}, {3785, 2}, {3787, 2}, {3789, 0},
+    {3789, 1}, {3790, 1}, {3791, 2}, {3793, 2}, {3795, 2}, {3797, 3}, {3800, 1}, {3801, 0},
+    {3801, 2}, {3803, 2}, {3805, 0}, {3805, 1}, {3806, 2}, {3808, 4}, {3812, 2}, {3814, 2},
+    {3816, 1}, {3817, 2}, {3819, 2}, {3821, 1}, {3822, 2}, {3824, 1}, {3825, 1}, {3826, 1},
+    {3827, 2}, {3829, 1}, {3830, 1}, {3831, 0}, {3831, 1}, {3832, 1}, {3833, 2}, {3835, 3},
+    {3838, 2}, {3840, 2}, {3842, 2}, {3844, 0}, {3844, 1}, {3845, 1}, {3846, 2}, {3848, 2},
+    {3850, 2}, {3852, 2}, {3854, 2}, {3856, 1}, {3857, 4}, {3861, 1}, {3862, 0}, {3862, 1},
+    {3863, 1}, {3864, 1}, {3865, 1}, {3866, 3}, {3869, 1}, {3870, 2}, {3872, 1}, {3873, 3},
+    {3876, 1}, {3877, 0}, {3877, 1}, {3878, 2}, {3880, 2}, {3882, 2}, {3884, 0}, {3884, 1},
+    {3885, 2}, {3887, 1}, {3888, 4}, {3892, 2}, {3894, 1}, {3895, 2}, {3897, 1}, {3898, 1},
+    {3899, 0}, {3899, 3}, {3902, 3}, {3905, 1}, {3906, 2}, {3908, 2}, {3910, 2}, {3912, 1},
+    {3913, 4}, {3917, 1}, {3918, 0}, {3918, 1}, {3919, 1}, {3920, 1}, {3921, 1}, {3922, 1},
+    {3923, 1}, {3924, 2}, {3926, 3}, {3929, 2}, {3931, 3}, {3934, 2}, {3936, 1}, {3937, 2},
+    {3939, 1}, {3940, 1}, {3941, 1}, {3942, 1}, {3943, 1}, {3944, 4}, {3948, 1}, {3949, 0},
+    {3949, 1}, {3950, 1}, {3951, 2}, {3953, 6}, {3959, 0}, {3959, 1}, {3960, 2}, {3962, 1},
+    {3963, 2}, {3965, 1}, {3966, 1}, {3967, 1}, {3968, 1}, {3969, 6}, {3975, 0}, {3975, 1},
+    {3976, 1}, {3977, 1}, {3978, 2}, {3980, 1}, {3981, 1}, {3982, 2}, {3984, 1}, {3985, 1},
+    {3986, 1}, {3987, 1}, {3988, 1}, {3989, 2}, {3991, 1}, {3992, 1}, {3993, 1}, {3994, 2},
+    {3996, 1}, {3997, 1}, {3998, 1}, {3999, 1}, {4000, 1}, {4001, 2}, {4003, 1}, {4004, 2},
+    {4006, 1}, {4007, 1}, {4008, 1}, {4009, 2}, {4011, 1}, {4012, 2}, {4014, 1}, {4015, 1},
+    {4016, 1}, {4017, 1}, {4018, 3}, {4021, 1}, {4022, 3}, {4025, 1}, {4026, 3}, {4029, 2},
+    {4031, 1}, {4032, 1}, {4033, 4}, {4037, 0}, {4037, 2}, {4039, 2}, {4041, 2}, {4043, 2},
+    {4045, 1}, {4046, 2}, {4048, 5}, {4053, 0}, {4053, 1}, {4054, 3}, {4057, 2}, {4059, 1},
+    {4060, 1}, {4061, 1}, {4062, 3}, {4065, 1}, {4066, 1}, {4067, 2}, {4069, 1}, {4070, 2},
+    {4072, 1}, {4073, 1}, {4074, 1}, {4075, 2}, {4077, 1}, {4078, 1}, {4079, 1}, {4080, 1},
+    {4081, 2}, {4083, 2}, {4085, 1}, {4086, 2}, {4088, 2}, {4090, 1}, {4091, 2}, {4093, 2},
+    {4095, 1}, {4096, 1}, {4097, 1}, {4098, 2}, {4100, 2}, {4102, 1}, {4103, 1}, {4104, 2},
+    {4106, 2}, {4108, 1}, {4109, 2}, {4111, 1}, {4112, 2}, {4114, 2}, {4116, 1}, {4117, 1},
+    {4118, 2}, {4120, 1}, {4121, 1}, {4122, 1}, {4123, 1}, {4124, 2}, {4126, 1}, {4127, 1},
+    {4128, 2}, {4130, 1}, {4131, 2}, {4133, 1}, {4134, 1}, {4135, 2}, {4137, 1}, {4138, 2},
+    {4140, 1}, {4141, 1}, {4142, 1}, {4143, 2}, {4145, 2}, {4147, 1}, {4148, 2}, {4150, 2},
+    {4152, 1}, {4153, 1}, {4154, 1}, {4155, 1}, {4156, 4}, {4160, 1}, {4161, 0}, {4161, 1},
+    {4162, 6}, {4168, 0}, {4168, 1}, {4169, 1}, {4170, 1}, {4171, 1}, {4172, 2}, {4174, 1},
+    {4175, 2}, {4177, 1}, {4178, 1}, {4179, 1}, {4180, 1}, {4181, 3}, {4184, 2}, {4186, 3},
+    {4189, 1}, {4190, 3}, {4193, 1}, {4194, 6}, {4200, 0}, {4200, 1}, {4201, 2}, {4203, 2},
+    {4205, 1}, {4206, 1}, {4207, 1}, {4208, 1}, {4209, 1}, {4210, 2}, {4212, 1}, {4213, 1},
+    {4214, 1}, {4215, 2}, {4217, 1}, {4218, 1}, {4219, 1}, {4220, 1}, {4221, 1}, {4222, 1},
+    {4223, 1}, {4224, 3}, {4227, 1}, {4228, 1}, {4229, 2}, {4231, 1}, {4232, 2}, {4234, 1},
+    {4235, 1}, {4236, 1}, {4237, 2}, {4239, 2}, {4241, 1}, {4242, 1}, {4243, 1}, {4244, 2},
+    {4246, 2}, {4248, 1}, {4249, 1}, {4250, 2}, {4252, 2}, {4254, 1}, {4255, 2}, {4257, 1},
+    {4258, 0}, {4258, 1}, {4259, 2}, {4261, 2}, {4263, 1}, {4264, 5}, {4269, 0}, {4269, 1},
+    {4270, 2}, {4272, 2}, {4274, 1}, {4275, 1}, {4276, 2}, {4278, 1}, {4279, 2}, {4281, 1},
+    {4282, 1}, {4283, 0}, {4283, 1}, {4284, 2}, {4286, 2}, {4288, 2}, {4290, 2}, {4292, 2},
+    {4294, 2}, {4296, 2}, {4298, 2}, {4300, 2}, {4302, 2}, {4304, 0}, {4304, 1}, {4305, 3},
+    {4308, 5}, {4313, 0}, {4313, 1}, {4314, 2}, {4316, 1}, {4317, 2}, {4319, 1}, {4320, 1},
+    {4321, 1}, {4322, 1}, {4323, 0}, {4323, 2}, {4325, 2}, {4327, 2}, {4329, 2}, {4331, 2},
+    {4333, 1}, {4334, 2}, {4336, 2}, {4338, 2}, {4340, 1}, {4341, 1}, {4342, 1}, {4343, 1},
+    {4344, 0}, {4344, 1}, {4345, 2}, {4347, 2}, {4349, 6}, {4355, 0}, {4355, 1}, {4356, 1},
+    {4357, 2}, {4359, 2}, {4361, 1}, {4362, 2}, {4364, 1}, {4365, 1}, {4366, 1}, {4367, 1},
+    {4368, 1}, {4369, 2}, {4371, 1}, {4372, 1}, {4373, 2}, {4375, 0}, {4375, 1}, {4376, 2},
+    {4378, 2}, {4380, 2}, {4382, 0}, {4382, 1}, {4383, 1}, {4384, 2}, {4386, 2}, {4388, 3},
+    {4391, 5}, {4396, 0}, {4396, 2}, {4398, 1}, {4399, 2}, {4401, 2}, {4403, 1}, {4404, 2},
+    {4406, 5}, {4411, 0}, {4411, 1}, {4412, 1}, {4413, 2}, {4415, 2}, {4417, 1}, {4418, 2},
+    {4420, 2}, {4422, 1}, {4423, 2}, {4425, 1}, {4426, 1}, {4427, 1}, {4428, 1}, {4429, 0},
+    {4429, 1}, {4430, 1}, {4431, 1}, {4432, 1}, {4433, 4}, {4437, 1}, {4438, 1}, {4439, 2},
+    {4441, 1}, {4442, 2}, {4444, 1}, {4445, 1}, {4446, 1}, {4447, 1}, {4448, 1}, {4449, 4},
+    {4453, 1}, {4454, 1}, {4455, 1}, {4456, 1}, {4457, 1}, {4458, 1}, {4459, 1}, {4460, 2},
+    {4462, 1}, {4463, 1}, {4464, 1}, {4465, 2}, {4467, 0}, {4467, 1}, {4468, 5}, {4473, 0},
+    {4473, 1}, {4474, 1}, {4475, 1}, {4476, 5}, {4481, 0}, {4481, 1}, {4482, 1}, {4483, 1},
+    {4484, 1}, {4485, 2}, {4487, 1}, {4488, 1}, {4489, 2}, {4491, 0}, {4491, 1}, {4492, 2},
+    {4494, 2}, {4496, 2}, {4498, 3}, {4501, 1}, {4502, 2}, {4504, 1}, {4505, 1}, {4506, 1},
+    {4507, 1}, {4508, 1}, {4509, 1}, {4510, 1}, {4511, 2}, {4513, 1}, {4514, 1}, {4515, 1},
+    {4516, 1}, {4517, 1}, {4518, 4}, {4522, 1}, {4523, 0}, {4523, 1}, {4524, 3}, {4527, 2},
+    {4529, 2}, {4531, 0}, {4531, 1}, {4532, 1}, {4533, 1}, {4534, 1}, {4535, 2}, {4537, 1},
+    {4538, 2}, {4540, 1}, {4541, 1}, {4542, 1}, {4543, 1}, {4544, 1}, {4545, 1}, {4546, 1},
+    {4547, 1}, {4548, 1}, {4549, 1}, {4550, 1}, {4551, 1}, {4552, 2}, {4554, 1}, {4555, 1},
+    {4556, 1}, {4557, 1}, {4558, 1}, {4559, 1}, {4560, 1}, {4561, 1}, {4562, 5}, {4567, 1},
+    {4568, 1}, {4569, 1}, {4570, 1}, {4571, 1}, {4572, 1}, {4573, 1}, {4574, 1}, {4575, 1},
+    {4576, 1}, {4577, 1}, {4578, 1}, {4579, 1}, {4580, 3}, {4583, 0}, {4583, 1}, {4584, 1},
+    {4585, 1}, {4586, 1}, {4587, 2}, {4589, 1}, {4590, 1}, {4591, 1}, {4592, 2}, {4594, 0},
+    {4594, 1}, {4595, 2}, {4597, 1}, {4598, 1}, {4599, 1}, {4600, 2}, {4602, 1}, {4603, 1},
+    {4604, 2}, {4606, 2}, {4608, 2}, {4610, 1}, {4611, 5}, {4616, 0}, {4616, 1}, {4617, 1},
+    {4618, 2}, {4620, 2}, {4622, 2}, {4624, 2}, {4626, 2}, {4628, 1}, {4629, 1}, {4630, 3},
+    {4633, 1}, {4634, 1}, {4635, 1}, {4636, 2}, {4638, 1}, {4639, 1}, {4640, 1}, {4641, 2},
+    {4643, 1}, {4644, 1}, {4645, 0}, {4645, 2}, {4647, 1}, {4648, 2}, {4650, 2}, {4652, 1},
+    {4653, 1}, {4654, 1}, {4655, 1}, {4656, 0}, {4656, 1}, {4657, 1}, {4658, 2}, {4660, 2},
+    {4662, 2}, {4664, 2}, {4666, 1}, {4667, 2}, {4669, 2}, {4671, 2}, {4673, 1}, {4674, 2},
+    {4676, 1}, {4677, 2}, {4679, 1}, {4680, 0}, {4680, 2}, {4682, 1}, {4683, 1}, {4684, 1},
+    {4685, 0}, {4685, 2}, {4687, 1}, {4688, 1}, {4689, 1}, {4690, 1}, {4691, 1}, {4692, 1},
+    {4693, 2}, {4695, 2}, {4697, 1}, {4698, 1}, {4699, 1}, {4700, 1}, {4701, 1}, {4702, 2},
+    {4704, 2}, {4706, 2}, {4708, 4}, {4712, 4}, {4716, 2}, {4718, 2}, {4720, 0}, {4720, 1},
+    {4721, 2}, {4723, 1}, {4724, 2}, {4726, 1}, {4727, 1}, {4728, 1}, {4729, 1}, {4730, 1},
+    {4731, 1}, {4732, 1}, {4733, 1}, {4734, 1}, {4735, 1}, {4736, 1}, {4737, 1}, {4738, 1},
+    {4739, 1}, {4740, 1}, {4741, 0}, {4741, 2}, {4743, 1}, {4744, 1}, {4745, 4}, {4749, 2},
+    {4751, 1}, {4752, 1},
 };
 
-inline constexpr Op kOps[4649] = {
+inline constexpr Op kOps[4753] = {
     {kType, 4, 0, 0},  // n0 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 0, 3, 0},  // required: qvf_version, source, sections
@@ -14740,11 +14946,11 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n4 type
     {kProperties, 86, 4, 0},  // properties: isovalue, colormap, opacity, replication
     {kType, 8, 0, 0},  // n5 type
-    {kItems, 304, 0, 0},  // items
+    {kItems, 310, 0, 0},  // items
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
     {kType, 8, 0, 0},  // n6 type
-    {kItems, 305, 0, 0},  // items
+    {kItems, 311, 0, 0},  // items
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
     {kType, 4, 0, 0},  // n7 type
@@ -14761,7 +14967,7 @@ inline constexpr Op kOps[4649] = {
     {kType, 32, 0, 0},  // n10 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 3, 0, 0},  // pattern ^[^/][^\0]*$
-    {kNot, 318, 0, 0},  // not
+    {kNot, 324, 0, 0},  // not
     {kType, 32, 0, 0},  // n11 type
     {kEnum, 78, 10, 0},  // enum
     {kType, 64, 0, 0},  // n12 type
@@ -14779,47 +14985,47 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n16 type
     {kRequired, 96, 3, 0},  // required: id, kind, members
     {kProperties, 134, 9, 0},  // properties: id, kind, label, component, critical, structure_ref, run_ref...
-    {kOneOf, 99, 70, 0},  // oneOf
-    {kAllOf, 171, 2, 0},  // n17 allOf
-    {kAllOf, 175, 2, 0},  // n18 allOf
-    {kAllOf, 183, 2, 0},  // n19 allOf
-    {kAllOf, 191, 2, 0},  // n20 allOf
+    {kOneOf, 99, 71, 0},  // oneOf
+    {kAllOf, 172, 2, 0},  // n17 allOf
+    {kAllOf, 176, 2, 0},  // n18 allOf
+    {kAllOf, 184, 2, 0},  // n19 allOf
+    {kAllOf, 192, 2, 0},  // n20 allOf
     {kType, 4, 0, 0},  // n21 type
-    {kRequired, 193, 3, 0},  // required: symbol, position, atomic_number
+    {kRequired, 194, 3, 0},  // required: symbol, position, atomic_number
     {kProperties, 168, 12, 0},  // properties: symbol, position, atomic_number, b_factor, insertion_code, a...
     {kDependentRequired, 0, 1, 0},  // dependentRequired
     {kType, 4, 0, 0},  // n22 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 201, 1, 0},  // required: type
+    {kRequired, 202, 1, 0},  // required: type
     {kProperties, 192, 4, 0},  // properties: type, iso, aniso, frame
-    {kIf, 454, 456, 457},  // if
+    {kIf, 461, 463, 464},  // if
     {kType, 8, 0, 0},  // n23 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 461, 0, 0},  // items
+    {kItems, 468, 0, 0},  // items
     {kType, 4, 0, 0},  // n24 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 202, 1, 0},  // patternProperties
-    {kRequired, 217, 3, 0},  // required: name, role, atoms
+    {kRequired, 218, 3, 0},  // required: name, role, atoms
     {kProperties, 204, 7, 0},  // properties: name, role, atoms, label, charge, multiplicity, boundary_bon...
-    {kAllOf, 234, 1, 0},  // allOf
+    {kAllOf, 235, 1, 0},  // allOf
     {kType, 4, 0, 0},  // n25 type
-    {kRequired, 235, 1, 0},  // required: atoms
+    {kRequired, 236, 1, 0},  // required: atoms
     {kProperties, 220, 5, 0},  // properties: atoms, pbc, lattice_vectors, dimensionality, regions
-    {kAllOf, 249, 6, 0},  // allOf
+    {kAllOf, 250, 6, 0},  // allOf
     {kType, 4, 0, 0},  // n26 type
-    {kRequired, 255, 4, 0},  // required: name, seq, chain, atom_indices
+    {kRequired, 256, 4, 0},  // required: name, seq, chain, atom_indices
     {kProperties, 252, 5, 0},  // properties: name, seq, chain, insertion_code, atom_indices
     {kType, 4, 0, 0},  // n27 type
-    {kRequired, 259, 4, 0},  // required: type, chain, start_seq, end_seq
+    {kRequired, 260, 4, 0},  // required: type, chain, start_seq, end_seq
     {kProperties, 262, 9, 0},  // properties: type, chain, start_seq, end_seq, start_insertion_code, end_i...
-    {kAllOf, 271, 2, 0},  // allOf
+    {kAllOf, 272, 2, 0},  // allOf
     {kProperties, 288, 12, 0},  // n28 properties: kind, members, chains, residues, secondary_structure, b_fact...
     {kProperties, 316, 3, 0},  // n29 properties: kind, wavefunction_ref, members
     {kType, 4, 0, 0},  // n30 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 322, 1, 0},  // patternProperties
-    {kRequired, 276, 3, 0},  // required: origin, voxel_vectors, shape
+    {kRequired, 277, 3, 0},  // required: origin, voxel_vectors, shape
     {kProperties, 328, 7, 0},  // properties: origin, voxel_vectors, shape, periodic, includes_endpoint, s...
     {kProperties, 346, 5, 0},  // n31 properties: kind, wavefunction_ref, mo_index, spin, members
     {kDependentRequired, 3, 2, 0},  // dependentRequired
@@ -14837,146 +15043,146 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n42 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 454, 1, 0},  // patternProperties
-    {kRequired, 321, 2, 0},  // required: kind, values
+    {kRequired, 322, 2, 0},  // required: kind, values
     {kProperties, 456, 5, 0},  // properties: kind, values, units, labels, trajectory_ref
-    {kAllOf, 328, 1, 0},  // allOf
-    {kAllOf, 329, 2, 0},  // n43 allOf
-    {kAllOf, 333, 2, 0},  // n44 allOf
+    {kAllOf, 329, 1, 0},  // allOf
+    {kAllOf, 330, 2, 0},  // n43 allOf
+    {kAllOf, 334, 2, 0},  // n44 allOf
     {kType, 4, 0, 0},  // n45 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 478, 1, 0},  // patternProperties
-    {kRequired, 335, 3, 0},  // required: units, description, kind
+    {kRequired, 336, 3, 0},  // required: units, description, kind
     {kProperties, 480, 3, 0},  // properties: units, description, kind
     {kType, 4, 0, 0},  // n46 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 486, 2, 0},  // patternProperties
     {kProperties, 544, 2, 0},  // n47 properties: kind, members
-    {kAllOf, 346, 2, 0},  // n48 allOf
-    {kAllOf, 351, 2, 0},  // n49 allOf
-    {kAllOf, 353, 2, 0},  // n50 allOf
-    {kAllOf, 362, 2, 0},  // n51 allOf
+    {kAllOf, 347, 2, 0},  // n48 allOf
+    {kAllOf, 352, 2, 0},  // n49 allOf
+    {kAllOf, 354, 2, 0},  // n50 allOf
+    {kAllOf, 363, 2, 0},  // n51 allOf
     {kProperties, 582, 2, 0},  // n52 properties: kind, members
     {kType, 4, 0, 0},  // n53 type
-    {kRequired, 366, 2, 0},  // required: symbol, atomic_number
+    {kRequired, 367, 2, 0},  // required: symbol, atomic_number
     {kProperties, 586, 2, 0},  // properties: symbol, atomic_number
     {kType, 4, 0, 0},  // n54 type
-    {kAnyOf, 371, 3, 0},  // anyOf
+    {kAnyOf, 372, 3, 0},  // anyOf
     {kProperties, 602, 11, 0},  // properties: symbols, atomic_numbers, atoms, n_frames, energies, kind, pb...
     {kType, 4, 0, 0},  // n55 type
-    {kAllOf, 387, 1, 0},  // allOf
+    {kAllOf, 388, 1, 0},  // allOf
     {kProperties, 630, 1, 0},  // properties: units
     {kProperties, 650, 2, 0},  // n56 properties: kind, members
     {kType, 4, 0, 0},  // n57 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 654, 1, 0},  // patternProperties
-    {kRequired, 390, 3, 0},  // required: frame_index, label, kind
+    {kRequired, 391, 3, 0},  // required: frame_index, label, kind
     {kProperties, 656, 4, 0},  // properties: frame_index, label, kind, energy_eh
     {kType, 4, 0, 0},  // n58 type
-    {kAllOf, 398, 1, 0},  // allOf
+    {kAllOf, 399, 1, 0},  // allOf
     {kProperties, 666, 10, 0},  // properties: waypoints, reaction_coordinate, reaction_coordinate_label, r...
-    {kAllOf, 406, 2, 0},  // n59 allOf
+    {kAllOf, 407, 2, 0},  // n59 allOf
     {kProperties, 700, 2, 0},  // n60 properties: kind, members
     {kType, 4, 0, 0},  // n61 type
-    {kRequired, 412, 1, 0},  // required: label
+    {kRequired, 413, 1, 0},  // required: label
     {kProperties, 704, 3, 0},  // properties: label, unit, atoms
     {kType, 4, 0, 0},  // n62 type
     {kProperties, 710, 11, 0},  // properties: axis_a, axis_b, axis_a_label, axis_b_label, coordinate_a_lab...
     {kProperties, 734, 3, 0},  // n63 properties: kind, trajectory_ref, members
-    {kRequired, 414, 4, 0},  // required: id, kind, members, trajectory_ref
+    {kRequired, 415, 4, 0},  // required: id, kind, members, trajectory_ref
     {kType, 4, 0, 0},  // n64 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 740, 1, 0},  // patternProperties
-    {kRequired, 418, 1, 0},  // required: waypoints
+    {kRequired, 419, 1, 0},  // required: waypoints
     {kProperties, 742, 2, 0},  // properties: waypoints, reaction_coordinate
     {kProperties, 748, 2, 0},  // n65 properties: kind, members
-    {kRequired, 420, 3, 0},  // required: id, kind, members
+    {kRequired, 421, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n66 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 752, 1, 0},  // patternProperties
-    {kRequired, 423, 1, 0},  // required: steps
+    {kRequired, 424, 1, 0},  // required: steps
     {kProperties, 754, 1, 0},  // properties: steps
     {kType, 4, 0, 0},  // n67 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 756, 1, 0},  // patternProperties
-    {kRequired, 424, 3, 0},  // required: id, reactants, products
+    {kRequired, 425, 3, 0},  // required: id, reactants, products
     {kProperties, 758, 10, 0},  // properties: id, label, reactants, products, reagents, arrow, conditions,...
     {kType, 4, 0, 0},  // n68 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 778, 1, 0},  // patternProperties
-    {kRequired, 431, 1, 0},  // required: structure_ref
+    {kRequired, 432, 1, 0},  // required: structure_ref
     {kProperties, 780, 2, 0},  // properties: structure_ref, coefficient
     {kType, 4, 0, 0},  // n69 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 784, 1, 0},  // patternProperties
-    {kRequired, 432, 3, 0},  // required: version, deltas, terms
-    {kAllOf, 442, 1, 0},  // allOf
+    {kRequired, 433, 3, 0},  // required: version, deltas, terms
+    {kAllOf, 443, 1, 0},  // allOf
     {kProperties, 796, 5, 0},  // properties: version, deltas, temperature_k, pressure_atm, terms
     {kType, 4, 0, 0},  // n70 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 806, 1, 0},  // patternProperties
-    {kRequired, 443, 1, 0},  // required: value_eh
+    {kRequired, 444, 1, 0},  // required: value_eh
     {kProperties, 808, 2, 0},  // properties: value_eh, kcal_mol
     {kType, 4, 0, 0},  // n71 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 812, 1, 0},  // patternProperties
-    {kRequired, 444, 3, 0},  // required: structure_ref, coefficient, method
-    {kAnyOf, 449, 2, 0},  // anyOf
+    {kRequired, 445, 3, 0},  // required: structure_ref, coefficient, method
+    {kAnyOf, 450, 2, 0},  // anyOf
     {kProperties, 814, 10, 0},  // properties: structure_ref, coefficient, energy_eh, enthalpy_eh, gibbs_fr...
     {kType, 4, 0, 0},  // n72 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 834, 1, 0},  // patternProperties
-    {kRequired, 451, 3, 0},  // required: program, program_version, specification
+    {kRequired, 452, 3, 0},  // required: program, program_version, specification
     {kProperties, 836, 3, 0},  // properties: program, program_version, specification
     {kType, 4, 0, 0},  // n73 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 842, 1, 0},  // patternProperties
-    {kRequired, 454, 3, 0},  // required: name, sha256, parser
+    {kRequired, 455, 3, 0},  // required: name, sha256, parser
     {kProperties, 856, 5, 0},  // properties: name, sha256, parser, input_sha256, locations
-    {kAllOf, 457, 2, 0},  // n74 allOf
+    {kAllOf, 458, 2, 0},  // n74 allOf
     {kProperties, 874, 3, 0},  // n75 properties: kind, hessian_ref, members
     {kType, 4, 0, 0},  // n76 type
-    {kRequired, 461, 1, 0},  // required: frequencies
+    {kRequired, 462, 1, 0},  // required: frequencies
     {kProperties, 880, 13, 0},  // properties: frequencies, ir_intensities, raman_activities, reduced_masse...
     {kType, 4, 0, 0},  // n77 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 906, 1, 0},  // patternProperties
-    {kRequired, 462, 1, 0},  // required: method
-    {kAnyOf, 467, 4, 0},  // anyOf
+    {kRequired, 463, 1, 0},  // required: method
+    {kAnyOf, 468, 4, 0},  // anyOf
     {kProperties, 908, 8, 0},  // properties: method, fundamentals, fundamental_ir_intensities, constants,...
     {kType, 4, 0, 0},  // n78 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 924, 1, 0},  // patternProperties
-    {kRequired, 477, 2, 0},  // required: mode_index, quanta
+    {kRequired, 478, 2, 0},  // required: mode_index, quanta
     {kProperties, 926, 2, 0},  // properties: mode_index, quanta
     {kType, 4, 0, 0},  // n79 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 930, 1, 0},  // patternProperties
-    {kRequired, 479, 2, 0},  // required: modes, wavenumber_cm
+    {kRequired, 480, 2, 0},  // required: modes, wavenumber_cm
     {kProperties, 932, 4, 0},  // properties: modes, wavenumber_cm, ir_intensity_km_mol, label
     {kType, 4, 0, 0},  // n80 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 940, 1, 0},  // patternProperties
-    {kRequired, 481, 2, 0},  // required: type, modes
+    {kRequired, 482, 2, 0},  // required: type, modes
     {kProperties, 942, 2, 0},  // properties: type, modes
     {kType, 4, 0, 0},  // n81 type
-    {kRequired, 487, 2, 0},  // required: mass_weighted, normalization
+    {kRequired, 488, 2, 0},  // required: mass_weighted, normalization
     {kProperties, 946, 2, 0},  // properties: mass_weighted, normalization
-    {kNot, 1001, 0, 0},  // not
+    {kNot, 1008, 0, 0},  // not
     {kProperties, 956, 2, 0},  // n82 properties: kind, members
     {kType, 4, 0, 0},  // n83 type
-    {kRequired, 496, 2, 0},  // required: frequencies, intensities
+    {kRequired, 497, 2, 0},  // required: frequencies, intensities
     {kProperties, 982, 14, 0},  // properties: frequencies, intensities, x, x_units, y_units, peaks, broade...
-    {kAllOf, 533, 3, 0},  // allOf
+    {kAllOf, 534, 3, 0},  // allOf
     {kType, 4, 0, 0},  // n84 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1024, 1, 0},  // patternProperties
-    {kRequired, 536, 1, 0},  // required: edge
+    {kRequired, 537, 1, 0},  // required: edge
     {kProperties, 1026, 7, 0},  // properties: edge, element, atom_indices, core_orbital, line, intensity, ...
     {kType, 4, 0, 0},  // n85 type
-    {kRequired, 541, 1, 0},  // required: x
+    {kRequired, 542, 1, 0},  // required: x
     {kProperties, 1048, 5, 0},  // properties: x, y, width, label, assignment
     {kProperties, 1060, 2, 0},  // n86 properties: kind, members
-    {kAllOf, 545, 2, 0},  // n87 allOf
+    {kAllOf, 546, 2, 0},  // n87 allOf
     {kProperties, 1070, 2, 0},  // n88 properties: kind, members
     {kProperties, 1076, 2, 0},  // n89 properties: kind, members
     {kProperties, 1082, 2, 0},  // n90 properties: kind, members
@@ -14992,67 +15198,67 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n98 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1184, 1, 0},  // patternProperties
-    {kRequired, 561, 1, 0},  // required: sites
+    {kRequired, 562, 1, 0},  // required: sites
     {kProperties, 1196, 5, 0},  // properties: isotope, reference, temperature_k, calibration, sites
     {kType, 4, 0, 0},  // n99 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1206, 1, 0},  // patternProperties
-    {kRequired, 564, 1, 0},  // required: atom_index
+    {kRequired, 565, 1, 0},  // required: atom_index
     {kProperties, 1208, 11, 0},  // properties: atom_index, symbol, label, isomer_shift_mm_s, quadrupole_spl...
     {kProperties, 1232, 2, 0},  // n100 properties: kind, members
-    {kAllOf, 566, 2, 0},  // n101 allOf
+    {kAllOf, 567, 2, 0},  // n101 allOf
     {kProperties, 1258, 2, 0},  // n102 properties: kind, members
-    {kAllOf, 580, 2, 0},  // n103 allOf
+    {kAllOf, 581, 2, 0},  // n103 allOf
     {kType, 4, 0, 0},  // n104 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1266, 1, 0},  // patternProperties
-    {kRequired, 582, 4, 0},  // required: center, l, exponents, coefficients
+    {kRequired, 583, 4, 0},  // required: center, l, exponents, coefficients
     {kProperties, 1268, 5, 0},  // properties: center, l, exponents, coefficients, pure
     {kType, 4, 0, 0},  // n105 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1278, 1, 0},  // patternProperties
-    {kRequired, 586, 4, 0},  // required: l, exponents, coefficients, powers
+    {kRequired, 587, 4, 0},  // required: l, exponents, coefficients, powers
     {kProperties, 1280, 5, 0},  // properties: l, exponents, coefficients, powers, local
     {kType, 4, 0, 0},  // n106 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1290, 1, 0},  // patternProperties
-    {kRequired, 590, 2, 0},  // required: center, n_core_electrons
+    {kRequired, 591, 2, 0},  // required: center, n_core_electrons
     {kProperties, 1292, 4, 0},  // properties: center, n_core_electrons, label, projectors
     {kType, 4, 0, 0},  // n107 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1300, 1, 0},  // patternProperties
-    {kRequired, 592, 2, 0},  // required: structure_ref, shells
+    {kRequired, 593, 2, 0},  // required: structure_ref, shells
     {kProperties, 1302, 6, 0},  // properties: structure_ref, pure, n_ao, shells, ecp, n_electrons
     {kType, 4, 0, 0},  // n108 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1314, 1, 0},  // patternProperties
-    {kRequired, 594, 2, 0},  // required: energies, occupations
+    {kRequired, 595, 2, 0},  // required: energies, occupations
     {kProperties, 1316, 4, 0},  // properties: n_mo, energies, occupations, symmetry_labels
     {kType, 4, 0, 0},  // n109 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1324, 1, 0},  // patternProperties
-    {kRequired, 596, 1, 0},  // required: spin
+    {kRequired, 597, 1, 0},  // required: spin
     {kProperties, 1326, 25, 0},  // properties: spin, orbital_kind, n_ao, n_mo, energies, occupations, symme...
-    {kAllOf, 645, 3, 0},  // allOf
+    {kAllOf, 646, 3, 0},  // allOf
     {kProperties, 1400, 2, 0},  // n110 properties: kind, members
-    {kRequired, 654, 3, 0},  // required: id, kind, members
-    {kAllOf, 662, 2, 0},  // n111 allOf
-    {kAllOf, 664, 2, 0},  // n112 allOf
-    {kAllOf, 666, 2, 0},  // n113 allOf
+    {kRequired, 655, 3, 0},  // required: id, kind, members
+    {kAllOf, 663, 2, 0},  // n111 allOf
+    {kAllOf, 665, 2, 0},  // n112 allOf
+    {kAllOf, 667, 2, 0},  // n113 allOf
     {kType, 4, 0, 0},  // n114 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1416, 1, 0},  // patternProperties
-    {kRequired, 668, 1, 0},  // required: kpoints
+    {kRequired, 669, 1, 0},  // required: kpoints
     {kProperties, 1424, 7, 0},  // properties: kpoints, weights, labels, mesh, shift, time_reversal, units
     {kType, 4, 0, 0},  // n115 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1438, 1, 0},  // patternProperties
-    {kRequired, 669, 6, 0},  // required: spin, n_spin, n_mo, n_ao, complex, k_point_convention
+    {kRequired, 670, 6, 0},  // required: spin, n_spin, n_mo, n_ao, complex, k_point_convention
     {kProperties, 1442, 10, 0},  // properties: spin, n_spin, n_mo, n_ao, orbital_kind, complex, k_point_con...
-    {kAllOf, 690, 2, 0},  // allOf
+    {kAllOf, 691, 2, 0},  // allOf
     {kProperties, 1478, 2, 0},  // n116 properties: kind, members
-    {kAllOf, 694, 2, 0},  // n117 allOf
-    {kAllOf, 696, 2, 0},  // n118 allOf
+    {kAllOf, 695, 2, 0},  // n117 allOf
+    {kAllOf, 697, 2, 0},  // n118 allOf
     {kType, 4, 0, 0},  // n119 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1490, 1, 0},  // patternProperties
@@ -15063,11 +15269,11 @@ inline constexpr Op kOps[4649] = {
     {kProperties, 1514, 15, 0},  // properties: kpoints, labels, segments, fermi, fermi_energy_ev, spinor, n...
     {kProperties, 1548, 7, 0},  // n121 properties: kind, members, n_spin, smearing, smearing_type, fermi_energy...
     {kProperties, 1576, 8, 0},  // n122 properties: kind, members, n_spin, smearing, smearing_type, fermi_energy...
-    {kAllOf, 710, 2, 0},  // n123 allOf
+    {kAllOf, 711, 2, 0},  // n123 allOf
     {kProperties, 1602, 2, 0},  // n124 properties: kind, members
     {kProperties, 1614, 2, 0},  // n125 properties: kind, members
     {kType, 4, 0, 0},  // n126 type
-    {kRequired, 720, 1, 0},  // required: label
+    {kRequired, 721, 1, 0},  // required: label
     {kProperties, 1618, 5, 0},  // properties: atom, l, m, spin, label
     {kType, 4, 0, 0},  // n127 type
     {kProperties, 1648, 9, 0},  // properties: method, n_spin, fermi_energy_ev, smearing, smearing_type, pa...
@@ -15078,43 +15284,43 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n131 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1722, 1, 0},  // patternProperties
-    {kRequired, 735, 1, 0},  // required: pairs
+    {kRequired, 736, 1, 0},  // required: pairs
     {kProperties, 1734, 1, 0},  // properties: pairs
     {kProperties, 1738, 2, 0},  // n132 properties: kind, members
     {kType, 4, 0, 0},  // n133 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1742, 1, 0},  // patternProperties
-    {kRequired, 739, 2, 0},  // required: method, pairs
+    {kRequired, 740, 2, 0},  // required: method, pairs
     {kProperties, 1760, 2, 0},  // properties: method, pairs
     {kProperties, 1766, 2, 0},  // n134 properties: kind, members
     {kType, 4, 0, 0},  // n135 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1770, 1, 0},  // patternProperties
-    {kRequired, 745, 1, 0},  // required: iterations
+    {kRequired, 746, 1, 0},  // required: iterations
     {kProperties, 1784, 2, 0},  // properties: iterations, converged
     {kType, 4, 0, 0},  // n136 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 748, 3, 0},  // required: path, format, sha256
+    {kRequired, 749, 3, 0},  // required: path, format, sha256
     {kProperties, 1788, 5, 0},  // properties: path, format, sha256, size, media_type
     {kProperties, 1800, 2, 0},  // n137 properties: kind, members
     {kType, 4, 0, 0},  // n138 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 752, 3, 0},  // required: path, format, sha256
+    {kRequired, 753, 3, 0},  // required: path, format, sha256
     {kProperties, 1804, 5, 0},  // properties: path, format, sha256, size, media_type
     {kProperties, 1822, 11, 0},  // n139 properties: kind, program, program_version, command, exit_status, starte...
-    {kRequired, 762, 4, 0},  // required: id, kind, members, program
+    {kRequired, 763, 4, 0},  // required: id, kind, members, program
     {kType, 4, 0, 0},  // n140 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1854, 1, 0},  // patternProperties
     {kProperties, 1858, 2, 0},  // n141 properties: kind, members
-    {kRequired, 767, 3, 0},  // required: id, kind, members
+    {kRequired, 768, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n142 type
-    {kRequired, 770, 1, 0},  // required: job_type
+    {kRequired, 771, 1, 0},  // required: job_type
     {kProperties, 1862, 16, 0},  // properties: job_type, method, basis, functional, charge, multiplicity, k...
     {kType, 4, 0, 0},  // n143 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1894, 1, 0},  // patternProperties
-    {kRequired, 779, 1, 0},  // required: model
+    {kRequired, 780, 1, 0},  // required: model
     {kProperties, 1896, 3, 0},  // properties: model, solvent, epsilon
     {kType, 4, 0, 0},  // n144 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
@@ -15133,7 +15339,7 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n149 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1974, 1, 0},  // patternProperties
-    {kRequired, 806, 1, 0},  // required: model
+    {kRequired, 807, 1, 0},  // required: model
     {kProperties, 1976, 11, 0},  // properties: model, V0, E0, B0, B0_prime, residual_rms, n_points, pressur...
     {kProperties, 2002, 2, 0},  // n150 properties: kind, members
     {kType, 4, 0, 0},  // n151 type
@@ -15150,12 +15356,12 @@ inline constexpr Op kOps[4649] = {
     {kProperties, 2098, 6, 0},  // properties: n_atoms, n_modes, smearing, smearing_type, channels, units
     {kProperties, 2112, 2, 0},  // n156 properties: kind, members
     {kType, 4, 0, 0},  // n157 type
-    {kRequired, 835, 1, 0},  // required: points
+    {kRequired, 836, 1, 0},  // required: points
     {kProperties, 2136, 3, 0},  // properties: points, bond_paths, units
     {kProperties, 2148, 2, 0},  // n158 properties: kind, members
-    {kRequired, 843, 3, 0},  // required: id, kind, members
-    {kAllOf, 848, 2, 0},  // n159 allOf
-    {kAllOf, 852, 2, 0},  // n160 allOf
+    {kRequired, 844, 3, 0},  // required: id, kind, members
+    {kAllOf, 849, 2, 0},  // n159 allOf
+    {kAllOf, 853, 2, 0},  // n160 allOf
     {kType, 4, 0, 0},  // n161 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2160, 1, 0},  // patternProperties
@@ -15165,256 +15371,256 @@ inline constexpr Op kOps[4649] = {
     {kPatternProperties, 2170, 1, 0},  // patternProperties
     {kProperties, 2172, 2, 0},  // properties: energy, length
     {kProperties, 2180, 2, 0},  // n163 properties: kind, members
-    {kRequired, 856, 3, 0},  // required: id, kind, members
-    {kAllOf, 859, 2, 0},  // n164 allOf
+    {kRequired, 857, 3, 0},  // required: id, kind, members
+    {kAllOf, 860, 2, 0},  // n164 allOf
     {kType, 4, 0, 0},  // n165 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2188, 1, 0},  // patternProperties
     {kProperties, 2190, 5, 0},  // properties: structure_ref, mass_weighted, projected, atom_masses_amu, un...
-    {kIf, 1831, 1833, -1},  // if
+    {kIf, 1838, 1840, -1},  // if
     {kProperties, 2204, 3, 0},  // n166 properties: kind, wavefunction_ref, members
-    {kRequired, 864, 3, 0},  // required: id, kind, members
+    {kRequired, 865, 3, 0},  // required: id, kind, members
     {kProperties, 2212, 2, 0},  // n167 properties: kind, members
-    {kRequired, 868, 3, 0},  // required: id, kind, members
+    {kRequired, 869, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n168 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2216, 1, 0},  // patternProperties
-    {kRequired, 871, 1, 0},  // required: states
+    {kRequired, 872, 1, 0},  // required: states
     {kProperties, 2218, 2, 0},  // properties: states, meta
     {kType, 4, 0, 0},  // n169 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2222, 1, 0},  // patternProperties
-    {kRequired, 872, 2, 0},  // required: index, excitation_energy
+    {kRequired, 873, 2, 0},  // required: index, excitation_energy
     {kProperties, 2224, 12, 0},  // properties: index, excitation_energy, total_energy, multiplicity, symmet...
     {kType, 4, 0, 0},  // n170 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2248, 1, 0},  // patternProperties
-    {kRequired, 874, 3, 0},  // required: from_mo, to_mo, weight
+    {kRequired, 875, 3, 0},  // required: from_mo, to_mo, weight
     {kProperties, 2250, 4, 0},  // properties: from_mo, to_mo, spin, weight
     {kType, 4, 0, 0},  // n171 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2258, 1, 0},  // patternProperties
     {kProperties, 2268, 6, 0},  // properties: method, reference_state, n_states, tda, spin_flip, units
     {kProperties, 2282, 2, 0},  // n172 properties: kind, members
-    {kRequired, 880, 3, 0},  // required: id, kind, members
+    {kRequired, 881, 3, 0},  // required: id, kind, members
     {kProperties, 2288, 2, 0},  // n173 properties: kind, members
-    {kRequired, 884, 3, 0},  // required: id, kind, members
+    {kRequired, 885, 3, 0},  // required: id, kind, members
     {kType, 8, 0, 0},  // n174 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1882, 0, 0},  // items
+    {kItems, 1889, 0, 0},  // items
     {kType, 8, 0, 0},  // n175 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1883, 0, 0},  // items
+    {kItems, 1890, 0, 0},  // items
     {kType, 8, 0, 0},  // n176 type
     {kMinItems, 6, 0, 0},  // minItems
     {kMaxItems, 6, 0, 0},  // maxItems
-    {kItems, 1885, 0, 0},  // items
+    {kItems, 1892, 0, 0},  // items
     {kType, 8, 0, 0},  // n177 type
     {kMinItems, 27, 0, 0},  // minItems
     {kMaxItems, 27, 0, 0},  // maxItems
-    {kItems, 1887, 0, 0},  // items
+    {kItems, 1894, 0, 0},  // items
     {kType, 4, 0, 0},  // n178 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2292, 1, 0},  // patternProperties
-    {kAnyOf, 892, 5, 0},  // anyOf
+    {kAnyOf, 893, 5, 0},  // anyOf
     {kProperties, 2348, 7, 0},  // properties: origin, dipole, quadrupole, octupole, polarizability, hyperp...
     {kType, 4, 0, 0},  // n179 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2362, 1, 0},  // patternProperties
-    {kRequired, 911, 1, 0},  // required: stiffness
+    {kRequired, 912, 1, 0},  // required: stiffness
     {kProperties, 2378, 8, 0},  // properties: stiffness, compliance, bulk_modulus_gpa, shear_modulus_gpa, ...
     {kType, 4, 0, 0},  // n180 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2394, 1, 0},  // patternProperties
-    {kRequired, 915, 1, 0},  // required: electronic
+    {kRequired, 916, 1, 0},  // required: electronic
     {kProperties, 2408, 6, 0},  // properties: electronic, ionic, static, born_charges, piezoelectric, unit...
     {kProperties, 2424, 4, 0},  // n181 properties: kind, excited_states_ref, state_index, members
     {kDependentRequired, 24, 1, 0},  // dependentRequired
     {kProperties, 2436, 2, 0},  // n182 properties: kind, members
-    {kRequired, 920, 3, 0},  // required: id, kind, members
+    {kRequired, 921, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n183 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 923, 4, 0},  // required: path, format, sha256, media_type
+    {kRequired, 924, 4, 0},  // required: path, format, sha256, media_type
     {kProperties, 2440, 5, 0},  // properties: path, format, sha256, size, media_type
     {kType, 4, 0, 0},  // n184 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 929, 4, 0},  // required: path, format, sha256, media_type
+    {kRequired, 930, 4, 0},  // required: path, format, sha256, media_type
     {kProperties, 2450, 5, 0},  // properties: path, format, sha256, size, media_type
     {kProperties, 2462, 3, 0},  // n185 properties: kind, wavefunction_ref, members
-    {kRequired, 937, 3, 0},  // required: id, kind, members
+    {kRequired, 938, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n186 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2468, 1, 0},  // patternProperties
-    {kRequired, 940, 3, 0},  // required: scheme, fragments, terms
+    {kRequired, 941, 3, 0},  // required: scheme, fragments, terms
     {kProperties, 2474, 10, 0},  // properties: scheme, variant, method, fragments, energies, terms, sum_rul...
     {kType, 4, 0, 0},  // n187 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2494, 1, 0},  // patternProperties
-    {kRequired, 953, 0, 0},  // required: 
+    {kRequired, 954, 0, 0},  // required: 
     {kProperties, 2496, 4, 0},  // properties: method, functional, basis, dispersion
     {kType, 4, 0, 0},  // n188 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2504, 1, 0},  // patternProperties
-    {kRequired, 953, 2, 0},  // required: label, atoms
+    {kRequired, 954, 2, 0},  // required: label, atoms
     {kProperties, 2506, 10, 0},  // properties: label, atoms, parent, charge, multiplicity, spin_flip, basis...
     {kType, 4, 0, 0},  // n189 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2526, 1, 0},  // patternProperties
-    {kRequired, 959, 2, 0},  // required: name, energy
+    {kRequired, 960, 2, 0},  // required: name, energy
     {kProperties, 2528, 8, 0},  // properties: name, energy, fragments, directed, spin, parent, order, labe...
     {kType, 4, 0, 0},  // n190 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2544, 1, 0},  // patternProperties
-    {kRequired, 987, 2, 0},  // required: total, parts
+    {kRequired, 988, 2, 0},  // required: total, parts
     {kProperties, 2548, 3, 0},  // properties: total, parts, tolerance
     {kType, 4, 0, 0},  // n191 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2554, 1, 0},  // patternProperties
-    {kRequired, 991, 2, 0},  // required: type, pairs
+    {kRequired, 992, 2, 0},  // required: type, pairs
     {kProperties, 2556, 5, 0},  // properties: type, eigenvalue_convention, threshold, total, pairs
     {kType, 4, 0, 0},  // n192 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2566, 1, 0},  // patternProperties
-    {kRequired, 999, 3, 0},  // required: index, eigenvalue, energy
+    {kRequired, 1000, 3, 0},  // required: index, eigenvalue, energy
     {kProperties, 2568, 10, 0},  // properties: index, spin, eigenvalue, energy, donor, acceptor, kpoint_eig...
     {kType, 4, 0, 0},  // n193 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2588, 1, 0},  // patternProperties
-    {kRequired, 1005, 1, 0},  // required: kpoints
+    {kRequired, 1006, 1, 0},  // required: kpoints
     {kProperties, 2590, 3, 0},  // properties: kpoints, mesh, orbital_pairs_gamma_only
     {kProperties, 2598, 2, 0},  // n194 properties: kind, members
     {kType, 4, 0, 0},  // n195 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2602, 1, 0},  // patternProperties
-    {kRequired, 1007, 6, 0},  // required: origin, radiation, axis, intensity, x, intensities
+    {kRequired, 1008, 6, 0},  // required: origin, radiation, axis, intensity, x, intensities
     {kProperties, 2636, 11, 0},  // properties: origin, radiation, axis, intensity, x, intensities, uncertai...
-    {kAllOf, 1063, 3, 0},  // allOf
+    {kAllOf, 1064, 3, 0},  // allOf
     {kType, 4, 0, 0},  // n196 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2678, 1, 0},  // patternProperties
-    {kRequired, 1066, 1, 0},  // required: type
+    {kRequired, 1067, 1, 0},  // required: type
     {kProperties, 2680, 5, 0},  // properties: type, lines, polarization, monochromator_two_theta_deg, labe...
     {kType, 4, 0, 0},  // n197 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2690, 1, 0},  // patternProperties
-    {kRequired, 1073, 1, 0},  // required: wavelength_angstrom
+    {kRequired, 1074, 1, 0},  // required: wavelength_angstrom
     {kProperties, 2692, 3, 0},  // properties: wavelength_angstrom, relative_intensity, label
     {kType, 4, 0, 0},  // n198 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2698, 1, 0},  // patternProperties
-    {kAnyOf, 1078, 4, 0},  // anyOf
+    {kAnyOf, 1079, 4, 0},  // anyOf
     {kProperties, 2700, 9, 0},  // properties: doi, locator, dataset, citation, description, digitized, ins...
     {kType, 4, 0, 0},  // n199 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2718, 1, 0},  // patternProperties
     {kProperties, 2756, 9, 0},  // properties: theory, scattering_factors, anomalous_dispersion, displaceme...
-    {kAllOf, 1118, 1, 0},  // allOf
+    {kAllOf, 1119, 1, 0},  // allOf
     {kProperties, 2778, 2, 0},  // n200 properties: kind, members
-    {kRequired, 1120, 4, 0},  // required: id, kind, members, structure_ref
+    {kRequired, 1121, 4, 0},  // required: id, kind, members, structure_ref
     {kType, 4, 0, 0},  // n201 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2782, 1, 0},  // patternProperties
-    {kRequired, 1124, 3, 0},  // required: basis, radiation, reflections
+    {kRequired, 1125, 3, 0},  // required: basis, radiation, reflections
     {kProperties, 2794, 6, 0},  // properties: basis, radiation, calculation, d_min_angstrom, d_max_angstro...
     {kType, 4, 0, 0},  // n202 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2806, 1, 0},  // patternProperties
-    {kRequired, 1134, 2, 0},  // required: hkl, d_angstrom
+    {kRequired, 1135, 2, 0},  // required: hkl, d_angstrom
     {kProperties, 2808, 10, 0},  // properties: hkl, d_angstrom, two_theta_deg, multiplicity, equivalents, f...
     {kProperties, 2830, 2, 0},  // n203 properties: kind, members
-    {kRequired, 1137, 4, 0},  // required: id, kind, members, structure_ref
+    {kRequired, 1138, 4, 0},  // required: id, kind, members, structure_ref
     {kType, 4, 0, 0},  // n204 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2834, 1, 0},  // patternProperties
-    {kRequired, 1141, 3, 0},  // required: probe, radii, method
-    {kAnyOf, 1147, 3, 0},  // anyOf
+    {kRequired, 1142, 3, 0},  // required: probe, radii, method
+    {kAnyOf, 1148, 3, 0},  // anyOf
     {kProperties, 2846, 8, 0},  // properties: structure_sha256, probe, radii, method, cell_volume_angstrom...
     {kType, 4, 0, 0},  // n205 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2862, 1, 0},  // patternProperties
-    {kRequired, 1156, 1, 0},  // required: radius_angstrom
+    {kRequired, 1157, 1, 0},  // required: radius_angstrom
     {kProperties, 2864, 2, 0},  // properties: radius_angstrom, name
     {kType, 4, 0, 0},  // n206 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2868, 1, 0},  // patternProperties
-    {kAnyOf, 1159, 2, 0},  // anyOf
+    {kAnyOf, 1160, 2, 0},  // anyOf
     {kProperties, 2870, 4, 0},  // properties: set, source, doi, table
     {kType, 4, 0, 0},  // n207 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2878, 1, 0},  // patternProperties
-    {kRequired, 1161, 2, 0},  // required: symbol, radius_angstrom
+    {kRequired, 1162, 2, 0},  // required: symbol, radius_angstrom
     {kProperties, 2880, 2, 0},  // properties: symbol, radius_angstrom
     {kType, 4, 0, 0},  // n208 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2884, 1, 0},  // patternProperties
-    {kRequired, 1163, 1, 0},  // required: type
+    {kRequired, 1164, 1, 0},  // required: type
     {kProperties, 2886, 7, 0},  // properties: type, resolution_angstrom, grid_shape, samples, converged, p...
-    {kAllOf, 1171, 2, 0},  // allOf
+    {kAllOf, 1172, 2, 0},  // allOf
     {kType, 4, 0, 0},  // n209 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2904, 1, 0},  // patternProperties
-    {kRequired, 1173, 3, 0},  // required: definition, region, volume_angstrom3
+    {kRequired, 1174, 3, 0},  // required: definition, region, volume_angstrom3
     {kDependentRequired, 27, 1, 0},  // dependentRequired
     {kProperties, 2906, 7, 0},  // properties: definition, region, volume_angstrom3, fraction, uncertainty_...
     {kType, 4, 0, 0},  // n210 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2920, 1, 0},  // patternProperties
-    {kRequired, 1183, 3, 0},  // required: definition, region, area_angstrom2
+    {kRequired, 1184, 3, 0},  // required: definition, region, area_angstrom2
     {kDependentRequired, 30, 1, 0},  // dependentRequired
     {kProperties, 2922, 7, 0},  // properties: definition, region, area_angstrom2, uncertainty_angstrom2, a...
     {kProperties, 2938, 2, 0},  // n211 properties: kind, members
-    {kRequired, 1193, 4, 0},  // required: id, kind, members, structure_ref
+    {kRequired, 1194, 4, 0},  // required: id, kind, members, structure_ref
     {kType, 4, 0, 0},  // n212 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2942, 1, 0},  // patternProperties
-    {kRequired, 1197, 5, 0},  // required: probe, radii, method, nodes, edges
+    {kRequired, 1198, 5, 0},  // required: probe, radii, method, nodes, edges
     {kProperties, 2944, 7, 0},  // properties: structure_sha256, probe, radii, method, nodes, edges, system...
     {kType, 4, 0, 0},  // n213 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2958, 1, 0},  // patternProperties
-    {kRequired, 1202, 2, 0},  // required: position_fractional, diameter_angstrom
+    {kRequired, 1203, 2, 0},  // required: position_fractional, diameter_angstrom
     {kProperties, 2960, 4, 0},  // properties: position_fractional, diameter_angstrom, system, label
     {kType, 4, 0, 0},  // n214 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2968, 1, 0},  // patternProperties
-    {kRequired, 1204, 2, 0},  // required: nodes, image
-    {kAnyOf, 1208, 2, 0},  // anyOf
+    {kRequired, 1205, 2, 0},  // required: nodes, image
+    {kAnyOf, 1209, 2, 0},  // anyOf
     {kProperties, 2972, 5, 0},  // properties: nodes, image, window_diameter_angstrom, window_position_frac...
     {kType, 4, 0, 0},  // n215 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2982, 1, 0},  // patternProperties
-    {kRequired, 1210, 1, 0},  // required: dimensionality
+    {kRequired, 1211, 1, 0},  // required: dimensionality
     {kProperties, 2984, 5, 0},  // properties: dimensionality, windings, largest_included_angstrom, largest...
     {kProperties, 2996, 2, 0},  // n216 properties: kind, members
-    {kRequired, 1212, 4, 0},  // required: id, kind, members, structure_ref
+    {kRequired, 1213, 4, 0},  // required: id, kind, members, structure_ref
     {kType, 4, 0, 0},  // n217 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3000, 1, 0},  // patternProperties
-    {kRequired, 1216, 7, 0},  // required: probe, radii, method, convention, normalization, diameters_a...
+    {kRequired, 1217, 7, 0},  // required: probe, radii, method, convention, normalization, diameters_a...
     {kProperties, 3002, 9, 0},  // properties: structure_sha256, probe, radii, method, convention, normaliz...
-    {kAllOf, 1232, 1, 0},  // allOf
+    {kAllOf, 1233, 1, 0},  // allOf
     {kProperties, 3024, 2, 0},  // n218 properties: kind, members
     {kType, 4, 0, 0},  // n219 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3028, 1, 0},  // patternProperties
-    {kRequired, 1234, 5, 0},  // required: origin, axis, value, x, y
+    {kRequired, 1235, 5, 0},  // required: origin, axis, value, x, y
     {kProperties, 3092, 15, 0},  // properties: origin, technique, technique_label, axis, value, x, y, uncer...
-    {kAllOf, 1356, 8, 0},  // allOf
+    {kAllOf, 1357, 8, 0},  // allOf
     {kProperties, 3180, 2, 0},  // n220 properties: kind, members
     {kType, 4, 0, 0},  // n221 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3184, 1, 0},  // patternProperties
-    {kRequired, 1365, 5, 0},  // required: origin, impedance, frequencies_hz, z_real, z_imaginary
+    {kRequired, 1366, 5, 0},  // required: origin, impedance, frequencies_hz, z_real, z_imaginary
     {kProperties, 3220, 12, 0},  // properties: origin, impedance, frequencies_hz, z_real, z_imaginary, pert...
-    {kAllOf, 1413, 3, 0},  // allOf
+    {kAllOf, 1414, 3, 0},  // allOf
     {kType, 4, 0, 0},  // n222 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3260, 1, 0},  // patternProperties
-    {kRequired, 1416, 1, 0},  // required: electrode
+    {kRequired, 1417, 1, 0},  // required: electrode
     {kProperties, 3276, 5, 0},  // properties: electrode, filling_solution, label, potential_vs_she_v, conv...
-    {kAllOf, 1444, 1, 0},  // allOf
+    {kAllOf, 1445, 1, 0},  // allOf
     {kType, 4, 0, 0},  // n223 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3288, 1, 0},  // patternProperties
@@ -15422,722 +15628,732 @@ inline constexpr Op kOps[4649] = {
     {kType, 4, 0, 0},  // n224 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3312, 1, 0},  // patternProperties
-    {kRequired, 1445, 1, 0},  // required: state
+    {kRequired, 1446, 1, 0},  // required: state
     {kProperties, 3320, 2, 0},  // properties: state, steps
-    {kAllOf, 1464, 1, 0},  // allOf
+    {kAllOf, 1465, 1, 0},  // allOf
     {kType, 4, 0, 0},  // n225 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3326, 1, 0},  // patternProperties
     {kProperties, 3328, 9, 0},  // properties: doi, locator, dataset, citation, description, digitized, ins...
-    {kAnyOf, 1469, 4, 0},  // anyOf
+    {kAnyOf, 1470, 4, 0},  // anyOf
     {kType, 4, 0, 0},  // n226 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3346, 1, 0},  // patternProperties
-    {kRequired, 1473, 1, 0},  // required: basis
+    {kRequired, 1474, 1, 0},  // required: basis
     {kProperties, 3362, 5, 0},  // properties: basis, method, solvation, potential_reference, description
     {kType, 4, 0, 0},  // n227 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3372, 1, 0},  // patternProperties
-    {kRequired, 1489, 1, 0},  // required: basis
+    {kRequired, 1490, 1, 0},  // required: basis
     {kProperties, 3374, 4, 0},  // properties: basis, area_cm2, mass_g, description
     {kType, 4, 0, 0},  // n228 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3382, 1, 0},  // patternProperties
-    {kRequired, 1493, 5, 0},  // required: model, origin, expression, parameters, range
+    {kRequired, 1494, 5, 0},  // required: model, origin, expression, parameters, range
     {kProperties, 3404, 11, 0},  // properties: model, origin, expression, circuit, parameters, range, r_squ...
-    {kAllOf, 1511, 1, 0},  // allOf
+    {kAllOf, 1512, 1, 0},  // allOf
     {kType, 4, 0, 0},  // n229 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3428, 1, 0},  // patternProperties
-    {kRequired, 1512, 3, 0},  // required: plane_ref, fixed_axis, type
+    {kRequired, 1513, 3, 0},  // required: plane_ref, fixed_axis, type
     {kProperties, 3430, 5, 0},  // properties: plane_ref, fixed_axis, type, at_ev, range_ev
-    {kAllOf, 1523, 1, 0},  // allOf
+    {kAllOf, 1524, 1, 0},  // allOf
     {kProperties, 3450, 3, 0},  // n230 properties: kind, component, members
-    {kAllOf, 1531, 2, 0},  // n231 allOf
-    {kAllOf, 1533, 2, 0},  // n232 allOf
+    {kAllOf, 1532, 2, 0},  // n231 allOf
+    {kAllOf, 1534, 2, 0},  // n232 allOf
     {kType, 4, 0, 0},  // n233 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3464, 1, 0},  // patternProperties
-    {kRequired, 1535, 3, 0},  // required: x_axis, y_axis, intensity
+    {kRequired, 1536, 3, 0},  // required: x_axis, y_axis, intensity
     {kProperties, 3482, 7, 0},  // properties: technique, x_axis, y_axis, intensity, xray, states_ref, temp...
     {kType, 4, 0, 0},  // n234 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3496, 1, 0},  // patternProperties
-    {kRequired, 1547, 1, 0},  // required: type
+    {kRequired, 1548, 1, 0},  // required: type
     {kProperties, 3498, 5, 0},  // properties: type, fwhm, fwhm_gaussian, fwhm_lorentzian, eta
-    {kAllOf, 1564, 2, 0},  // allOf
+    {kAllOf, 1565, 2, 0},  // allOf
     {kProperties, 3514, 2, 0},  // n235 properties: kind, members
-    {kRequired, 1567, 3, 0},  // required: id, kind, members
+    {kRequired, 1568, 3, 0},  // required: id, kind, members
     {kType, 4, 0, 0},  // n236 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3518, 1, 0},  // patternProperties
-    {kRequired, 1570, 1, 0},  // required: magnetizability
+    {kRequired, 1571, 1, 0},  // required: magnetizability
     {kProperties, 3524, 2, 0},  // properties: magnetizability, units
     {kType, 4, 0, 0},  // n237 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3528, 1, 0},  // patternProperties
-    {kRequired, 1571, 4, 0},  // required: tensor, tensor_form, gauge, convention
+    {kRequired, 1572, 4, 0},  // required: tensor, tensor_form, gauge, convention
     {kProperties, 3530, 12, 0},  // properties: tensor, tensor_form, gauge, origin, convention, diamagnetic,...
     {kDependentRequired, 33, 5, 0},  // dependentRequired
-    {kAllOf, 1595, 3, 0},  // allOf
-    {kProperties, 3558, 2, 0},  // n238 properties: kind, members
-    {kType, 4, 0, 0},  // n239 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3562, 1, 0},  // patternProperties
-    {kProperties, 3564, 11, 0},  // properties: title, description, created_utc, modified_utc, uuid, authors...
-    {kType, 4, 0, 0},  // n240 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3586, 1, 0},  // patternProperties
-    {kRequired, 1601, 1, 0},  // required: name
-    {kProperties, 3588, 4, 0},  // properties: name, orcid, affiliation, email
-    {kType, 4, 0, 0},  // n241 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3596, 1, 0},  // patternProperties
-    {kRequired, 1602, 1, 0},  // required: name
-    {kProperties, 3598, 3, 0},  // properties: name, version, url
+    {kAllOf, 1596, 3, 0},  // allOf
+    {kProperties, 3578, 2, 0},  // n238 properties: kind, members
+    {kRequired, 1601, 4, 0},  // required: id, kind, members, structure_ref
+    {kAllOf, 1607, 2, 0},  // n239 allOf
+    {kAllOf, 1609, 2, 0},  // n240 allOf
+    {kAllOf, 1613, 2, 0},  // n241 allOf
     {kType, 4, 0, 0},  // n242 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kProperties, 3604, 6, 0},  // properties: zpve_eh, enthalpy_eh, entropy_cal_mol_k, gibbs_free_energy_e...
+    {kPatternProperties, 3594, 1, 0},  // patternProperties
+    {kRequired, 1615, 1, 0},  // required: purpose
+    {kProperties, 3604, 15, 0},  // properties: purpose, description, component, surface_type, model, solven...
+    {kAllOf, 1644, 2, 0},  // allOf
     {kType, 4, 0, 0},  // n243 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kProperties, 3616, 3, 0},  // properties: total_debye, vector_debye, origin
-    {kType, 4, 0, 0},  // n244 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kProperties, 3626, 2, 0},  // properties: frozen_atoms, distance_constraints
+    {kPatternProperties, 3638, 1, 0},  // patternProperties
+    {kRequired, 1646, 1, 0},  // required: description
+    {kProperties, 3640, 2, 0},  // properties: description, units
+    {kProperties, 3644, 2, 0},  // n244 properties: kind, members
     {kType, 4, 0, 0},  // n245 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3630, 1, 0},  // patternProperties
-    {kRequired, 1607, 1, 0},  // required: total
-    {kProperties, 3632, 5, 0},  // properties: total, method, components, by_method, units_note
+    {kPatternProperties, 3648, 1, 0},  // patternProperties
+    {kProperties, 3650, 11, 0},  // properties: title, description, created_utc, modified_utc, uuid, authors...
     {kType, 4, 0, 0},  // n246 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3642, 1, 0},  // patternProperties
-    {kProperties, 3644, 12, 0},  // properties: nuclear_repulsion, electronic, one_electron, two_electron, e...
+    {kPatternProperties, 3672, 1, 0},  // patternProperties
+    {kRequired, 1650, 1, 0},  // required: name
+    {kProperties, 3674, 4, 0},  // properties: name, orcid, affiliation, email
     {kType, 4, 0, 0},  // n247 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3668, 1, 0},  // patternProperties
-    {kRequired, 1608, 2, 0},  // required: method, total
-    {kProperties, 3670, 3, 0},  // properties: method, total, components
+    {kPatternProperties, 3682, 1, 0},  // patternProperties
+    {kRequired, 1651, 1, 0},  // required: name
+    {kProperties, 3684, 3, 0},  // properties: name, version, url
     {kType, 4, 0, 0},  // n248 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3682, 1, 0},  // patternProperties
-    {kType, 64, 0, 0},  // n249 type
-    {kConst, 0, 0, 0},  // const 1
-    {kType, 32, 0, 0},  // n250 type
-    {kConst, 1, 0, 0},  // n251 const "little"
+    {kProperties, 3690, 6, 0},  // properties: zpve_eh, enthalpy_eh, entropy_cal_mol_k, gibbs_free_energy_e...
+    {kType, 4, 0, 0},  // n249 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kProperties, 3702, 3, 0},  // properties: total_debye, vector_debye, origin
+    {kType, 4, 0, 0},  // n250 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kProperties, 3712, 2, 0},  // properties: frozen_atoms, distance_constraints
+    {kType, 4, 0, 0},  // n251 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3716, 1, 0},  // patternProperties
+    {kRequired, 1656, 1, 0},  // required: total
+    {kProperties, 3718, 5, 0},  // properties: total, method, components, by_method, units_note
     {kType, 4, 0, 0},  // n252 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3728, 1, 0},  // patternProperties
+    {kProperties, 3730, 12, 0},  // properties: nuclear_repulsion, electronic, one_electron, two_electron, e...
+    {kType, 4, 0, 0},  // n253 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3754, 1, 0},  // patternProperties
+    {kRequired, 1657, 2, 0},  // required: method, total
+    {kProperties, 3756, 3, 0},  // properties: method, total, components
+    {kType, 4, 0, 0},  // n254 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3768, 1, 0},  // patternProperties
+    {kType, 64, 0, 0},  // n255 type
+    {kConst, 0, 0, 0},  // const 1
+    {kType, 32, 0, 0},  // n256 type
+    {kConst, 1, 0, 0},  // n257 const "little"
+    {kType, 4, 0, 0},  // n258 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 3, 3, 0},  // required: program, version, calculation
     {kProperties, 0, 3, 0},  // properties: program, version, calculation
-    {kType, 32, 0, 0},  // n253 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n254 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n255 type
-    {kType, 4, 0, 0},  // n256 type
-    {kProperties, 6, 21, 0},  // properties: method, functional, basis, charge, multiplicity, n_electrons...
-    {kType, 32, 0, 0},  // n257 type
-    {kType, 32, 0, 0},  // n258 type
     {kType, 32, 0, 0},  // n259 type
-    {kType, 64, 0, 0},  // n260 type
-    {kType, 64, 0, 0},  // n261 type
-    {kType, 64, 0, 0},  // n262 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n260 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n261 type
+    {kType, 4, 0, 0},  // n262 type
+    {kProperties, 6, 21, 0},  // properties: method, functional, basis, charge, multiplicity, n_electrons...
+    {kType, 32, 0, 0},  // n263 type
+    {kType, 32, 0, 0},  // n264 type
+    {kType, 32, 0, 0},  // n265 type
+    {kType, 64, 0, 0},  // n266 type
+    {kType, 64, 0, 0},  // n267 type
+    {kType, 64, 0, 0},  // n268 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n263 type
-    {kType, 64, 0, 0},  // n264 type
+    {kType, 2, 0, 0},  // n269 type
+    {kType, 64, 0, 0},  // n270 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 1, 0, 0},  // n265 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n266 $ref #/$defs/ValueWithUnits
-    {kType, 16, 0, 0},  // n267 type
+    {kRef, 1, 0, 0},  // n271 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n272 $ref #/$defs/ValueWithUnits
+    {kType, 16, 0, 0},  // n273 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n268 type
-    {kType, 64, 0, 0},  // n269 type
+    {kType, 32, 0, 0},  // n274 type
+    {kType, 64, 0, 0},  // n275 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 1, 0, 0},  // maximum
-    {kEnum, 6, 4, 0},  // n270 enum
-    {kType, 8, 0, 0},  // n271 type
-    {kItems, 272, 0, 0},  // items
-    {kRef, 241, 0, 0},  // n272 $ref #/$defs/ProvenanceSoftware
-    {kType, 32, 0, 0},  // n273 type
+    {kEnum, 6, 4, 0},  // n276 enum
+    {kType, 8, 0, 0},  // n277 type
+    {kItems, 278, 0, 0},  // items
+    {kRef, 247, 0, 0},  // n278 $ref #/$defs/ProvenanceSoftware
+    {kType, 32, 0, 0},  // n279 type
     {kPattern, 0, 0, 0},  // pattern ^[0-9a-fA-F]{7,64}$
-    {kType, 64, 0, 0},  // n274 type
+    {kType, 64, 0, 0},  // n280 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n275 type
+    {kType, 64, 0, 0},  // n281 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n276 type
+    {kType, 64, 0, 0},  // n282 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n277 type
-    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
-    {kType, 32, 0, 0},  // n278 type
-    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
-    {kRef, 239, 0, 0},  // n279 $ref #/$defs/Metadata
-    {kType, 4, 0, 0},  // n280 type
-    {kAdditionalProperties, 281, 0, 0},  // additionalProperties
-    {kProperties, 48, 4, 0},  // properties: auto_open, bookmarks, camera, crossfade
-    {kRef, 4, 0, 0},  // n281 $ref #/$defs/ViewerHint
-    {kType, 8, 0, 0},  // n282 type
-    {kItems, 283, 0, 0},  // items
     {kType, 32, 0, 0},  // n283 type
-    {kType, 8, 0, 0},  // n284 type
-    {kItems, 285, 0, 0},  // items
-    {kRef, 8, 0, 0},  // n285 $ref #/$defs/Bookmark
-    {kRef, 242, 0, 0},  // n288 $ref #/$defs/Thermochemistry
-    {kRef, 243, 0, 0},  // n289 $ref #/$defs/DipoleMoment
-    {kRef, 244, 0, 0},  // n290 $ref #/$defs/Constraints
-    {kRef, 245, 0, 0},  // n291 $ref #/$defs/Energies
-    {kRef, 248, 0, 0},  // n292 $ref #/$defs/Extensions
-    {kType, 8, 0, 0},  // n293 type
-    {kItems, 294, 0, 0},  // items
-    {kRef, 16, 0, 0},  // n294 $ref #/$defs/Section
-    {kType, 16, 0, 0},  // n295 type
-    {kOneOf, 12, 2, 0},  // n296 oneOf
-    {kRef, 2, 0, 0},  // n297 $ref #/$defs/UnitName
-    {kRef, 3, 0, 0},  // n298 $ref #/$defs/LegacyUnitName
-    {kType, 16, 0, 0},  // n299 type
-    {kType, 32, 0, 0},  // n300 type
+    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
+    {kType, 32, 0, 0},  // n284 type
+    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
+    {kRef, 245, 0, 0},  // n285 $ref #/$defs/Metadata
+    {kType, 4, 0, 0},  // n286 type
+    {kAdditionalProperties, 287, 0, 0},  // additionalProperties
+    {kProperties, 48, 4, 0},  // properties: auto_open, bookmarks, camera, crossfade
+    {kRef, 4, 0, 0},  // n287 $ref #/$defs/ViewerHint
+    {kType, 8, 0, 0},  // n288 type
+    {kItems, 289, 0, 0},  // items
+    {kType, 32, 0, 0},  // n289 type
+    {kType, 8, 0, 0},  // n290 type
+    {kItems, 291, 0, 0},  // items
+    {kRef, 8, 0, 0},  // n291 $ref #/$defs/Bookmark
+    {kRef, 248, 0, 0},  // n294 $ref #/$defs/Thermochemistry
+    {kRef, 249, 0, 0},  // n295 $ref #/$defs/DipoleMoment
+    {kRef, 250, 0, 0},  // n296 $ref #/$defs/Constraints
+    {kRef, 251, 0, 0},  // n297 $ref #/$defs/Energies
+    {kRef, 254, 0, 0},  // n298 $ref #/$defs/Extensions
+    {kType, 8, 0, 0},  // n299 type
+    {kItems, 300, 0, 0},  // items
+    {kRef, 16, 0, 0},  // n300 $ref #/$defs/Section
     {kType, 16, 0, 0},  // n301 type
+    {kOneOf, 12, 2, 0},  // n302 oneOf
+    {kRef, 2, 0, 0},  // n303 $ref #/$defs/UnitName
+    {kRef, 3, 0, 0},  // n304 $ref #/$defs/LegacyUnitName
+    {kType, 16, 0, 0},  // n305 type
+    {kType, 32, 0, 0},  // n306 type
+    {kType, 16, 0, 0},  // n307 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kType, 8, 0, 0},  // n302 type
-    {kItems, 303, 0, 0},  // items
+    {kType, 8, 0, 0},  // n308 type
+    {kItems, 309, 0, 0},  // items
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n303 type
+    {kType, 64, 0, 0},  // n309 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n304 type
-    {kType, 64, 0, 0},  // n305 type
-    {kRef, 5, 0, 0},  // n306 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n307 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n308 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n309 type
+    {kType, 16, 0, 0},  // n310 type
+    {kType, 64, 0, 0},  // n311 type
+    {kRef, 5, 0, 0},  // n312 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n313 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n314 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n315 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
     {kExclusiveMaximum, 3, 0, 0},  // exclusiveMaximum
-    {kType, 16, 0, 0},  // n310 type
+    {kType, 16, 0, 0},  // n316 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kRequired, 70, 1, 0},  // n311 required: view_angle
-    {kNot, 312, 0, 0},  // not
-    {kRequired, 71, 1, 0},  // n312 required: parallel_scale
-    {kRequired, 72, 1, 0},  // n313 required: parallel_scale
-    {kNot, 314, 0, 0},  // not
-    {kRequired, 73, 1, 0},  // n314 required: view_angle
-    {kType, 32, 0, 0},  // n315 type
+    {kRequired, 70, 1, 0},  // n317 required: view_angle
+    {kNot, 318, 0, 0},  // not
+    {kRequired, 71, 1, 0},  // n318 required: parallel_scale
+    {kRequired, 72, 1, 0},  // n319 required: parallel_scale
+    {kNot, 320, 0, 0},  // not
+    {kRequired, 73, 1, 0},  // n320 required: view_angle
+    {kType, 32, 0, 0},  // n321 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n316 type
-    {kRef, 7, 0, 0},  // n317 $ref #/$defs/Camera
-    {kPattern, 4, 0, 0},  // n318 pattern (^|/)\.\.(/|$)
-    {kRef, 10, 0, 0},  // n319 $ref #/$defs/ZipPath
-    {kConst, 69, 0, 0},  // n320 const "binary"
-    {kRef, 11, 0, 0},  // n321 $ref #/$defs/NumpyDtype
-    {kType, 8, 0, 0},  // n322 type
-    {kItems, 323, 0, 0},  // items
+    {kType, 32, 0, 0},  // n322 type
+    {kRef, 7, 0, 0},  // n323 $ref #/$defs/Camera
+    {kPattern, 4, 0, 0},  // n324 pattern (^|/)\.\.(/|$)
+    {kRef, 10, 0, 0},  // n325 $ref #/$defs/ZipPath
+    {kConst, 69, 0, 0},  // n326 const "binary"
+    {kRef, 11, 0, 0},  // n327 $ref #/$defs/NumpyDtype
+    {kType, 8, 0, 0},  // n328 type
+    {kItems, 329, 0, 0},  // items
     {kMinItems, 1, 0, 0},  // minItems
-    {kType, 64, 0, 0},  // n323 type
+    {kType, 64, 0, 0},  // n329 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 9, 0, 0},  // n324 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n325 $ref #/$defs/MemberSize
-    {kRef, 13, 0, 0},  // n326 $ref #/$defs/MediaType
-    {kRef, 10, 0, 0},  // n327 $ref #/$defs/ZipPath
-    {kConst, 70, 0, 0},  // n328 const "json"
-    {kRef, 9, 0, 0},  // n329 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n330 $ref #/$defs/MemberSize
-    {kRef, 13, 0, 0},  // n331 $ref #/$defs/MediaType
-    {kType, 32, 0, 0},  // n332 type
+    {kRef, 9, 0, 0},  // n330 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n331 $ref #/$defs/MemberSize
+    {kRef, 13, 0, 0},  // n332 $ref #/$defs/MediaType
+    {kRef, 10, 0, 0},  // n333 $ref #/$defs/ZipPath
+    {kConst, 70, 0, 0},  // n334 const "json"
+    {kRef, 9, 0, 0},  // n335 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n336 $ref #/$defs/MemberSize
+    {kRef, 13, 0, 0},  // n337 $ref #/$defs/MediaType
+    {kType, 32, 0, 0},  // n338 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 6, 0, 0},  // pattern ^[A-Za-z0-9_.-]+$
-    {kType, 32, 0, 0},  // n333 type
-    {kType, 32, 0, 0},  // n334 type
-    {kType, 32, 0, 0},  // n335 type
-    {kType, 2, 0, 0},  // n336 type
-    {kType, 32, 0, 0},  // n337 type
-    {kType, 32, 0, 0},  // n338 type
     {kType, 32, 0, 0},  // n339 type
-    {kType, 4, 0, 0},  // n340 type
-    {kRef, 28, 0, 0},  // n341 $ref #/$defs/SectionStructure
-    {kRef, 29, 0, 0},  // n342 $ref #/$defs/SectionVolumeDensity
-    {kRef, 31, 0, 0},  // n343 $ref #/$defs/SectionVolumeOrbital
-    {kRef, 32, 0, 0},  // n344 $ref #/$defs/SectionVolumeSpin
-    {kRef, 33, 0, 0},  // n345 $ref #/$defs/SectionVolumeELF
-    {kRef, 35, 0, 0},  // n346 $ref #/$defs/SectionVolumeDifference
-    {kRef, 36, 0, 0},  // n347 $ref #/$defs/SectionVolumePotential
-    {kRef, 37, 0, 0},  // n348 $ref #/$defs/SectionVolumeRDG
-    {kRef, 34, 0, 0},  // n349 $ref #/$defs/SectionVolumeGeneric
-    {kRef, 38, 0, 0},  // n350 $ref #/$defs/SectionVolumeLaplacian
-    {kRef, 39, 0, 0},  // n351 $ref #/$defs/SectionVolumeVector
-    {kRef, 40, 0, 0},  // n352 $ref #/$defs/SectionVolumeComplex
-    {kRef, 41, 0, 0},  // n353 $ref #/$defs/SectionVolumeSeries
-    {kRef, 102, 0, 0},  // n354 $ref #/$defs/SectionWavefunctionGTO
-    {kRef, 110, 0, 0},  // n355 $ref #/$defs/SectionWavefunctionBloch
-    {kRef, 47, 0, 0},  // n356 $ref #/$defs/SectionAtomProperties
-    {kRef, 52, 0, 0},  // n357 $ref #/$defs/SectionTrajectory
-    {kRef, 56, 0, 0},  // n358 $ref #/$defs/SectionReactionPath
-    {kRef, 63, 0, 0},  // n359 $ref #/$defs/SectionReactionWaypoints
-    {kRef, 65, 0, 0},  // n360 $ref #/$defs/SectionReactionScheme
-    {kRef, 60, 0, 0},  // n361 $ref #/$defs/SectionScanSurface
-    {kRef, 75, 0, 0},  // n362 $ref #/$defs/SectionVibrations
-    {kRef, 82, 0, 0},  // n363 $ref #/$defs/SectionSpectraIR
-    {kRef, 86, 0, 0},  // n364 $ref #/$defs/SectionSpectraRaman
-    {kRef, 88, 0, 0},  // n365 $ref #/$defs/SectionSpectraUVVis
-    {kRef, 89, 0, 0},  // n366 $ref #/$defs/SectionSpectraECD
-    {kRef, 90, 0, 0},  // n367 $ref #/$defs/SectionSpectraVCD
-    {kRef, 91, 0, 0},  // n368 $ref #/$defs/SectionSpectraNMR
-    {kRef, 93, 0, 0},  // n369 $ref #/$defs/SectionSpectraEPR
-    {kRef, 95, 0, 0},  // n370 $ref #/$defs/SectionSpectraXAS
-    {kRef, 96, 0, 0},  // n371 $ref #/$defs/SectionSpectraXES
-    {kRef, 97, 0, 0},  // n372 $ref #/$defs/SectionSpectraMossbauer
-    {kRef, 100, 0, 0},  // n373 $ref #/$defs/SectionSpectraGeneric
-    {kRef, 116, 0, 0},  // n374 $ref #/$defs/SectionBands
-    {kRef, 121, 0, 0},  // n375 $ref #/$defs/SectionDOSTotal
-    {kRef, 122, 0, 0},  // n376 $ref #/$defs/SectionDOSProjected
-    {kRef, 124, 0, 0},  // n377 $ref #/$defs/SectionDOSCOOP
-    {kRef, 125, 0, 0},  // n378 $ref #/$defs/SectionDOSCOHP
-    {kRef, 128, 0, 0},  // n379 $ref #/$defs/SectionStructureSymmetry
-    {kRef, 130, 0, 0},  // n380 $ref #/$defs/SectionBonds
-    {kRef, 132, 0, 0},  // n381 $ref #/$defs/SectionBondOrders
-    {kRef, 134, 0, 0},  // n382 $ref #/$defs/SectionSCFHistory
-    {kRef, 137, 0, 0},  // n383 $ref #/$defs/SectionCitations
-    {kRef, 139, 0, 0},  // n384 $ref #/$defs/SectionRunRecord
-    {kRef, 141, 0, 0},  // n385 $ref #/$defs/SectionJobSpec
-    {kRef, 147, 0, 0},  // n386 $ref #/$defs/SectionBasisAO
-    {kRef, 148, 0, 0},  // n387 $ref #/$defs/SectionEquationOfState
-    {kRef, 150, 0, 0},  // n388 $ref #/$defs/SectionFermiSurface
-    {kRef, 152, 0, 0},  // n389 $ref #/$defs/SectionPhononBands
-    {kRef, 154, 0, 0},  // n390 $ref #/$defs/SectionPhononDOS
-    {kRef, 156, 0, 0},  // n391 $ref #/$defs/SectionTopologyQTAIM
-    {kRef, 158, 0, 0},  // n392 $ref #/$defs/SectionForces
-    {kRef, 163, 0, 0},  // n393 $ref #/$defs/SectionHessian
-    {kRef, 166, 0, 0},  // n394 $ref #/$defs/SectionExcitedStates
-    {kRef, 181, 0, 0},  // n395 $ref #/$defs/SectionVolumeTransitionDensity
-    {kRef, 182, 0, 0},  // n396 $ref #/$defs/SectionPreview
-    {kRef, 185, 0, 0},  // n397 $ref #/$defs/SectionEnergyDecomposition
-    {kRef, 194, 0, 0},  // n398 $ref #/$defs/SectionDiffractionPowder
-    {kRef, 200, 0, 0},  // n399 $ref #/$defs/SectionDiffractionReflections
-    {kRef, 203, 0, 0},  // n400 $ref #/$defs/SectionPoresSummary
-    {kRef, 211, 0, 0},  // n401 $ref #/$defs/SectionPoresNetwork
-    {kRef, 216, 0, 0},  // n402 $ref #/$defs/SectionPoresSizeDistribution
-    {kRef, 218, 0, 0},  // n403 $ref #/$defs/SectionElectrochemistrySeries
-    {kRef, 220, 0, 0},  // n404 $ref #/$defs/SectionElectrochemistryImpedance
-    {kRef, 230, 0, 0},  // n405 $ref #/$defs/SectionSpectra2D
-    {kRef, 167, 0, 0},  // n406 $ref #/$defs/SectionPropertiesElectric
-    {kRef, 172, 0, 0},  // n407 $ref #/$defs/SectionPropertiesElastic
-    {kRef, 173, 0, 0},  // n408 $ref #/$defs/SectionPropertiesDielectric
-    {kRef, 235, 0, 0},  // n409 $ref #/$defs/SectionPropertiesMagnetic
-    {kRef, 238, 0, 0},  // n410 $ref #/$defs/SectionVendor
-    {kRef, 14, 0, 0},  // n411 $ref #/$defs/BinaryMember
-    {kProperties, 152, 2, 0},  // n412 properties: dtype, shape
-    {kEnum, 169, 2, 0},  // n413 enum
-    {kMinItems, 3, 0, 0},  // n414 minItems
+    {kType, 32, 0, 0},  // n340 type
+    {kType, 32, 0, 0},  // n341 type
+    {kType, 2, 0, 0},  // n342 type
+    {kType, 32, 0, 0},  // n343 type
+    {kType, 32, 0, 0},  // n344 type
+    {kType, 32, 0, 0},  // n345 type
+    {kType, 4, 0, 0},  // n346 type
+    {kRef, 28, 0, 0},  // n347 $ref #/$defs/SectionStructure
+    {kRef, 29, 0, 0},  // n348 $ref #/$defs/SectionVolumeDensity
+    {kRef, 31, 0, 0},  // n349 $ref #/$defs/SectionVolumeOrbital
+    {kRef, 32, 0, 0},  // n350 $ref #/$defs/SectionVolumeSpin
+    {kRef, 33, 0, 0},  // n351 $ref #/$defs/SectionVolumeELF
+    {kRef, 35, 0, 0},  // n352 $ref #/$defs/SectionVolumeDifference
+    {kRef, 36, 0, 0},  // n353 $ref #/$defs/SectionVolumePotential
+    {kRef, 37, 0, 0},  // n354 $ref #/$defs/SectionVolumeRDG
+    {kRef, 34, 0, 0},  // n355 $ref #/$defs/SectionVolumeGeneric
+    {kRef, 38, 0, 0},  // n356 $ref #/$defs/SectionVolumeLaplacian
+    {kRef, 39, 0, 0},  // n357 $ref #/$defs/SectionVolumeVector
+    {kRef, 40, 0, 0},  // n358 $ref #/$defs/SectionVolumeComplex
+    {kRef, 41, 0, 0},  // n359 $ref #/$defs/SectionVolumeSeries
+    {kRef, 102, 0, 0},  // n360 $ref #/$defs/SectionWavefunctionGTO
+    {kRef, 110, 0, 0},  // n361 $ref #/$defs/SectionWavefunctionBloch
+    {kRef, 47, 0, 0},  // n362 $ref #/$defs/SectionAtomProperties
+    {kRef, 52, 0, 0},  // n363 $ref #/$defs/SectionTrajectory
+    {kRef, 56, 0, 0},  // n364 $ref #/$defs/SectionReactionPath
+    {kRef, 63, 0, 0},  // n365 $ref #/$defs/SectionReactionWaypoints
+    {kRef, 65, 0, 0},  // n366 $ref #/$defs/SectionReactionScheme
+    {kRef, 60, 0, 0},  // n367 $ref #/$defs/SectionScanSurface
+    {kRef, 75, 0, 0},  // n368 $ref #/$defs/SectionVibrations
+    {kRef, 82, 0, 0},  // n369 $ref #/$defs/SectionSpectraIR
+    {kRef, 86, 0, 0},  // n370 $ref #/$defs/SectionSpectraRaman
+    {kRef, 88, 0, 0},  // n371 $ref #/$defs/SectionSpectraUVVis
+    {kRef, 89, 0, 0},  // n372 $ref #/$defs/SectionSpectraECD
+    {kRef, 90, 0, 0},  // n373 $ref #/$defs/SectionSpectraVCD
+    {kRef, 91, 0, 0},  // n374 $ref #/$defs/SectionSpectraNMR
+    {kRef, 93, 0, 0},  // n375 $ref #/$defs/SectionSpectraEPR
+    {kRef, 95, 0, 0},  // n376 $ref #/$defs/SectionSpectraXAS
+    {kRef, 96, 0, 0},  // n377 $ref #/$defs/SectionSpectraXES
+    {kRef, 97, 0, 0},  // n378 $ref #/$defs/SectionSpectraMossbauer
+    {kRef, 100, 0, 0},  // n379 $ref #/$defs/SectionSpectraGeneric
+    {kRef, 116, 0, 0},  // n380 $ref #/$defs/SectionBands
+    {kRef, 121, 0, 0},  // n381 $ref #/$defs/SectionDOSTotal
+    {kRef, 122, 0, 0},  // n382 $ref #/$defs/SectionDOSProjected
+    {kRef, 124, 0, 0},  // n383 $ref #/$defs/SectionDOSCOOP
+    {kRef, 125, 0, 0},  // n384 $ref #/$defs/SectionDOSCOHP
+    {kRef, 128, 0, 0},  // n385 $ref #/$defs/SectionStructureSymmetry
+    {kRef, 130, 0, 0},  // n386 $ref #/$defs/SectionBonds
+    {kRef, 132, 0, 0},  // n387 $ref #/$defs/SectionBondOrders
+    {kRef, 134, 0, 0},  // n388 $ref #/$defs/SectionSCFHistory
+    {kRef, 137, 0, 0},  // n389 $ref #/$defs/SectionCitations
+    {kRef, 139, 0, 0},  // n390 $ref #/$defs/SectionRunRecord
+    {kRef, 141, 0, 0},  // n391 $ref #/$defs/SectionJobSpec
+    {kRef, 147, 0, 0},  // n392 $ref #/$defs/SectionBasisAO
+    {kRef, 148, 0, 0},  // n393 $ref #/$defs/SectionEquationOfState
+    {kRef, 150, 0, 0},  // n394 $ref #/$defs/SectionFermiSurface
+    {kRef, 152, 0, 0},  // n395 $ref #/$defs/SectionPhononBands
+    {kRef, 154, 0, 0},  // n396 $ref #/$defs/SectionPhononDOS
+    {kRef, 156, 0, 0},  // n397 $ref #/$defs/SectionTopologyQTAIM
+    {kRef, 158, 0, 0},  // n398 $ref #/$defs/SectionForces
+    {kRef, 163, 0, 0},  // n399 $ref #/$defs/SectionHessian
+    {kRef, 166, 0, 0},  // n400 $ref #/$defs/SectionExcitedStates
+    {kRef, 181, 0, 0},  // n401 $ref #/$defs/SectionVolumeTransitionDensity
+    {kRef, 182, 0, 0},  // n402 $ref #/$defs/SectionPreview
+    {kRef, 185, 0, 0},  // n403 $ref #/$defs/SectionEnergyDecomposition
+    {kRef, 194, 0, 0},  // n404 $ref #/$defs/SectionDiffractionPowder
+    {kRef, 200, 0, 0},  // n405 $ref #/$defs/SectionDiffractionReflections
+    {kRef, 203, 0, 0},  // n406 $ref #/$defs/SectionPoresSummary
+    {kRef, 211, 0, 0},  // n407 $ref #/$defs/SectionPoresNetwork
+    {kRef, 216, 0, 0},  // n408 $ref #/$defs/SectionPoresSizeDistribution
+    {kRef, 218, 0, 0},  // n409 $ref #/$defs/SectionElectrochemistrySeries
+    {kRef, 220, 0, 0},  // n410 $ref #/$defs/SectionElectrochemistryImpedance
+    {kRef, 230, 0, 0},  // n411 $ref #/$defs/SectionSpectra2D
+    {kRef, 167, 0, 0},  // n412 $ref #/$defs/SectionPropertiesElectric
+    {kRef, 172, 0, 0},  // n413 $ref #/$defs/SectionPropertiesElastic
+    {kRef, 173, 0, 0},  // n414 $ref #/$defs/SectionPropertiesDielectric
+    {kRef, 235, 0, 0},  // n415 $ref #/$defs/SectionPropertiesMagnetic
+    {kRef, 238, 0, 0},  // n416 $ref #/$defs/SectionSurfacePoints
+    {kRef, 244, 0, 0},  // n417 $ref #/$defs/SectionVendor
+    {kRef, 14, 0, 0},  // n418 $ref #/$defs/BinaryMember
+    {kProperties, 152, 2, 0},  // n419 properties: dtype, shape
+    {kEnum, 170, 2, 0},  // n420 enum
+    {kMinItems, 3, 0, 0},  // n421 minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n415 $ref #/$defs/BinaryMember
-    {kProperties, 156, 2, 0},  // n416 properties: dtype, shape
-    {kEnum, 173, 2, 0},  // n417 enum
-    {kMinItems, 4, 0, 0},  // n418 minItems
+    {kRef, 14, 0, 0},  // n422 $ref #/$defs/BinaryMember
+    {kProperties, 156, 2, 0},  // n423 properties: dtype, shape
+    {kEnum, 174, 2, 0},  // n424 enum
+    {kMinItems, 4, 0, 0},  // n425 minItems
     {kMaxItems, 4, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n419 $ref #/$defs/BinaryMember
-    {kProperties, 160, 2, 0},  // n420 properties: dtype, shape
-    {kEnum, 177, 2, 0},  // n421 enum
-    {kMinItems, 4, 0, 0},  // n422 minItems
+    {kRef, 14, 0, 0},  // n426 $ref #/$defs/BinaryMember
+    {kProperties, 160, 2, 0},  // n427 properties: dtype, shape
+    {kEnum, 178, 2, 0},  // n428 enum
+    {kMinItems, 4, 0, 0},  // n429 minItems
     {kMaxItems, 4, 0, 0},  // maxItems
-    {kPrefixItems, 179, 4, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n426 const 3
-    {kRef, 14, 0, 0},  // n427 $ref #/$defs/BinaryMember
-    {kProperties, 164, 2, 0},  // n428 properties: dtype, shape
-    {kEnum, 185, 2, 0},  // n429 enum
-    {kMinItems, 4, 0, 0},  // n430 minItems
+    {kPrefixItems, 180, 4, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n433 const 3
+    {kRef, 14, 0, 0},  // n434 $ref #/$defs/BinaryMember
+    {kProperties, 164, 2, 0},  // n435 properties: dtype, shape
+    {kEnum, 186, 2, 0},  // n436 enum
+    {kMinItems, 4, 0, 0},  // n437 minItems
     {kMaxItems, 4, 0, 0},  // maxItems
-    {kPrefixItems, 187, 4, 0},  // prefixItems
-    {kConst, 72, 0, 0},  // n434 const 2
-    {kType, 32, 0, 0},  // n435 type
+    {kPrefixItems, 188, 4, 0},  // prefixItems
+    {kConst, 72, 0, 0},  // n441 const 2
+    {kType, 32, 0, 0},  // n442 type
     {kMinLength, 1, 0, 0},  // minLength
     {kMaxLength, 3, 0, 0},  // maxLength
-    {kRef, 5, 0, 0},  // n436 $ref #/$defs/Vec3
-    {kType, 64, 0, 0},  // n437 type
+    {kRef, 5, 0, 0},  // n443 $ref #/$defs/Vec3
+    {kType, 64, 0, 0},  // n444 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n438 type
-    {kType, 32, 0, 0},  // n439 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 32, 0, 0},  // n440 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 16, 0, 0},  // n441 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 2, 0, 0},  // maximum
-    {kType, 2, 0, 0},  // n442 type
-    {kRef, 22, 0, 0},  // n443 $ref #/$defs/AtomDisplacement
-    {kType, 32, 0, 0},  // n444 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kNot, 445, 0, 0},  // not
-    {kEnum, 196, 2, 0},  // n445 enum
+    {kType, 16, 0, 0},  // n445 type
     {kType, 32, 0, 0},  // n446 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kNot, 447, 0, 0},  // not
-    {kEnum, 198, 2, 0},  // n447 enum
-    {kType, 2, 0, 0},  // n448 type
-    {kEnum, 202, 4, 0},  // n449 enum
-    {kType, 16, 0, 0},  // n450 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n451 type
-    {kItems, 452, 0, 0},  // items
-    {kMinItems, 6, 0, 0},  // minItems
-    {kMaxItems, 6, 0, 0},  // maxItems
-    {kType, 16, 0, 0},  // n452 type
-    {kEnum, 206, 2, 0},  // n453 enum
-    {kProperties, 200, 1, 0},  // n454 properties: type
-    {kEnum, 208, 2, 0},  // n455 enum
-    {kRequired, 210, 2, 0},  // n456 required: aniso, frame
-    {kRequired, 212, 1, 0},  // n457 required: iso
-    {kNot, 458, 0, 0},  // not
-    {kAnyOf, 215, 2, 0},  // n458 anyOf
-    {kRequired, 213, 1, 0},  // n459 required: aniso
-    {kRequired, 214, 1, 0},  // n460 required: frame
-    {kRef, 5, 0, 0},  // n461 $ref #/$defs/Vec3
-    {kType, 32, 0, 0},  // n463 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kOneOf, 231, 2, 0},  // n464 oneOf
-    {kEnum, 220, 11, 0},  // n465 enum
-    {kType, 32, 0, 0},  // n466 type
-    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kType, 8, 0, 0},  // n467 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 468, 0, 0},  // items
-    {kType, 64, 0, 0},  // n468 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n469 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 64, 0, 0},  // n470 type
-    {kType, 64, 0, 0},  // n471 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n472 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 473, 0, 0},  // items
-    {kType, 8, 0, 0},  // n473 type
-    {kMinItems, 2, 0, 0},  // minItems
-    {kMaxItems, 2, 0, 0},  // maxItems
-    {kItems, 474, 0, 0},  // items
-    {kType, 64, 0, 0},  // n474 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kIf, 476, 477, -1},  // n475 if
-    {kRequired, 233, 1, 0},  // n476 required: boundary_bonds
-    {kProperties, 218, 1, 0},  // n477 properties: role
-    {kConst, 85, 0, 0},  // n478 const "link"
-    {kType, 8, 0, 0},  // n479 type
-    {kItems, 480, 0, 0},  // items
-    {kRef, 21, 0, 0},  // n480 $ref #/$defs/StructureAtom
-    {kType, 8, 0, 0},  // n481 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 482, 0, 0},  // items
-    {kType, 2, 0, 0},  // n482 type
-    {kOneOf, 236, 2, 0},  // n483 oneOf
-    {kRef, 23, 0, 0},  // n484 $ref #/$defs/Lattice3x3
-    {kType, 1, 0, 0},  // n485 type
-    {kType, 64, 0, 0},  // n486 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 1, 0, 0},  // maximum
-    {kType, 8, 0, 0},  // n487 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 488, 0, 0},  // items
-    {kRef, 24, 0, 0},  // n488 $ref #/$defs/StructureRegion
-    {kIf, 490, 492, -1},  // n489 if
-    {kRequired, 238, 1, 0},  // n490 required: lattice_vectors
-    {kProperties, 230, 1, 0},  // properties: lattice_vectors
-    {kType, 8, 0, 0},  // n491 type
-    {kRequired, 239, 1, 0},  // n492 required: pbc
-    {kIf, 494, 497, -1},  // n493 if
-    {kRequired, 240, 1, 0},  // n494 required: pbc
-    {kProperties, 232, 1, 0},  // properties: pbc
-    {kContains, 496, 1, -1},  // n495 contains
-    {kConst, 92, 0, 0},  // n496 const true
-    {kRequired, 241, 1, 0},  // n497 required: lattice_vectors
-    {kProperties, 234, 1, 0},  // properties: lattice_vectors
-    {kType, 8, 0, 0},  // n498 type
-    {kIf, 500, 502, -1},  // n499 if
-    {kRequired, 242, 1, 0},  // n500 required: dimensionality
-    {kProperties, 236, 1, 0},  // properties: dimensionality
-    {kConst, 93, 0, 0},  // n501 const 0
-    {kProperties, 238, 1, 0},  // n502 properties: pbc
-    {kNot, 504, 0, 0},  // n503 not
-    {kContains, 505, 1, -1},  // n504 contains
-    {kConst, 92, 0, 0},  // n505 const true
-    {kIf, 507, 509, -1},  // n506 if
-    {kRequired, 243, 1, 0},  // n507 required: dimensionality
-    {kProperties, 240, 1, 0},  // properties: dimensionality
-    {kConst, 0, 0, 0},  // n508 const 1
-    {kRequired, 244, 1, 0},  // n509 required: pbc
-    {kProperties, 242, 1, 0},  // properties: pbc
-    {kContains, 511, 1, 1},  // n510 contains
-    {kConst, 92, 0, 0},  // n511 const true
-    {kIf, 513, 515, -1},  // n512 if
-    {kRequired, 245, 1, 0},  // n513 required: dimensionality
-    {kProperties, 244, 1, 0},  // properties: dimensionality
-    {kConst, 72, 0, 0},  // n514 const 2
-    {kRequired, 246, 1, 0},  // n515 required: pbc
-    {kProperties, 246, 1, 0},  // properties: pbc
-    {kContains, 517, 2, 2},  // n516 contains
-    {kConst, 92, 0, 0},  // n517 const true
-    {kIf, 519, 521, -1},  // n518 if
-    {kRequired, 247, 1, 0},  // n519 required: dimensionality
-    {kProperties, 248, 1, 0},  // properties: dimensionality
-    {kConst, 71, 0, 0},  // n520 const 3
-    {kRequired, 248, 1, 0},  // n521 required: pbc
-    {kProperties, 250, 1, 0},  // properties: pbc
-    {kContains, 523, 3, 3},  // n522 contains
-    {kConst, 92, 0, 0},  // n523 const true
-    {kType, 32, 0, 0},  // n524 type
-    {kType, 64, 0, 0},  // n525 type
-    {kType, 32, 0, 0},  // n526 type
-    {kType, 32, 0, 0},  // n527 type
+    {kType, 32, 0, 0},  // n447 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 8, 0, 0},  // n528 type
-    {kItems, 529, 0, 0},  // items
-    {kType, 64, 0, 0},  // n529 type
+    {kType, 16, 0, 0},  // n448 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 263, 3, 0},  // n530 enum
+    {kMaximum, 2, 0, 0},  // maximum
+    {kType, 2, 0, 0},  // n449 type
+    {kRef, 22, 0, 0},  // n450 $ref #/$defs/AtomDisplacement
+    {kType, 32, 0, 0},  // n451 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 7, 0, 0},  // pattern ^\S+$
+    {kNot, 452, 0, 0},  // not
+    {kEnum, 197, 2, 0},  // n452 enum
+    {kType, 32, 0, 0},  // n453 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 7, 0, 0},  // pattern ^\S+$
+    {kNot, 454, 0, 0},  // not
+    {kEnum, 199, 2, 0},  // n454 enum
+    {kType, 2, 0, 0},  // n455 type
+    {kEnum, 203, 4, 0},  // n456 enum
+    {kType, 16, 0, 0},  // n457 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 8, 0, 0},  // n458 type
+    {kItems, 459, 0, 0},  // items
+    {kMinItems, 6, 0, 0},  // minItems
+    {kMaxItems, 6, 0, 0},  // maxItems
+    {kType, 16, 0, 0},  // n459 type
+    {kEnum, 207, 2, 0},  // n460 enum
+    {kProperties, 200, 1, 0},  // n461 properties: type
+    {kEnum, 209, 2, 0},  // n462 enum
+    {kRequired, 211, 2, 0},  // n463 required: aniso, frame
+    {kRequired, 213, 1, 0},  // n464 required: iso
+    {kNot, 465, 0, 0},  // not
+    {kAnyOf, 216, 2, 0},  // n465 anyOf
+    {kRequired, 214, 1, 0},  // n466 required: aniso
+    {kRequired, 215, 1, 0},  // n467 required: frame
+    {kRef, 5, 0, 0},  // n468 $ref #/$defs/Vec3
+    {kType, 32, 0, 0},  // n470 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kOneOf, 232, 2, 0},  // n471 oneOf
+    {kEnum, 221, 11, 0},  // n472 enum
+    {kType, 32, 0, 0},  // n473 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kType, 8, 0, 0},  // n474 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kUniqueItems, 0, 0, 0},  // uniqueItems
+    {kItems, 475, 0, 0},  // items
+    {kType, 64, 0, 0},  // n475 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n476 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 64, 0, 0},  // n477 type
+    {kType, 64, 0, 0},  // n478 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n479 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kUniqueItems, 0, 0, 0},  // uniqueItems
+    {kItems, 480, 0, 0},  // items
+    {kType, 8, 0, 0},  // n480 type
+    {kMinItems, 2, 0, 0},  // minItems
+    {kMaxItems, 2, 0, 0},  // maxItems
+    {kItems, 481, 0, 0},  // items
+    {kType, 64, 0, 0},  // n481 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kIf, 483, 484, -1},  // n482 if
+    {kRequired, 234, 1, 0},  // n483 required: boundary_bonds
+    {kProperties, 218, 1, 0},  // n484 properties: role
+    {kConst, 85, 0, 0},  // n485 const "link"
+    {kType, 8, 0, 0},  // n486 type
+    {kItems, 487, 0, 0},  // items
+    {kRef, 21, 0, 0},  // n487 $ref #/$defs/StructureAtom
+    {kType, 8, 0, 0},  // n488 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 489, 0, 0},  // items
+    {kType, 2, 0, 0},  // n489 type
+    {kOneOf, 237, 2, 0},  // n490 oneOf
+    {kRef, 23, 0, 0},  // n491 $ref #/$defs/Lattice3x3
+    {kType, 1, 0, 0},  // n492 type
+    {kType, 64, 0, 0},  // n493 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 1, 0, 0},  // maximum
+    {kType, 8, 0, 0},  // n494 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 495, 0, 0},  // items
+    {kRef, 24, 0, 0},  // n495 $ref #/$defs/StructureRegion
+    {kIf, 497, 499, -1},  // n496 if
+    {kRequired, 239, 1, 0},  // n497 required: lattice_vectors
+    {kProperties, 230, 1, 0},  // properties: lattice_vectors
+    {kType, 8, 0, 0},  // n498 type
+    {kRequired, 240, 1, 0},  // n499 required: pbc
+    {kIf, 501, 504, -1},  // n500 if
+    {kRequired, 241, 1, 0},  // n501 required: pbc
+    {kProperties, 232, 1, 0},  // properties: pbc
+    {kContains, 503, 1, -1},  // n502 contains
+    {kConst, 92, 0, 0},  // n503 const true
+    {kRequired, 242, 1, 0},  // n504 required: lattice_vectors
+    {kProperties, 234, 1, 0},  // properties: lattice_vectors
+    {kType, 8, 0, 0},  // n505 type
+    {kIf, 507, 509, -1},  // n506 if
+    {kRequired, 243, 1, 0},  // n507 required: dimensionality
+    {kProperties, 236, 1, 0},  // properties: dimensionality
+    {kConst, 93, 0, 0},  // n508 const 0
+    {kProperties, 238, 1, 0},  // n509 properties: pbc
+    {kNot, 511, 0, 0},  // n510 not
+    {kContains, 512, 1, -1},  // n511 contains
+    {kConst, 92, 0, 0},  // n512 const true
+    {kIf, 514, 516, -1},  // n513 if
+    {kRequired, 244, 1, 0},  // n514 required: dimensionality
+    {kProperties, 240, 1, 0},  // properties: dimensionality
+    {kConst, 0, 0, 0},  // n515 const 1
+    {kRequired, 245, 1, 0},  // n516 required: pbc
+    {kProperties, 242, 1, 0},  // properties: pbc
+    {kContains, 518, 1, 1},  // n517 contains
+    {kConst, 92, 0, 0},  // n518 const true
+    {kIf, 520, 522, -1},  // n519 if
+    {kRequired, 246, 1, 0},  // n520 required: dimensionality
+    {kProperties, 244, 1, 0},  // properties: dimensionality
+    {kConst, 72, 0, 0},  // n521 const 2
+    {kRequired, 247, 1, 0},  // n522 required: pbc
+    {kProperties, 246, 1, 0},  // properties: pbc
+    {kContains, 524, 2, 2},  // n523 contains
+    {kConst, 92, 0, 0},  // n524 const true
+    {kIf, 526, 528, -1},  // n525 if
+    {kRequired, 248, 1, 0},  // n526 required: dimensionality
+    {kProperties, 248, 1, 0},  // properties: dimensionality
+    {kConst, 71, 0, 0},  // n527 const 3
+    {kRequired, 249, 1, 0},  // n528 required: pbc
+    {kProperties, 250, 1, 0},  // properties: pbc
+    {kContains, 530, 3, 3},  // n529 contains
+    {kConst, 92, 0, 0},  // n530 const true
     {kType, 32, 0, 0},  // n531 type
     {kType, 64, 0, 0},  // n532 type
-    {kType, 64, 0, 0},  // n533 type
+    {kType, 32, 0, 0},  // n533 type
     {kType, 32, 0, 0},  // n534 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 32, 0, 0},  // n535 type
+    {kType, 8, 0, 0},  // n535 type
+    {kItems, 536, 0, 0},  // items
+    {kType, 64, 0, 0},  // n536 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kEnum, 264, 3, 0},  // n537 enum
+    {kType, 32, 0, 0},  // n538 type
+    {kType, 64, 0, 0},  // n539 type
+    {kType, 64, 0, 0},  // n540 type
+    {kType, 32, 0, 0},  // n541 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 64, 0, 0},  // n536 type
+    {kType, 32, 0, 0},  // n542 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 7, 0, 0},  // pattern ^\S+$
+    {kType, 64, 0, 0},  // n543 type
     {kMinimum, 2, 0, 0},  // minimum
     {kMaximum, 4, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n537 type
+    {kType, 32, 0, 0},  // n544 type
     {kMinLength, 1, 0, 0},  // minLength
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 64, 0, 0},  // n538 type
+    {kType, 64, 0, 0},  // n545 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kIf, 540, 541, -1},  // n539 if
-    {kRequired, 266, 1, 0},  // n540 required: helix_class
-    {kProperties, 280, 1, 0},  // n541 properties: type
-    {kConst, 94, 0, 0},  // n542 const "helix"
-    {kIf, 544, 547, -1},  // n543 if
-    {kAnyOf, 269, 2, 0},  // n544 anyOf
-    {kRequired, 267, 1, 0},  // n545 required: sheet_id
-    {kRequired, 268, 1, 0},  // n546 required: strand
-    {kProperties, 282, 1, 0},  // n547 properties: type
-    {kConst, 95, 0, 0},  // n548 const "sheet"
-    {kConst, 97, 0, 0},  // n549 const "structure"
-    {kType, 4, 0, 0},  // n550 type
+    {kIf, 547, 548, -1},  // n546 if
+    {kRequired, 267, 1, 0},  // n547 required: helix_class
+    {kProperties, 280, 1, 0},  // n548 properties: type
+    {kConst, 94, 0, 0},  // n549 const "helix"
+    {kIf, 551, 554, -1},  // n550 if
+    {kAnyOf, 270, 2, 0},  // n551 anyOf
+    {kRequired, 268, 1, 0},  // n552 required: sheet_id
+    {kRequired, 269, 1, 0},  // n553 required: strand
+    {kProperties, 282, 1, 0},  // n554 properties: type
+    {kConst, 95, 0, 0},  // n555 const "sheet"
+    {kConst, 97, 0, 0},  // n556 const "structure"
+    {kType, 4, 0, 0},  // n557 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 273, 1, 0},  // required: structure
+    {kRequired, 274, 1, 0},  // required: structure
     {kProperties, 284, 2, 0},  // properties: structure, bonds
-    {kRef, 15, 0, 0},  // n551 $ref #/$defs/JsonMember
-    {kRef, 15, 0, 0},  // n552 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n553 type
-    {kItems, 554, 0, 0},  // items
-    {kType, 32, 0, 0},  // n554 type
-    {kType, 8, 0, 0},  // n555 type
-    {kItems, 556, 0, 0},  // items
-    {kRef, 26, 0, 0},  // n556 $ref #/$defs/BiomoleculeResidue
-    {kType, 8, 0, 0},  // n557 type
-    {kItems, 558, 0, 0},  // items
-    {kRef, 27, 0, 0},  // n558 $ref #/$defs/BiomoleculeSecondaryStructure
-    {kType, 8, 0, 0},  // n559 type
-    {kItems, 560, 0, 0},  // items
-    {kType, 16, 0, 0},  // n560 type
-    {kType, 64, 0, 0},  // n561 type
-    {kType, 64, 0, 0},  // n562 type
+    {kRef, 15, 0, 0},  // n558 $ref #/$defs/JsonMember
+    {kRef, 15, 0, 0},  // n559 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n560 type
+    {kItems, 561, 0, 0},  // items
+    {kType, 32, 0, 0},  // n561 type
+    {kType, 8, 0, 0},  // n562 type
+    {kItems, 563, 0, 0},  // items
+    {kRef, 26, 0, 0},  // n563 $ref #/$defs/BiomoleculeResidue
+    {kType, 8, 0, 0},  // n564 type
+    {kItems, 565, 0, 0},  // items
+    {kRef, 27, 0, 0},  // n565 $ref #/$defs/BiomoleculeSecondaryStructure
+    {kType, 8, 0, 0},  // n566 type
+    {kItems, 567, 0, 0},  // items
+    {kType, 16, 0, 0},  // n567 type
+    {kType, 64, 0, 0},  // n568 type
+    {kType, 64, 0, 0},  // n569 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n563 type
+    {kType, 32, 0, 0},  // n570 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n564 type
+    {kType, 32, 0, 0},  // n571 type
     {kPattern, 7, 0, 0},  // pattern ^\S+$
-    {kType, 32, 0, 0},  // n565 type
+    {kType, 32, 0, 0},  // n572 type
     {kPattern, 10, 0, 0},  // pattern ^InChI=\S+$
-    {kType, 32, 0, 0},  // n566 type
+    {kType, 32, 0, 0},  // n573 type
     {kPattern, 11, 0, 0},  // pattern ^[A-Z]{14}-[A-Z]{10}-[A-Z]$
-    {kConst, 98, 0, 0},  // n567 const "volume.density"
-    {kType, 32, 0, 0},  // n568 type
-    {kType, 4, 0, 0},  // n569 type
+    {kConst, 98, 0, 0},  // n574 const "volume.density"
+    {kType, 32, 0, 0},  // n575 type
+    {kType, 4, 0, 0},  // n576 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 274, 2, 0},  // required: grid, data
+    {kRequired, 275, 2, 0},  // required: grid, data
     {kProperties, 312, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n570 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n571 $ref #/$defs/Volume3DBinary
-    {kRef, 5, 0, 0},  // n573 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n574 type
+    {kRef, 15, 0, 0},  // n577 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n578 $ref #/$defs/Volume3DBinary
+    {kRef, 5, 0, 0},  // n580 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n581 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 575, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n575 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n576 type
+    {kItems, 582, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n582 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n583 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 577, 0, 0},  // items
-    {kType, 64, 0, 0},  // n577 type
+    {kItems, 584, 0, 0},  // items
+    {kType, 64, 0, 0},  // n584 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n578 type
+    {kType, 8, 0, 0},  // n585 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 579, 0, 0},  // items
-    {kType, 2, 0, 0},  // n579 type
-    {kType, 2, 0, 0},  // n580 type
-    {kType, 32, 0, 0},  // n581 type
-    {kType, 4, 0, 0},  // n582 type
-    {kAdditionalProperties, 583, 0, 0},  // additionalProperties
+    {kItems, 586, 0, 0},  // items
+    {kType, 2, 0, 0},  // n586 type
+    {kType, 2, 0, 0},  // n587 type
+    {kType, 32, 0, 0},  // n588 type
+    {kType, 4, 0, 0},  // n589 type
+    {kAdditionalProperties, 590, 0, 0},  // additionalProperties
     {kProperties, 324, 2, 0},  // properties: origin, voxel_vectors
-    {kRef, 2, 0, 0},  // n583 $ref #/$defs/UnitName
-    {kConst, 7, 0, 0},  // n584 const "bohr"
-    {kConst, 7, 0, 0},  // n585 const "bohr"
-    {kConst, 99, 0, 0},  // n586 const "volume.orbital"
-    {kType, 32, 0, 0},  // n587 type
-    {kType, 64, 0, 0},  // n588 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 279, 2, 0},  // n589 enum
-    {kType, 4, 0, 0},  // n590 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 281, 2, 0},  // required: grid, data
-    {kProperties, 342, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n591 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n592 $ref #/$defs/Volume3DBinary
-    {kConst, 102, 0, 0},  // n593 const "volume.spin"
+    {kRef, 2, 0, 0},  // n590 $ref #/$defs/UnitName
+    {kConst, 7, 0, 0},  // n591 const "bohr"
+    {kConst, 7, 0, 0},  // n592 const "bohr"
+    {kConst, 99, 0, 0},  // n593 const "volume.orbital"
     {kType, 32, 0, 0},  // n594 type
-    {kType, 4, 0, 0},  // n595 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 285, 2, 0},  // required: grid, data
-    {kProperties, 356, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n596 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n597 $ref #/$defs/Volume3DBinary
-    {kConst, 103, 0, 0},  // n598 const "volume.elf"
-    {kType, 4, 0, 0},  // n599 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 287, 2, 0},  // required: grid, data
-    {kProperties, 366, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n600 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n601 $ref #/$defs/Volume3DBinary
-    {kConst, 104, 0, 0},  // n602 const "volume.generic"
-    {kType, 4, 0, 0},  // n603 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 289, 2, 0},  // required: grid, data
-    {kProperties, 374, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n604 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n605 $ref #/$defs/Volume3DBinary
-    {kConst, 105, 0, 0},  // n606 const "volume.difference"
-    {kType, 32, 0, 0},  // n607 type
-    {kType, 32, 0, 0},  // n608 type
-    {kType, 32, 0, 0},  // n609 type
-    {kType, 32, 0, 0},  // n610 type
-    {kOneOf, 296, 2, 0},  // n611 oneOf
-    {kEnum, 291, 5, 0},  // n612 enum
-    {kType, 32, 0, 0},  // n613 type
-    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kType, 64, 0, 0},  // n614 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kEnum, 298, 3, 0},  // n615 enum
-    {kType, 4, 0, 0},  // n616 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 301, 2, 0},  // required: grid, data
-    {kProperties, 382, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n617 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n618 $ref #/$defs/Volume3DBinary
-    {kConst, 112, 0, 0},  // n619 const "volume.potential"
-    {kType, 4, 0, 0},  // n620 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 308, 2, 0},  // required: grid, data
-    {kProperties, 404, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n621 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n622 $ref #/$defs/Volume3DBinary
-    {kConst, 113, 0, 0},  // n623 const "volume.rdg"
-    {kType, 4, 0, 0},  // n624 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 310, 2, 0},  // required: grid, data
-    {kProperties, 412, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n625 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n626 $ref #/$defs/Volume3DBinary
-    {kConst, 114, 0, 0},  // n627 const "volume.laplacian"
-    {kType, 4, 0, 0},  // n628 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 312, 2, 0},  // required: grid, data
-    {kProperties, 420, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n629 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n630 $ref #/$defs/Volume3DBinary
-    {kConst, 115, 0, 0},  // n631 const "volume.vector"
-    {kType, 4, 0, 0},  // n632 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 314, 2, 0},  // required: grid, data
-    {kProperties, 428, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n633 $ref #/$defs/JsonMember
-    {kRef, 19, 0, 0},  // n634 $ref #/$defs/Volume4DVectorBinary
-    {kConst, 116, 0, 0},  // n635 const "volume.complex"
-    {kType, 4, 0, 0},  // n636 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 316, 2, 0},  // required: grid, data
-    {kProperties, 436, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n637 $ref #/$defs/JsonMember
-    {kRef, 20, 0, 0},  // n638 $ref #/$defs/Volume4DComplexBinary
-    {kConst, 117, 0, 0},  // n639 const "volume.series"
-    {kType, 4, 0, 0},  // n640 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 318, 3, 0},  // required: grid, data, axis
-    {kProperties, 444, 3, 0},  // properties: grid, data, axis
-    {kRef, 15, 0, 0},  // n641 $ref #/$defs/JsonMember
-    {kRef, 18, 0, 0},  // n642 $ref #/$defs/Volume4DBinary
-    {kRef, 15, 0, 0},  // n643 $ref #/$defs/JsonMember
-    {kEnum, 323, 4, 0},  // n645 enum
-    {kType, 8, 0, 0},  // n646 type
-    {kItems, 647, 0, 0},  // items
-    {kType, 16, 0, 0},  // n647 type
-    {kRef, 2, 0, 0},  // n648 $ref #/$defs/UnitName
-    {kType, 8, 0, 0},  // n649 type
-    {kItems, 650, 0, 0},  // items
-    {kType, 32, 0, 0},  // n650 type
-    {kType, 32, 0, 0},  // n651 type
-    {kIf, 653, 655, -1},  // n652 if
-    {kRequired, 327, 1, 0},  // n653 required: kind
-    {kProperties, 466, 1, 0},  // properties: kind
-    {kConst, 119, 0, 0},  // n654 const "frame"
-    {kProperties, 468, 1, 0},  // n655 properties: values
-    {kItems, 657, 0, 0},  // n656 items
-    {kType, 64, 0, 0},  // n657 type
+    {kType, 64, 0, 0},  // n595 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 14, 0, 0},  // n658 $ref #/$defs/BinaryMember
-    {kProperties, 470, 2, 0},  // n659 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n660 const "float64"
-    {kMinItems, 1, 0, 0},  // n661 minItems
+    {kEnum, 280, 2, 0},  // n596 enum
+    {kType, 4, 0, 0},  // n597 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 282, 2, 0},  // required: grid, data
+    {kProperties, 342, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n598 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n599 $ref #/$defs/Volume3DBinary
+    {kConst, 102, 0, 0},  // n600 const "volume.spin"
+    {kType, 32, 0, 0},  // n601 type
+    {kType, 4, 0, 0},  // n602 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 286, 2, 0},  // required: grid, data
+    {kProperties, 356, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n603 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n604 $ref #/$defs/Volume3DBinary
+    {kConst, 103, 0, 0},  // n605 const "volume.elf"
+    {kType, 4, 0, 0},  // n606 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 288, 2, 0},  // required: grid, data
+    {kProperties, 366, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n607 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n608 $ref #/$defs/Volume3DBinary
+    {kConst, 104, 0, 0},  // n609 const "volume.generic"
+    {kType, 4, 0, 0},  // n610 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 290, 2, 0},  // required: grid, data
+    {kProperties, 374, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n611 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n612 $ref #/$defs/Volume3DBinary
+    {kConst, 105, 0, 0},  // n613 const "volume.difference"
+    {kType, 32, 0, 0},  // n614 type
+    {kType, 32, 0, 0},  // n615 type
+    {kType, 32, 0, 0},  // n616 type
+    {kType, 32, 0, 0},  // n617 type
+    {kOneOf, 297, 2, 0},  // n618 oneOf
+    {kEnum, 292, 5, 0},  // n619 enum
+    {kType, 32, 0, 0},  // n620 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kType, 64, 0, 0},  // n621 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kEnum, 299, 3, 0},  // n622 enum
+    {kType, 4, 0, 0},  // n623 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 302, 2, 0},  // required: grid, data
+    {kProperties, 382, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n624 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n625 $ref #/$defs/Volume3DBinary
+    {kConst, 112, 0, 0},  // n626 const "volume.potential"
+    {kType, 4, 0, 0},  // n627 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 309, 2, 0},  // required: grid, data
+    {kProperties, 404, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n628 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n629 $ref #/$defs/Volume3DBinary
+    {kConst, 113, 0, 0},  // n630 const "volume.rdg"
+    {kType, 4, 0, 0},  // n631 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 311, 2, 0},  // required: grid, data
+    {kProperties, 412, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n632 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n633 $ref #/$defs/Volume3DBinary
+    {kConst, 114, 0, 0},  // n634 const "volume.laplacian"
+    {kType, 4, 0, 0},  // n635 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 313, 2, 0},  // required: grid, data
+    {kProperties, 420, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n636 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n637 $ref #/$defs/Volume3DBinary
+    {kConst, 115, 0, 0},  // n638 const "volume.vector"
+    {kType, 4, 0, 0},  // n639 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 315, 2, 0},  // required: grid, data
+    {kProperties, 428, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n640 $ref #/$defs/JsonMember
+    {kRef, 19, 0, 0},  // n641 $ref #/$defs/Volume4DVectorBinary
+    {kConst, 116, 0, 0},  // n642 const "volume.complex"
+    {kType, 4, 0, 0},  // n643 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 317, 2, 0},  // required: grid, data
+    {kProperties, 436, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n644 $ref #/$defs/JsonMember
+    {kRef, 20, 0, 0},  // n645 $ref #/$defs/Volume4DComplexBinary
+    {kConst, 117, 0, 0},  // n646 const "volume.series"
+    {kType, 4, 0, 0},  // n647 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 319, 3, 0},  // required: grid, data, axis
+    {kProperties, 444, 3, 0},  // properties: grid, data, axis
+    {kRef, 15, 0, 0},  // n648 $ref #/$defs/JsonMember
+    {kRef, 18, 0, 0},  // n649 $ref #/$defs/Volume4DBinary
+    {kRef, 15, 0, 0},  // n650 $ref #/$defs/JsonMember
+    {kEnum, 324, 4, 0},  // n652 enum
+    {kType, 8, 0, 0},  // n653 type
+    {kItems, 654, 0, 0},  // items
+    {kType, 16, 0, 0},  // n654 type
+    {kRef, 2, 0, 0},  // n655 $ref #/$defs/UnitName
+    {kType, 8, 0, 0},  // n656 type
+    {kItems, 657, 0, 0},  // items
+    {kType, 32, 0, 0},  // n657 type
+    {kType, 32, 0, 0},  // n658 type
+    {kIf, 660, 662, -1},  // n659 if
+    {kRequired, 328, 1, 0},  // n660 required: kind
+    {kProperties, 466, 1, 0},  // properties: kind
+    {kConst, 119, 0, 0},  // n661 const "frame"
+    {kProperties, 468, 1, 0},  // n662 properties: values
+    {kItems, 664, 0, 0},  // n663 items
+    {kType, 64, 0, 0},  // n664 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 14, 0, 0},  // n665 $ref #/$defs/BinaryMember
+    {kProperties, 470, 2, 0},  // n666 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n667 const "float64"
+    {kMinItems, 1, 0, 0},  // n668 minItems
     {kMaxItems, 1, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n662 $ref #/$defs/BinaryMember
-    {kProperties, 474, 2, 0},  // n663 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n664 const "float64"
-    {kMinItems, 2, 0, 0},  // n665 minItems
+    {kRef, 14, 0, 0},  // n669 $ref #/$defs/BinaryMember
+    {kProperties, 474, 2, 0},  // n670 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n671 const "float64"
+    {kMinItems, 2, 0, 0},  // n672 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 331, 2, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n667 const 3
-    {kRef, 2, 0, 0},  // n669 $ref #/$defs/UnitName
+    {kPrefixItems, 332, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n674 const 3
+    {kRef, 2, 0, 0},  // n676 $ref #/$defs/UnitName
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n670 type
+    {kType, 32, 0, 0},  // n677 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kEnum, 338, 2, 0},  // n671 enum
-    {kRef, 45, 0, 0},  // n672 $ref #/$defs/AtomPropertyMetaEntry
-    {kConst, 124, 0, 0},  // n674 const "atom_properties"
-    {kType, 4, 0, 0},  // n675 type
+    {kEnum, 339, 2, 0},  // n678 enum
+    {kRef, 45, 0, 0},  // n679 $ref #/$defs/AtomPropertyMetaEntry
+    {kConst, 124, 0, 0},  // n681 const "atom_properties"
+    {kType, 4, 0, 0},  // n682 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kMinProperties, 1, 0, 0},  // minProperties
-    {kNot, 676, 0, 0},  // not
-    {kIf, 677, 680, -1},  // if
+    {kNot, 683, 0, 0},  // not
+    {kIf, 684, 687, -1},  // if
     {kProperties, 492, 25, 0},  // properties: mulliken_charge, loewdin_charge, hirshfeld_charge, iao_charg...
     {kPatternProperties, 542, 1, 0},  // patternProperties
-    {kRequired, 340, 1, 0},  // n676 required: meta
+    {kRequired, 341, 1, 0},  // n683 required: meta
     {kMaxProperties, 1, 0, 0},  // maxProperties
-    {kNot, 678, 0, 0},  // n677 not
-    {kPatternProperties, 490, 1, 0},  // n678 patternProperties
-    {kFalse, 0, 0, 0},  // n679 false
-    {kRequired, 341, 1, 0},  // n680 required: meta
-    {kRef, 43, 0, 0},  // n681 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n682 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n683 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n684 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n685 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n686 $ref #/$defs/AtomChargeBinary
-    {kRef, 43, 0, 0},  // n687 $ref #/$defs/AtomChargeBinary
+    {kNot, 685, 0, 0},  // n684 not
+    {kPatternProperties, 490, 1, 0},  // n685 patternProperties
+    {kFalse, 0, 0, 0},  // n686 false
+    {kRequired, 342, 1, 0},  // n687 required: meta
     {kRef, 43, 0, 0},  // n688 $ref #/$defs/AtomChargeBinary
     {kRef, 43, 0, 0},  // n689 $ref #/$defs/AtomChargeBinary
     {kRef, 43, 0, 0},  // n690 $ref #/$defs/AtomChargeBinary
@@ -16153,786 +16369,781 @@ inline constexpr Op kOps[4649] = {
     {kRef, 43, 0, 0},  // n700 $ref #/$defs/AtomChargeBinary
     {kRef, 43, 0, 0},  // n701 $ref #/$defs/AtomChargeBinary
     {kRef, 43, 0, 0},  // n702 $ref #/$defs/AtomChargeBinary
-    {kRef, 44, 0, 0},  // n703 $ref #/$defs/AtomVectorBinary
-    {kRef, 44, 0, 0},  // n704 $ref #/$defs/AtomVectorBinary
-    {kRef, 15, 0, 0},  // n705 $ref #/$defs/JsonMember
-    {kAnyOf, 342, 2, 0},  // n706 anyOf
+    {kRef, 43, 0, 0},  // n703 $ref #/$defs/AtomChargeBinary
+    {kRef, 43, 0, 0},  // n704 $ref #/$defs/AtomChargeBinary
+    {kRef, 43, 0, 0},  // n705 $ref #/$defs/AtomChargeBinary
+    {kRef, 43, 0, 0},  // n706 $ref #/$defs/AtomChargeBinary
     {kRef, 43, 0, 0},  // n707 $ref #/$defs/AtomChargeBinary
-    {kRef, 44, 0, 0},  // n708 $ref #/$defs/AtomVectorBinary
-    {kRef, 14, 0, 0},  // n709 $ref #/$defs/BinaryMember
-    {kProperties, 548, 2, 0},  // n710 properties: dtype, shape
-    {kEnum, 344, 2, 0},  // n711 enum
-    {kMinItems, 3, 0, 0},  // n712 minItems
+    {kRef, 43, 0, 0},  // n708 $ref #/$defs/AtomChargeBinary
+    {kRef, 43, 0, 0},  // n709 $ref #/$defs/AtomChargeBinary
+    {kRef, 44, 0, 0},  // n710 $ref #/$defs/AtomVectorBinary
+    {kRef, 44, 0, 0},  // n711 $ref #/$defs/AtomVectorBinary
+    {kRef, 15, 0, 0},  // n712 $ref #/$defs/JsonMember
+    {kAnyOf, 343, 2, 0},  // n713 anyOf
+    {kRef, 43, 0, 0},  // n714 $ref #/$defs/AtomChargeBinary
+    {kRef, 44, 0, 0},  // n715 $ref #/$defs/AtomVectorBinary
+    {kRef, 14, 0, 0},  // n716 $ref #/$defs/BinaryMember
+    {kProperties, 548, 2, 0},  // n717 properties: dtype, shape
+    {kEnum, 345, 2, 0},  // n718 enum
+    {kMinItems, 3, 0, 0},  // n719 minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n713 $ref #/$defs/BinaryMember
-    {kProperties, 552, 2, 0},  // n714 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n715 const "float64"
-    {kMinItems, 3, 0, 0},  // n716 minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kPrefixItems, 348, 3, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n719 const 3
     {kRef, 14, 0, 0},  // n720 $ref #/$defs/BinaryMember
-    {kProperties, 556, 2, 0},  // n721 properties: dtype, shape
+    {kProperties, 552, 2, 0},  // n721 properties: dtype, shape
     {kConst, 68, 0, 0},  // n722 const "float64"
-    {kMinItems, 1, 0, 0},  // n723 minItems
+    {kMinItems, 3, 0, 0},  // n723 minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kPrefixItems, 349, 3, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n726 const 3
+    {kRef, 14, 0, 0},  // n727 $ref #/$defs/BinaryMember
+    {kProperties, 556, 2, 0},  // n728 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n729 const "float64"
+    {kMinItems, 1, 0, 0},  // n730 minItems
     {kMaxItems, 1, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n724 $ref #/$defs/BinaryMember
-    {kProperties, 560, 2, 0},  // n725 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n726 const "float64"
-    {kOneOf, 360, 2, 0},  // n727 oneOf
-    {kType, 8, 0, 0},  // n728 type
+    {kRef, 14, 0, 0},  // n731 $ref #/$defs/BinaryMember
+    {kProperties, 560, 2, 0},  // n732 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n733 const "float64"
+    {kOneOf, 361, 2, 0},  // n734 oneOf
+    {kType, 8, 0, 0},  // n735 type
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 355, 2, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n729 const 3
-    {kConst, 71, 0, 0},  // n730 const 3
-    {kType, 8, 0, 0},  // n731 type
+    {kPrefixItems, 356, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n736 const 3
+    {kConst, 71, 0, 0},  // n737 const 3
+    {kType, 8, 0, 0},  // n738 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kPrefixItems, 357, 3, 0},  // prefixItems
-    {kType, 64, 0, 0},  // n732 type
+    {kPrefixItems, 358, 3, 0},  // prefixItems
+    {kType, 64, 0, 0},  // n739 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kConst, 71, 0, 0},  // n733 const 3
-    {kConst, 71, 0, 0},  // n734 const 3
-    {kConst, 125, 0, 0},  // n735 const "trajectory"
-    {kType, 4, 0, 0},  // n736 type
+    {kConst, 71, 0, 0},  // n740 const 3
+    {kConst, 71, 0, 0},  // n741 const 3
+    {kConst, 125, 0, 0},  // n742 const "trajectory"
+    {kType, 4, 0, 0},  // n743 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 364, 2, 0},  // required: metadata, coords
+    {kRequired, 365, 2, 0},  // required: metadata, coords
     {kProperties, 564, 9, 0},  // properties: metadata, coords, lattice, velocities, gradient, times, ener...
-    {kRef, 15, 0, 0},  // n737 $ref #/$defs/JsonMember
-    {kRef, 48, 0, 0},  // n738 $ref #/$defs/TrajectoryCoords
-    {kRef, 51, 0, 0},  // n739 $ref #/$defs/TrajectoryLattice
-    {kRef, 49, 0, 0},  // n740 $ref #/$defs/TrajectoryFrameVectors
-    {kRef, 49, 0, 0},  // n741 $ref #/$defs/TrajectoryFrameVectors
-    {kRef, 50, 0, 0},  // n742 $ref #/$defs/TrajectoryFrameScalars
-    {kRef, 50, 0, 0},  // n743 $ref #/$defs/TrajectoryFrameScalars
-    {kRef, 50, 0, 0},  // n744 $ref #/$defs/TrajectoryFrameScalars
-    {kRef, 50, 0, 0},  // n745 $ref #/$defs/TrajectoryFrameScalars
-    {kType, 32, 0, 0},  // n746 type
+    {kRef, 15, 0, 0},  // n744 $ref #/$defs/JsonMember
+    {kRef, 48, 0, 0},  // n745 $ref #/$defs/TrajectoryCoords
+    {kRef, 51, 0, 0},  // n746 $ref #/$defs/TrajectoryLattice
+    {kRef, 49, 0, 0},  // n747 $ref #/$defs/TrajectoryFrameVectors
+    {kRef, 49, 0, 0},  // n748 $ref #/$defs/TrajectoryFrameVectors
+    {kRef, 50, 0, 0},  // n749 $ref #/$defs/TrajectoryFrameScalars
+    {kRef, 50, 0, 0},  // n750 $ref #/$defs/TrajectoryFrameScalars
+    {kRef, 50, 0, 0},  // n751 $ref #/$defs/TrajectoryFrameScalars
+    {kRef, 50, 0, 0},  // n752 $ref #/$defs/TrajectoryFrameScalars
+    {kType, 32, 0, 0},  // n753 type
     {kMinLength, 1, 0, 0},  // minLength
     {kMaxLength, 3, 0, 0},  // maxLength
-    {kType, 64, 0, 0},  // n747 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRequired, 368, 1, 0},  // n748 required: symbols
-    {kRequired, 369, 1, 0},  // n749 required: atomic_numbers
-    {kRequired, 370, 1, 0},  // n750 required: atoms
-    {kType, 8, 0, 0},  // n751 type
-    {kItems, 752, 0, 0},  // items
-    {kType, 32, 0, 0},  // n752 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kMaxLength, 3, 0, 0},  // maxLength
-    {kType, 8, 0, 0},  // n753 type
-    {kItems, 754, 0, 0},  // items
     {kType, 64, 0, 0},  // n754 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n755 type
-    {kItems, 756, 0, 0},  // items
-    {kRef, 53, 0, 0},  // n756 $ref #/$defs/TrajectoryAtom
-    {kType, 64, 0, 0},  // n757 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kRequired, 369, 1, 0},  // n755 required: symbols
+    {kRequired, 370, 1, 0},  // n756 required: atomic_numbers
+    {kRequired, 371, 1, 0},  // n757 required: atoms
     {kType, 8, 0, 0},  // n758 type
     {kItems, 759, 0, 0},  // items
-    {kType, 16, 0, 0},  // n759 type
-    {kEnum, 374, 6, 0},  // n760 enum
-    {kType, 8, 0, 0},  // n761 type
+    {kType, 32, 0, 0},  // n759 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kMaxLength, 3, 0, 0},  // maxLength
+    {kType, 8, 0, 0},  // n760 type
+    {kItems, 761, 0, 0},  // items
+    {kType, 64, 0, 0},  // n761 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n762 type
+    {kItems, 763, 0, 0},  // items
+    {kRef, 53, 0, 0},  // n763 $ref #/$defs/TrajectoryAtom
+    {kType, 64, 0, 0},  // n764 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n765 type
+    {kItems, 766, 0, 0},  // items
+    {kType, 16, 0, 0},  // n766 type
+    {kEnum, 375, 6, 0},  // n767 enum
+    {kType, 8, 0, 0},  // n768 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 762, 0, 0},  // items
-    {kType, 2, 0, 0},  // n762 type
-    {kEnum, 380, 5, 0},  // n763 enum
-    {kType, 16, 0, 0},  // n764 type
+    {kItems, 769, 0, 0},  // items
+    {kType, 2, 0, 0},  // n769 type
+    {kEnum, 381, 5, 0},  // n770 enum
+    {kType, 16, 0, 0},  // n771 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kEnum, 385, 2, 0},  // n765 enum
-    {kType, 4, 0, 0},  // n766 type
-    {kAdditionalProperties, 767, 0, 0},  // additionalProperties
+    {kEnum, 386, 2, 0},  // n772 enum
+    {kType, 4, 0, 0},  // n773 type
+    {kAdditionalProperties, 774, 0, 0},  // additionalProperties
     {kProperties, 590, 6, 0},  // properties: energies, coords, times, timestep_fs, velocities, gradient
-    {kRef, 2, 0, 0},  // n767 $ref #/$defs/UnitName
-    {kConst, 8, 0, 0},  // n768 const "hartree"
-    {kConst, 6, 0, 0},  // n769 const "angstrom"
-    {kConst, 22, 0, 0},  // n770 const "fs"
-    {kConst, 22, 0, 0},  // n771 const "fs"
-    {kConst, 33, 0, 0},  // n772 const "angstrom_per_fs"
-    {kConst, 34, 0, 0},  // n773 const "hartree_per_bohr"
-    {kRef, 54, 0, 0},  // n774 $ref #/$defs/TrajectoryMetadataCommon
-    {kType, 4, 0, 0},  // n775 type
-    {kAdditionalProperties, 776, 0, 0},  // additionalProperties
+    {kRef, 2, 0, 0},  // n774 $ref #/$defs/UnitName
+    {kConst, 8, 0, 0},  // n775 const "hartree"
+    {kConst, 6, 0, 0},  // n776 const "angstrom"
+    {kConst, 22, 0, 0},  // n777 const "fs"
+    {kConst, 22, 0, 0},  // n778 const "fs"
+    {kConst, 33, 0, 0},  // n779 const "angstrom_per_fs"
+    {kConst, 34, 0, 0},  // n780 const "hartree_per_bohr"
+    {kRef, 54, 0, 0},  // n781 $ref #/$defs/TrajectoryMetadataCommon
+    {kType, 4, 0, 0},  // n782 type
+    {kAdditionalProperties, 783, 0, 0},  // additionalProperties
     {kProperties, 624, 3, 0},  // properties: lattice, cell_volumes, temperatures
-    {kRef, 2, 0, 0},  // n776 $ref #/$defs/UnitName
-    {kConst, 6, 0, 0},  // n777 const "angstrom"
-    {kConst, 19, 0, 0},  // n778 const "a3"
-    {kConst, 24, 0, 0},  // n779 const "kelvin"
-    {kConst, 135, 0, 0},  // n780 const "reaction.path"
-    {kType, 4, 0, 0},  // n781 type
+    {kRef, 2, 0, 0},  // n783 $ref #/$defs/UnitName
+    {kConst, 6, 0, 0},  // n784 const "angstrom"
+    {kConst, 19, 0, 0},  // n785 const "a3"
+    {kConst, 24, 0, 0},  // n786 const "kelvin"
+    {kConst, 135, 0, 0},  // n787 const "reaction.path"
+    {kType, 4, 0, 0},  // n788 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 388, 2, 0},  // required: metadata, coords
+    {kRequired, 389, 2, 0},  // required: metadata, coords
     {kProperties, 632, 9, 0},  // properties: metadata, coords, frame_volumes, volume_grid, lattice, veloc...
-    {kRef, 15, 0, 0},  // n782 $ref #/$defs/JsonMember
-    {kRef, 48, 0, 0},  // n783 $ref #/$defs/TrajectoryCoords
-    {kRef, 18, 0, 0},  // n784 $ref #/$defs/Volume4DBinary
-    {kRef, 15, 0, 0},  // n785 $ref #/$defs/JsonMember
-    {kRef, 59, 0, 0},  // n786 $ref #/$defs/ReactionPathLattice
-    {kRef, 49, 0, 0},  // n787 $ref #/$defs/TrajectoryFrameVectors
-    {kRef, 49, 0, 0},  // n788 $ref #/$defs/TrajectoryFrameVectors
-    {kRef, 50, 0, 0},  // n789 $ref #/$defs/TrajectoryFrameScalars
-    {kRef, 50, 0, 0},  // n790 $ref #/$defs/TrajectoryFrameScalars
-    {kType, 64, 0, 0},  // n792 type
+    {kRef, 15, 0, 0},  // n789 $ref #/$defs/JsonMember
+    {kRef, 48, 0, 0},  // n790 $ref #/$defs/TrajectoryCoords
+    {kRef, 18, 0, 0},  // n791 $ref #/$defs/Volume4DBinary
+    {kRef, 15, 0, 0},  // n792 $ref #/$defs/JsonMember
+    {kRef, 59, 0, 0},  // n793 $ref #/$defs/ReactionPathLattice
+    {kRef, 49, 0, 0},  // n794 $ref #/$defs/TrajectoryFrameVectors
+    {kRef, 49, 0, 0},  // n795 $ref #/$defs/TrajectoryFrameVectors
+    {kRef, 50, 0, 0},  // n796 $ref #/$defs/TrajectoryFrameScalars
+    {kRef, 50, 0, 0},  // n797 $ref #/$defs/TrajectoryFrameScalars
+    {kType, 64, 0, 0},  // n799 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n793 type
-    {kEnum, 393, 5, 0},  // n794 enum
-    {kType, 16, 0, 0},  // n795 type
-    {kRef, 54, 0, 0},  // n796 $ref #/$defs/TrajectoryMetadataCommon
-    {kType, 8, 0, 0},  // n797 type
-    {kItems, 798, 0, 0},  // items
-    {kRef, 57, 0, 0},  // n798 $ref #/$defs/ReactionWaypoint
-    {kType, 8, 0, 0},  // n799 type
-    {kItems, 800, 0, 0},  // items
-    {kType, 16, 0, 0},  // n800 type
-    {kType, 32, 0, 0},  // n801 type
-    {kType, 32, 0, 0},  // n802 type
-    {kType, 64, 0, 0},  // n803 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 1, 0, 0},  // maximum
+    {kType, 32, 0, 0},  // n800 type
+    {kEnum, 394, 5, 0},  // n801 enum
+    {kType, 16, 0, 0},  // n802 type
+    {kRef, 54, 0, 0},  // n803 $ref #/$defs/TrajectoryMetadataCommon
     {kType, 8, 0, 0},  // n804 type
     {kItems, 805, 0, 0},  // items
-    {kType, 64, 0, 0},  // n805 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 1, 0, 0},  // maximum
+    {kRef, 57, 0, 0},  // n805 $ref #/$defs/ReactionWaypoint
     {kType, 8, 0, 0},  // n806 type
     {kItems, 807, 0, 0},  // items
-    {kType, 64, 0, 0},  // n807 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n807 type
     {kType, 32, 0, 0},  // n808 type
-    {kType, 16, 0, 0},  // n809 type
-    {kType, 4, 0, 0},  // n810 type
+    {kType, 32, 0, 0},  // n809 type
+    {kType, 64, 0, 0},  // n810 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 1, 0, 0},  // maximum
+    {kType, 8, 0, 0},  // n811 type
+    {kItems, 812, 0, 0},  // items
+    {kType, 64, 0, 0},  // n812 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 1, 0, 0},  // maximum
+    {kType, 8, 0, 0},  // n813 type
+    {kItems, 814, 0, 0},  // items
+    {kType, 64, 0, 0},  // n814 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n815 type
+    {kType, 16, 0, 0},  // n816 type
+    {kType, 4, 0, 0},  // n817 type
     {kProperties, 664, 1, 0},  // properties: lattice
-    {kConst, 7, 0, 0},  // n811 const "bohr"
-    {kRef, 14, 0, 0},  // n812 $ref #/$defs/BinaryMember
-    {kProperties, 686, 2, 0},  // n813 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n814 const "float64"
-    {kOneOf, 404, 2, 0},  // n815 oneOf
-    {kType, 8, 0, 0},  // n816 type
+    {kConst, 7, 0, 0},  // n818 const "bohr"
+    {kRef, 14, 0, 0},  // n819 $ref #/$defs/BinaryMember
+    {kProperties, 686, 2, 0},  // n820 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n821 const "float64"
+    {kOneOf, 405, 2, 0},  // n822 oneOf
+    {kType, 8, 0, 0},  // n823 type
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 399, 2, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n817 const 3
-    {kConst, 71, 0, 0},  // n818 const 3
-    {kType, 8, 0, 0},  // n819 type
+    {kPrefixItems, 400, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n824 const 3
+    {kConst, 71, 0, 0},  // n825 const 3
+    {kType, 8, 0, 0},  // n826 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kPrefixItems, 401, 3, 0},  // prefixItems
-    {kType, 64, 0, 0},  // n820 type
+    {kPrefixItems, 402, 3, 0},  // prefixItems
+    {kType, 64, 0, 0},  // n827 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kConst, 71, 0, 0},  // n821 const 3
-    {kConst, 71, 0, 0},  // n822 const 3
-    {kConst, 141, 0, 0},  // n823 const "scan.surface"
-    {kType, 4, 0, 0},  // n824 type
+    {kConst, 71, 0, 0},  // n828 const 3
+    {kConst, 71, 0, 0},  // n829 const 3
+    {kConst, 141, 0, 0},  // n830 const "scan.surface"
+    {kType, 4, 0, 0},  // n831 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 408, 4, 0},  // required: metadata, axis_a, axis_b, energies
+    {kRequired, 409, 4, 0},  // required: metadata, axis_a, axis_b, energies
     {kProperties, 690, 5, 0},  // properties: metadata, axis_a, axis_b, energies, geometries
-    {kRef, 15, 0, 0},  // n825 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n826 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n827 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n828 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n829 $ref #/$defs/BinaryMember
-    {kType, 32, 0, 0},  // n830 type
-    {kType, 32, 0, 0},  // n831 type
-    {kType, 8, 0, 0},  // n832 type
-    {kItems, 833, 0, 0},  // items
-    {kType, 64, 0, 0},  // n833 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 61, 0, 0},  // n834 $ref #/$defs/ScanSurfaceAxis
-    {kRef, 61, 0, 0},  // n835 $ref #/$defs/ScanSurfaceAxis
-    {kType, 32, 0, 0},  // n836 type
+    {kRef, 15, 0, 0},  // n832 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n833 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n834 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n835 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n836 $ref #/$defs/BinaryMember
     {kType, 32, 0, 0},  // n837 type
     {kType, 32, 0, 0},  // n838 type
-    {kType, 32, 0, 0},  // n839 type
-    {kType, 32, 0, 0},  // n840 type
-    {kType, 32, 0, 0},  // n841 type
-    {kType, 8, 0, 0},  // n842 type
-    {kItems, 843, 0, 0},  // items
-    {kRef, 53, 0, 0},  // n843 $ref #/$defs/TrajectoryAtom
+    {kType, 8, 0, 0},  // n839 type
+    {kItems, 840, 0, 0},  // items
+    {kType, 64, 0, 0},  // n840 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 61, 0, 0},  // n841 $ref #/$defs/ScanSurfaceAxis
+    {kRef, 61, 0, 0},  // n842 $ref #/$defs/ScanSurfaceAxis
+    {kType, 32, 0, 0},  // n843 type
     {kType, 32, 0, 0},  // n844 type
-    {kType, 4, 0, 0},  // n845 type
-    {kAdditionalProperties, 846, 0, 0},  // additionalProperties
-    {kRef, 2, 0, 0},  // n846 $ref #/$defs/UnitName
-    {kConst, 142, 0, 0},  // n847 const "reaction.waypoints"
+    {kType, 32, 0, 0},  // n845 type
+    {kType, 32, 0, 0},  // n846 type
+    {kType, 32, 0, 0},  // n847 type
     {kType, 32, 0, 0},  // n848 type
-    {kType, 4, 0, 0},  // n849 type
+    {kType, 8, 0, 0},  // n849 type
+    {kItems, 850, 0, 0},  // items
+    {kRef, 53, 0, 0},  // n850 $ref #/$defs/TrajectoryAtom
+    {kType, 32, 0, 0},  // n851 type
+    {kType, 4, 0, 0},  // n852 type
+    {kAdditionalProperties, 853, 0, 0},  // additionalProperties
+    {kRef, 2, 0, 0},  // n853 $ref #/$defs/UnitName
+    {kConst, 142, 0, 0},  // n854 const "reaction.waypoints"
+    {kType, 32, 0, 0},  // n855 type
+    {kType, 4, 0, 0},  // n856 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 413, 1, 0},  // required: waypoints
+    {kRequired, 414, 1, 0},  // required: waypoints
     {kProperties, 732, 1, 0},  // properties: waypoints
-    {kRef, 15, 0, 0},  // n850 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n852 type
-    {kItems, 853, 0, 0},  // items
-    {kRef, 57, 0, 0},  // n853 $ref #/$defs/ReactionWaypoint
-    {kType, 8, 0, 0},  // n854 type
-    {kItems, 855, 0, 0},  // items
-    {kType, 16, 0, 0},  // n855 type
-    {kConst, 143, 0, 0},  // n856 const "reaction.scheme"
-    {kType, 4, 0, 0},  // n857 type
+    {kRef, 15, 0, 0},  // n857 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n859 type
+    {kItems, 860, 0, 0},  // items
+    {kRef, 57, 0, 0},  // n860 $ref #/$defs/ReactionWaypoint
+    {kType, 8, 0, 0},  // n861 type
+    {kItems, 862, 0, 0},  // items
+    {kType, 16, 0, 0},  // n862 type
+    {kConst, 143, 0, 0},  // n863 const "reaction.scheme"
+    {kType, 4, 0, 0},  // n864 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 419, 1, 0},  // required: scheme
+    {kRequired, 420, 1, 0},  // required: scheme
     {kProperties, 746, 1, 0},  // properties: scheme
-    {kRef, 15, 0, 0},  // n858 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n860 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 861, 0, 0},  // items
-    {kRef, 67, 0, 0},  // n861 $ref #/$defs/ReactionStep
-    {kType, 32, 0, 0},  // n863 type
-    {kPattern, 6, 0, 0},  // pattern ^[A-Za-z0-9_.-]+$
-    {kType, 32, 0, 0},  // n864 type
-    {kType, 8, 0, 0},  // n865 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 866, 0, 0},  // items
-    {kRef, 68, 0, 0},  // n866 $ref #/$defs/ReactionParticipant
+    {kRef, 15, 0, 0},  // n865 $ref #/$defs/JsonMember
     {kType, 8, 0, 0},  // n867 type
     {kMinItems, 1, 0, 0},  // minItems
     {kItems, 868, 0, 0},  // items
-    {kRef, 68, 0, 0},  // n868 $ref #/$defs/ReactionParticipant
-    {kType, 8, 0, 0},  // n869 type
-    {kItems, 870, 0, 0},  // items
-    {kRef, 68, 0, 0},  // n870 $ref #/$defs/ReactionParticipant
-    {kEnum, 427, 4, 0},  // n871 enum
+    {kRef, 67, 0, 0},  // n868 $ref #/$defs/ReactionStep
+    {kType, 32, 0, 0},  // n870 type
+    {kPattern, 6, 0, 0},  // pattern ^[A-Za-z0-9_.-]+$
+    {kType, 32, 0, 0},  // n871 type
     {kType, 8, 0, 0},  // n872 type
+    {kMinItems, 1, 0, 0},  // minItems
     {kItems, 873, 0, 0},  // items
-    {kType, 32, 0, 0},  // n873 type
-    {kType, 16, 0, 0},  // n874 type
+    {kRef, 68, 0, 0},  // n873 $ref #/$defs/ReactionParticipant
+    {kType, 8, 0, 0},  // n874 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 875, 0, 0},  // items
+    {kRef, 68, 0, 0},  // n875 $ref #/$defs/ReactionParticipant
+    {kType, 8, 0, 0},  // n876 type
+    {kItems, 877, 0, 0},  // items
+    {kRef, 68, 0, 0},  // n877 $ref #/$defs/ReactionParticipant
+    {kEnum, 428, 4, 0},  // n878 enum
+    {kType, 8, 0, 0},  // n879 type
+    {kItems, 880, 0, 0},  // items
+    {kType, 32, 0, 0},  // n880 type
+    {kType, 16, 0, 0},  // n881 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 5, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n875 type
-    {kRef, 69, 0, 0},  // n876 $ref #/$defs/ReactionStepEnergies
-    {kType, 32, 0, 0},  // n878 type
+    {kType, 32, 0, 0},  // n882 type
+    {kRef, 69, 0, 0},  // n883 $ref #/$defs/ReactionStepEnergies
+    {kType, 32, 0, 0},  // n885 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n879 type
+    {kType, 16, 0, 0},  // n886 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kIf, 882, 886, -1},  // n881 if
-    {kRequired, 435, 1, 0},  // n882 required: deltas
+    {kIf, 889, 893, -1},  // n888 if
+    {kRequired, 436, 1, 0},  // n889 required: deltas
     {kProperties, 786, 1, 0},  // properties: deltas
-    {kAnyOf, 438, 2, 0},  // n883 anyOf
-    {kRequired, 436, 1, 0},  // n884 required: enthalpy
-    {kRequired, 437, 1, 0},  // n885 required: gibbs_free_energy
-    {kRequired, 440, 2, 0},  // n886 required: temperature_k, pressure_atm
-    {kConst, 0, 0, 0},  // n887 const 1
-    {kType, 4, 0, 0},  // n888 type
+    {kAnyOf, 439, 2, 0},  // n890 anyOf
+    {kRequired, 437, 1, 0},  // n891 required: enthalpy
+    {kRequired, 438, 1, 0},  // n892 required: gibbs_free_energy
+    {kRequired, 441, 2, 0},  // n893 required: temperature_k, pressure_atm
+    {kConst, 0, 0, 0},  // n894 const 1
+    {kType, 4, 0, 0},  // n895 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 788, 1, 0},  // patternProperties
     {kMinProperties, 1, 0, 0},  // minProperties
     {kProperties, 790, 3, 0},  // properties: energy, enthalpy, gibbs_free_energy
-    {kRef, 70, 0, 0},  // n890 $ref #/$defs/ReactionEnergyDelta
-    {kRef, 70, 0, 0},  // n891 $ref #/$defs/ReactionEnergyDelta
-    {kRef, 70, 0, 0},  // n892 $ref #/$defs/ReactionEnergyDelta
-    {kType, 16, 0, 0},  // n893 type
+    {kRef, 70, 0, 0},  // n897 $ref #/$defs/ReactionEnergyDelta
+    {kRef, 70, 0, 0},  // n898 $ref #/$defs/ReactionEnergyDelta
+    {kRef, 70, 0, 0},  // n899 $ref #/$defs/ReactionEnergyDelta
+    {kType, 16, 0, 0},  // n900 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n894 type
+    {kType, 16, 0, 0},  // n901 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n895 type
+    {kType, 8, 0, 0},  // n902 type
     {kMinItems, 2, 0, 0},  // minItems
-    {kItems, 896, 0, 0},  // items
-    {kRef, 71, 0, 0},  // n896 $ref #/$defs/ReactionEnergyTerm
-    {kType, 16, 0, 0},  // n898 type
-    {kType, 16, 0, 0},  // n899 type
-    {kRequired, 447, 1, 0},  // n901 required: run_ref
-    {kRequired, 448, 1, 0},  // n902 required: source
-    {kType, 32, 0, 0},  // n903 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n904 type
-    {kNot, 905, 0, 0},  // not
-    {kConst, 93, 0, 0},  // n905 const 0
+    {kItems, 903, 0, 0},  // items
+    {kRef, 71, 0, 0},  // n903 $ref #/$defs/ReactionEnergyTerm
+    {kType, 16, 0, 0},  // n905 type
     {kType, 16, 0, 0},  // n906 type
-    {kType, 16, 0, 0},  // n907 type
-    {kType, 16, 0, 0},  // n908 type
-    {kRef, 72, 0, 0},  // n909 $ref #/$defs/ReactionEnergyMethod
+    {kRequired, 448, 1, 0},  // n908 required: run_ref
+    {kRequired, 449, 1, 0},  // n909 required: source
     {kType, 32, 0, 0},  // n910 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n911 type
+    {kType, 16, 0, 0},  // n911 type
+    {kNot, 912, 0, 0},  // not
+    {kConst, 93, 0, 0},  // n912 const 0
+    {kType, 16, 0, 0},  // n913 type
+    {kType, 16, 0, 0},  // n914 type
+    {kType, 16, 0, 0},  // n915 type
+    {kRef, 72, 0, 0},  // n916 $ref #/$defs/ReactionEnergyMethod
+    {kType, 32, 0, 0},  // n917 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n912 type
+    {kType, 32, 0, 0},  // n918 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 73, 0, 0},  // n913 $ref #/$defs/ReactionEnergySource
-    {kType, 32, 0, 0},  // n915 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n916 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 4, 0, 0},  // n917 type
     {kType, 32, 0, 0},  // n919 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kPattern, 14, 0, 0},  // pattern ^[^/\\]+$
-    {kType, 32, 0, 0},  // n920 type
-    {kPattern, 15, 0, 0},  // pattern ^[0-9a-f]{64}$
-    {kType, 32, 0, 0},  // n921 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kRef, 73, 0, 0},  // n920 $ref #/$defs/ReactionEnergySource
     {kType, 32, 0, 0},  // n922 type
-    {kPattern, 15, 0, 0},  // pattern ^[0-9a-f]{64}$
-    {kType, 4, 0, 0},  // n923 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 844, 1, 0},  // patternProperties
-    {kProperties, 846, 5, 0},  // properties: energy_eh, enthalpy_eh, gibbs_free_energy_eh, temperature_k,...
-    {kType, 32, 0, 0},  // n925 type
     {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n923 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 4, 0, 0},  // n924 type
     {kType, 32, 0, 0},  // n926 type
     {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 14, 0, 0},  // pattern ^[^/\\]+$
     {kType, 32, 0, 0},  // n927 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 15, 0, 0},  // pattern ^[0-9a-f]{64}$
     {kType, 32, 0, 0},  // n928 type
     {kMinLength, 1, 0, 0},  // minLength
     {kType, 32, 0, 0},  // n929 type
+    {kPattern, 15, 0, 0},  // pattern ^[0-9a-f]{64}$
+    {kType, 4, 0, 0},  // n930 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 844, 1, 0},  // patternProperties
+    {kProperties, 846, 5, 0},  // properties: energy_eh, enthalpy_eh, gibbs_free_energy_eh, temperature_k,...
+    {kType, 32, 0, 0},  // n932 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 14, 0, 0},  // n930 $ref #/$defs/BinaryMember
-    {kProperties, 866, 2, 0},  // n931 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n932 const "float64"
-    {kMinItems, 3, 0, 0},  // n933 minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kConst, 148, 0, 0},  // n934 const "vibrations"
+    {kType, 32, 0, 0},  // n933 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n934 type
+    {kMinLength, 1, 0, 0},  // minLength
     {kType, 32, 0, 0},  // n935 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 4, 0, 0},  // n936 type
+    {kType, 32, 0, 0},  // n936 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRef, 14, 0, 0},  // n937 $ref #/$defs/BinaryMember
+    {kProperties, 866, 2, 0},  // n938 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n939 const "float64"
+    {kMinItems, 3, 0, 0},  // n940 minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kConst, 148, 0, 0},  // n941 const "vibrations"
+    {kType, 32, 0, 0},  // n942 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 4, 0, 0},  // n943 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 459, 2, 0},  // required: metadata, displacements
+    {kRequired, 460, 2, 0},  // required: metadata, displacements
     {kProperties, 870, 2, 0},  // properties: metadata, displacements
-    {kRef, 15, 0, 0},  // n937 $ref #/$defs/JsonMember
-    {kRef, 74, 0, 0},  // n938 $ref #/$defs/VibrationsDisplacements
-    {kType, 8, 0, 0},  // n939 type
-    {kItems, 940, 0, 0},  // items
-    {kType, 16, 0, 0},  // n940 type
-    {kType, 8, 0, 0},  // n941 type
-    {kItems, 942, 0, 0},  // items
-    {kType, 16, 0, 0},  // n942 type
-    {kType, 8, 0, 0},  // n943 type
-    {kItems, 944, 0, 0},  // items
-    {kType, 16, 0, 0},  // n944 type
-    {kType, 8, 0, 0},  // n945 type
-    {kItems, 946, 0, 0},  // items
-    {kType, 16, 0, 0},  // n946 type
-    {kType, 8, 0, 0},  // n947 type
-    {kItems, 948, 0, 0},  // items
-    {kType, 16, 0, 0},  // n948 type
-    {kType, 8, 0, 0},  // n949 type
-    {kItems, 950, 0, 0},  // items
-    {kType, 32, 0, 0},  // n950 type
-    {kType, 8, 0, 0},  // n951 type
-    {kItems, 952, 0, 0},  // items
-    {kType, 2, 0, 0},  // n952 type
-    {kType, 64, 0, 0},  // n953 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 15, 0, 0},  // n944 $ref #/$defs/JsonMember
+    {kRef, 74, 0, 0},  // n945 $ref #/$defs/VibrationsDisplacements
+    {kType, 8, 0, 0},  // n946 type
+    {kItems, 947, 0, 0},  // items
+    {kType, 16, 0, 0},  // n947 type
+    {kType, 8, 0, 0},  // n948 type
+    {kItems, 949, 0, 0},  // items
+    {kType, 16, 0, 0},  // n949 type
+    {kType, 8, 0, 0},  // n950 type
+    {kItems, 951, 0, 0},  // items
+    {kType, 16, 0, 0},  // n951 type
+    {kType, 8, 0, 0},  // n952 type
+    {kItems, 953, 0, 0},  // items
+    {kType, 16, 0, 0},  // n953 type
     {kType, 8, 0, 0},  // n954 type
     {kItems, 955, 0, 0},  // items
-    {kType, 32, 0, 0},  // n955 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kMaxLength, 3, 0, 0},  // maxLength
+    {kType, 16, 0, 0},  // n955 type
     {kType, 8, 0, 0},  // n956 type
     {kItems, 957, 0, 0},  // items
-    {kRef, 21, 0, 0},  // n957 $ref #/$defs/StructureAtom
-    {kRef, 81, 0, 0},  // n958 $ref #/$defs/VibrationsDisplacementConvention
-    {kType, 8, 0, 0},  // n959 type
-    {kItems, 960, 0, 0},  // items
-    {kType, 16, 0, 0},  // n960 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kRef, 77, 0, 0},  // n961 $ref #/$defs/VibrationsAnharmonic
-    {kRequired, 463, 1, 0},  // n963 required: fundamentals
-    {kRequired, 464, 1, 0},  // n964 required: constants
-    {kRequired, 465, 1, 0},  // n965 required: bands
-    {kRequired, 466, 1, 0},  // n966 required: zpve
-    {kAnyOf, 475, 2, 0},  // n967 anyOf
-    {kEnum, 471, 4, 0},  // n968 enum
-    {kType, 32, 0, 0},  // n969 type
-    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kType, 8, 0, 0},  // n970 type
-    {kItems, 971, 0, 0},  // items
-    {kType, 17, 0, 0},  // n971 type
-    {kType, 8, 0, 0},  // n972 type
-    {kItems, 973, 0, 0},  // items
-    {kType, 17, 0, 0},  // n973 type
-    {kType, 8, 0, 0},  // n974 type
-    {kItems, 975, 0, 0},  // items
-    {kType, 8, 0, 0},  // n975 type
-    {kItems, 976, 0, 0},  // items
-    {kType, 17, 0, 0},  // n976 type
-    {kRef, 1, 0, 0},  // n977 $ref #/$defs/ValueWithUnits
-    {kType, 8, 0, 0},  // n978 type
-    {kItems, 979, 0, 0},  // items
-    {kRef, 79, 0, 0},  // n979 $ref #/$defs/AnharmonicBand
-    {kType, 8, 0, 0},  // n980 type
-    {kItems, 981, 0, 0},  // items
-    {kRef, 80, 0, 0},  // n981 $ref #/$defs/AnharmonicResonance
-    {kType, 4, 0, 0},  // n982 type
-    {kAdditionalProperties, 983, 0, 0},  // additionalProperties
-    {kType, 16, 0, 0},  // n983 type
-    {kType, 64, 0, 0},  // n985 type
+    {kType, 32, 0, 0},  // n957 type
+    {kType, 8, 0, 0},  // n958 type
+    {kItems, 959, 0, 0},  // items
+    {kType, 2, 0, 0},  // n959 type
+    {kType, 64, 0, 0},  // n960 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n986 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n988 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 989, 0, 0},  // items
-    {kRef, 78, 0, 0},  // n989 $ref #/$defs/VibrationalQuantum
-    {kType, 16, 0, 0},  // n990 type
-    {kType, 17, 0, 0},  // n991 type
-    {kType, 32, 0, 0},  // n992 type
-    {kAnyOf, 485, 2, 0},  // n994 anyOf
-    {kEnum, 483, 2, 0},  // n995 enum
-    {kType, 32, 0, 0},  // n996 type
+    {kType, 8, 0, 0},  // n961 type
+    {kItems, 962, 0, 0},  // items
+    {kType, 32, 0, 0},  // n962 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kMaxLength, 3, 0, 0},  // maxLength
+    {kType, 8, 0, 0},  // n963 type
+    {kItems, 964, 0, 0},  // items
+    {kRef, 21, 0, 0},  // n964 $ref #/$defs/StructureAtom
+    {kRef, 81, 0, 0},  // n965 $ref #/$defs/VibrationsDisplacementConvention
+    {kType, 8, 0, 0},  // n966 type
+    {kItems, 967, 0, 0},  // items
+    {kType, 16, 0, 0},  // n967 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kRef, 77, 0, 0},  // n968 $ref #/$defs/VibrationsAnharmonic
+    {kRequired, 464, 1, 0},  // n970 required: fundamentals
+    {kRequired, 465, 1, 0},  // n971 required: constants
+    {kRequired, 466, 1, 0},  // n972 required: bands
+    {kRequired, 467, 1, 0},  // n973 required: zpve
+    {kAnyOf, 476, 2, 0},  // n974 anyOf
+    {kEnum, 472, 4, 0},  // n975 enum
+    {kType, 32, 0, 0},  // n976 type
     {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kType, 8, 0, 0},  // n997 type
+    {kType, 8, 0, 0},  // n977 type
+    {kItems, 978, 0, 0},  // items
+    {kType, 17, 0, 0},  // n978 type
+    {kType, 8, 0, 0},  // n979 type
+    {kItems, 980, 0, 0},  // items
+    {kType, 17, 0, 0},  // n980 type
+    {kType, 8, 0, 0},  // n981 type
+    {kItems, 982, 0, 0},  // items
+    {kType, 8, 0, 0},  // n982 type
+    {kItems, 983, 0, 0},  // items
+    {kType, 17, 0, 0},  // n983 type
+    {kRef, 1, 0, 0},  // n984 $ref #/$defs/ValueWithUnits
+    {kType, 8, 0, 0},  // n985 type
+    {kItems, 986, 0, 0},  // items
+    {kRef, 79, 0, 0},  // n986 $ref #/$defs/AnharmonicBand
+    {kType, 8, 0, 0},  // n987 type
+    {kItems, 988, 0, 0},  // items
+    {kRef, 80, 0, 0},  // n988 $ref #/$defs/AnharmonicResonance
+    {kType, 4, 0, 0},  // n989 type
+    {kAdditionalProperties, 990, 0, 0},  // additionalProperties
+    {kType, 16, 0, 0},  // n990 type
+    {kType, 64, 0, 0},  // n992 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n993 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n995 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 996, 0, 0},  // items
+    {kRef, 78, 0, 0},  // n996 $ref #/$defs/VibrationalQuantum
+    {kType, 16, 0, 0},  // n997 type
+    {kType, 17, 0, 0},  // n998 type
+    {kType, 32, 0, 0},  // n999 type
+    {kAnyOf, 486, 2, 0},  // n1001 anyOf
+    {kEnum, 484, 2, 0},  // n1002 enum
+    {kType, 32, 0, 0},  // n1003 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kType, 8, 0, 0},  // n1004 type
     {kMinItems, 2, 0, 0},  // minItems
     {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 998, 0, 0},  // items
-    {kType, 64, 0, 0},  // n998 type
+    {kItems, 1005, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1005 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n999 type
-    {kEnum, 489, 4, 0},  // n1000 enum
-    {kProperties, 950, 2, 0},  // n1001 properties: mass_weighted, normalization
-    {kRequired, 493, 2, 0},  // required: mass_weighted, normalization
-    {kConst, 92, 0, 0},  // n1002 const true
-    {kConst, 157, 0, 0},  // n1003 const "mass_normalized"
-    {kConst, 159, 0, 0},  // n1004 const "spectra.ir"
-    {kType, 4, 0, 0},  // n1005 type
+    {kType, 2, 0, 0},  // n1006 type
+    {kEnum, 490, 4, 0},  // n1007 enum
+    {kProperties, 950, 2, 0},  // n1008 properties: mass_weighted, normalization
+    {kRequired, 494, 2, 0},  // required: mass_weighted, normalization
+    {kConst, 92, 0, 0},  // n1009 const true
+    {kConst, 157, 0, 0},  // n1010 const "mass_normalized"
+    {kConst, 159, 0, 0},  // n1011 const "spectra.ir"
+    {kType, 4, 0, 0},  // n1012 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 495, 1, 0},  // required: spectrum
+    {kRequired, 496, 1, 0},  // required: spectrum
     {kProperties, 954, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1006 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n1007 type
-    {kItems, 1008, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1008 type
-    {kType, 8, 0, 0},  // n1009 type
-    {kItems, 1010, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1010 type
-    {kType, 8, 0, 0},  // n1011 type
-    {kItems, 1012, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1012 type
-    {kRef, 2, 0, 0},  // n1013 $ref #/$defs/UnitName
-    {kRef, 2, 0, 0},  // n1014 $ref #/$defs/UnitName
-    {kType, 8, 0, 0},  // n1015 type
-    {kItems, 1016, 0, 0},  // items
-    {kRef, 85, 0, 0},  // n1016 $ref #/$defs/SpectrumPeak
-    {kType, 4, 0, 0},  // n1017 type
-    {kRequired, 498, 1, 0},  // required: type
-    {kProperties, 960, 6, 0},  // properties: type, fwhm, fwhm_gaussian, fwhm_lorentzian, eta, units
-    {kAllOf, 515, 2, 0},  // allOf
-    {kEnum, 499, 5, 0},  // n1018 enum
+    {kRef, 15, 0, 0},  // n1013 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n1014 type
+    {kItems, 1015, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1015 type
+    {kType, 8, 0, 0},  // n1016 type
+    {kItems, 1017, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1017 type
+    {kType, 8, 0, 0},  // n1018 type
+    {kItems, 1019, 0, 0},  // items
     {kType, 16, 0, 0},  // n1019 type
+    {kRef, 2, 0, 0},  // n1020 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n1021 $ref #/$defs/UnitName
+    {kType, 8, 0, 0},  // n1022 type
+    {kItems, 1023, 0, 0},  // items
+    {kRef, 85, 0, 0},  // n1023 $ref #/$defs/SpectrumPeak
+    {kType, 4, 0, 0},  // n1024 type
+    {kRequired, 499, 1, 0},  // required: type
+    {kProperties, 960, 6, 0},  // properties: type, fwhm, fwhm_gaussian, fwhm_lorentzian, eta, units
+    {kAllOf, 516, 2, 0},  // allOf
+    {kEnum, 500, 5, 0},  // n1025 enum
+    {kType, 16, 0, 0},  // n1026 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1020 type
+    {kType, 16, 0, 0},  // n1027 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1021 type
+    {kType, 16, 0, 0},  // n1028 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1022 type
+    {kType, 16, 0, 0},  // n1029 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kRef, 2, 0, 0},  // n1023 $ref #/$defs/UnitName
-    {kIf, 1025, 1027, 1028},  // n1024 if
-    {kRequired, 504, 1, 0},  // n1025 required: type
+    {kRef, 2, 0, 0},  // n1030 $ref #/$defs/UnitName
+    {kIf, 1032, 1034, 1035},  // n1031 if
+    {kRequired, 505, 1, 0},  // n1032 required: type
     {kProperties, 972, 1, 0},  // properties: type
-    {kConst, 162, 0, 0},  // n1026 const "voigt"
-    {kRequired, 505, 2, 0},  // n1027 required: fwhm_gaussian, fwhm_lorentzian
-    {kNot, 1029, 0, 0},  // n1028 not
-    {kAnyOf, 509, 2, 0},  // n1029 anyOf
-    {kRequired, 507, 1, 0},  // n1030 required: fwhm_gaussian
-    {kRequired, 508, 1, 0},  // n1031 required: fwhm_lorentzian
-    {kIf, 1033, 1035, 1036},  // n1032 if
-    {kRequired, 511, 1, 0},  // n1033 required: type
+    {kConst, 162, 0, 0},  // n1033 const "voigt"
+    {kRequired, 506, 2, 0},  // n1034 required: fwhm_gaussian, fwhm_lorentzian
+    {kNot, 1036, 0, 0},  // n1035 not
+    {kAnyOf, 510, 2, 0},  // n1036 anyOf
+    {kRequired, 508, 1, 0},  // n1037 required: fwhm_gaussian
+    {kRequired, 509, 1, 0},  // n1038 required: fwhm_lorentzian
+    {kIf, 1040, 1042, 1043},  // n1039 if
+    {kRequired, 512, 1, 0},  // n1040 required: type
     {kProperties, 974, 1, 0},  // properties: type
-    {kConst, 163, 0, 0},  // n1034 const "pseudo_voigt"
-    {kRequired, 512, 2, 0},  // n1035 required: eta, fwhm
-    {kNot, 1037, 0, 0},  // n1036 not
-    {kRequired, 514, 1, 0},  // n1037 required: eta
-    {kEnum, 517, 3, 0},  // n1038 enum
-    {kRef, 229, 0, 0},  // n1039 $ref #/$defs/SpectrumCut
-    {kType, 16, 0, 0},  // n1040 type
+    {kConst, 163, 0, 0},  // n1041 const "pseudo_voigt"
+    {kRequired, 513, 2, 0},  // n1042 required: eta, fwhm
+    {kNot, 1044, 0, 0},  // n1043 not
+    {kRequired, 515, 1, 0},  // n1044 required: eta
+    {kEnum, 518, 3, 0},  // n1045 enum
+    {kRef, 229, 0, 0},  // n1046 $ref #/$defs/SpectrumCut
+    {kType, 16, 0, 0},  // n1047 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 4, 0, 0},  // n1041 type
+    {kType, 4, 0, 0},  // n1048 type
     {kProperties, 976, 2, 0},  // properties: laser_nm, depolarization_ratios
-    {kType, 16, 0, 0},  // n1042 type
+    {kType, 16, 0, 0},  // n1049 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n1043 type
-    {kItems, 1044, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1044 type
-    {kType, 4, 0, 0},  // n1045 type
+    {kType, 8, 0, 0},  // n1050 type
+    {kItems, 1051, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1051 type
+    {kType, 4, 0, 0},  // n1052 type
     {kProperties, 980, 1, 0},  // properties: x_axis
-    {kEnum, 520, 2, 0},  // n1046 enum
-    {kRef, 84, 0, 0},  // n1047 $ref #/$defs/XraySpectrumBlock
-    {kType, 32, 0, 0},  // n1048 type
-    {kIf, 1050, 1053, -1},  // n1049 if
-    {kRequired, 522, 1, 0},  // n1050 required: xray
+    {kEnum, 521, 2, 0},  // n1053 enum
+    {kRef, 84, 0, 0},  // n1054 $ref #/$defs/XraySpectrumBlock
+    {kType, 32, 0, 0},  // n1055 type
+    {kIf, 1057, 1060, -1},  // n1056 if
+    {kRequired, 523, 1, 0},  // n1057 required: xray
     {kProperties, 1012, 1, 0},  // properties: xray
-    {kRequired, 523, 1, 0},  // n1051 required: intensity
+    {kRequired, 524, 1, 0},  // n1058 required: intensity
     {kProperties, 1010, 1, 0},  // properties: intensity
-    {kConst, 169, 0, 0},  // n1052 const "cross_section_mb"
-    {kNot, 1054, 0, 0},  // n1053 not
-    {kRequired, 524, 1, 0},  // n1054 required: y_units
-    {kIf, 1056, 1059, -1},  // n1055 if
-    {kRequired, 525, 1, 0},  // n1056 required: xray
+    {kConst, 169, 0, 0},  // n1059 const "cross_section_mb"
+    {kNot, 1061, 0, 0},  // n1060 not
+    {kRequired, 525, 1, 0},  // n1061 required: y_units
+    {kIf, 1063, 1066, -1},  // n1062 if
+    {kRequired, 526, 1, 0},  // n1063 required: xray
     {kProperties, 1016, 1, 0},  // properties: xray
-    {kRequired, 526, 1, 0},  // n1057 required: intensity
+    {kRequired, 527, 1, 0},  // n1064 required: intensity
     {kProperties, 1014, 1, 0},  // properties: intensity
-    {kEnum, 527, 3, 0},  // n1058 enum
-    {kProperties, 1018, 1, 0},  // n1059 properties: y_units
-    {kConst, 30, 0, 0},  // n1060 const "dimensionless"
-    {kIf, 1062, 1064, -1},  // n1061 if
-    {kRequired, 530, 1, 0},  // n1062 required: sampling
+    {kEnum, 528, 3, 0},  // n1065 enum
+    {kProperties, 1018, 1, 0},  // n1066 properties: y_units
+    {kConst, 30, 0, 0},  // n1067 const "dimensionless"
+    {kIf, 1069, 1071, -1},  // n1068 if
+    {kRequired, 531, 1, 0},  // n1069 required: sampling
     {kProperties, 1020, 1, 0},  // properties: sampling
-    {kEnum, 531, 2, 0},  // n1063 enum
-    {kProperties, 1022, 1, 0},  // n1064 properties: frequencies
-    {kMinItems, 2, 0, 0},  // n1065 minItems
-    {kType, 32, 0, 0},  // n1067 type
+    {kEnum, 532, 2, 0},  // n1070 enum
+    {kProperties, 1022, 1, 0},  // n1071 properties: frequencies
+    {kMinItems, 2, 0, 0},  // n1072 minItems
+    {kType, 32, 0, 0},  // n1074 type
     {kPattern, 16, 0, 0},  // pattern ^(K|L[1-3]|L2,3|M[1-5]|M2,3|M4,5|N[1-7]|N2,3|N4,5|N6,7|O[1-5]|O2,3|O4,5)$
-    {kType, 32, 0, 0},  // n1068 type
+    {kType, 32, 0, 0},  // n1075 type
     {kPattern, 17, 0, 0},  // pattern ^[A-Z][a-z]{0,2}$
-    {kType, 8, 0, 0},  // n1069 type
+    {kType, 8, 0, 0},  // n1076 type
     {kMinItems, 1, 0, 0},  // minItems
     {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 1070, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1070 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1071 type
-    {kPattern, 18, 0, 0},  // pattern ^[1-7][spdf]([1357]/2)?$
-    {kType, 32, 0, 0},  // n1072 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kEnum, 537, 4, 0},  // n1073 enum
-    {kType, 16, 0, 0},  // n1074 type
-    {kType, 16, 0, 0},  // n1075 type
-    {kType, 16, 0, 0},  // n1076 type
-    {kType, 16, 0, 0},  // n1077 type
+    {kItems, 1077, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1077 type
     {kMinimum, 0, 0, 0},  // minimum
     {kType, 32, 0, 0},  // n1078 type
-    {kType, 4, 0, 0},  // n1079 type
+    {kPattern, 18, 0, 0},  // pattern ^[1-7][spdf]([1357]/2)?$
+    {kType, 32, 0, 0},  // n1079 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kEnum, 538, 4, 0},  // n1080 enum
+    {kType, 16, 0, 0},  // n1081 type
+    {kType, 16, 0, 0},  // n1082 type
+    {kType, 16, 0, 0},  // n1083 type
+    {kType, 16, 0, 0},  // n1084 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1085 type
+    {kType, 4, 0, 0},  // n1086 type
     {kProperties, 1040, 4, 0},  // properties: mode_index, state_index, atom_index, modes
-    {kNot, 1085, 0, 0},  // not
-    {kType, 64, 0, 0},  // n1080 type
+    {kNot, 1092, 0, 0},  // not
+    {kType, 64, 0, 0},  // n1087 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1081 type
+    {kType, 64, 0, 0},  // n1088 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1082 type
+    {kType, 64, 0, 0},  // n1089 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1083 type
+    {kType, 8, 0, 0},  // n1090 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1084, 0, 0},  // items
-    {kRef, 78, 0, 0},  // n1084 $ref #/$defs/VibrationalQuantum
-    {kRequired, 542, 2, 0},  // n1085 required: mode_index, modes
-    {kConst, 173, 0, 0},  // n1086 const "spectra.raman"
-    {kType, 4, 0, 0},  // n1087 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 544, 1, 0},  // required: spectrum
-    {kProperties, 1058, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1088 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1089 $ref #/$defs/BinaryMember
-    {kProperties, 1064, 2, 0},  // n1090 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1091 const "float64"
-    {kMinItems, 3, 0, 0},  // n1092 minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kConst, 174, 0, 0},  // n1093 const "spectra.uvvis"
+    {kItems, 1091, 0, 0},  // items
+    {kRef, 78, 0, 0},  // n1091 $ref #/$defs/VibrationalQuantum
+    {kRequired, 543, 2, 0},  // n1092 required: mode_index, modes
+    {kConst, 173, 0, 0},  // n1093 const "spectra.raman"
     {kType, 4, 0, 0},  // n1094 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 547, 1, 0},  // required: spectrum
-    {kProperties, 1068, 1, 0},  // properties: spectrum
+    {kRequired, 545, 1, 0},  // required: spectrum
+    {kProperties, 1058, 1, 0},  // properties: spectrum
     {kRef, 15, 0, 0},  // n1095 $ref #/$defs/JsonMember
-    {kConst, 175, 0, 0},  // n1096 const "spectra.ecd"
-    {kType, 4, 0, 0},  // n1097 type
+    {kRef, 14, 0, 0},  // n1096 $ref #/$defs/BinaryMember
+    {kProperties, 1064, 2, 0},  // n1097 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1098 const "float64"
+    {kMinItems, 3, 0, 0},  // n1099 minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kConst, 174, 0, 0},  // n1100 const "spectra.uvvis"
+    {kType, 4, 0, 0},  // n1101 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 548, 1, 0},  // required: spectrum
-    {kProperties, 1074, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1098 $ref #/$defs/JsonMember
-    {kConst, 176, 0, 0},  // n1099 const "spectra.vcd"
-    {kType, 4, 0, 0},  // n1100 type
+    {kProperties, 1068, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1102 $ref #/$defs/JsonMember
+    {kConst, 175, 0, 0},  // n1103 const "spectra.ecd"
+    {kType, 4, 0, 0},  // n1104 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 549, 1, 0},  // required: spectrum
-    {kProperties, 1080, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1101 $ref #/$defs/JsonMember
-    {kConst, 177, 0, 0},  // n1102 const "spectra.nmr"
-    {kType, 4, 0, 0},  // n1103 type
+    {kProperties, 1074, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1105 $ref #/$defs/JsonMember
+    {kConst, 176, 0, 0},  // n1106 const "spectra.vcd"
+    {kType, 4, 0, 0},  // n1107 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 550, 1, 0},  // required: spectrum
+    {kProperties, 1080, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1108 $ref #/$defs/JsonMember
+    {kConst, 177, 0, 0},  // n1109 const "spectra.nmr"
+    {kType, 4, 0, 0},  // n1110 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 551, 1, 0},  // required: spectrum
     {kProperties, 1086, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1104 $ref #/$defs/JsonMember
-    {kType, 32, 0, 0},  // n1105 type
-    {kType, 32, 0, 0},  // n1106 type
-    {kType, 32, 0, 0},  // n1107 type
-    {kType, 8, 0, 0},  // n1108 type
-    {kItems, 1109, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1109 type
-    {kRequired, 551, 2, 0},  // required: atom_index, isotropic_shift_ppm
-    {kProperties, 1092, 5, 0},  // properties: atom_index, symbol, isotropic_shift_ppm, anisotropy_ppm, asy...
-    {kType, 64, 0, 0},  // n1110 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1111 type
-    {kType, 16, 0, 0},  // n1112 type
-    {kType, 16, 0, 0},  // n1113 type
-    {kType, 16, 0, 0},  // n1114 type
+    {kRef, 15, 0, 0},  // n1111 $ref #/$defs/JsonMember
+    {kType, 32, 0, 0},  // n1112 type
+    {kType, 32, 0, 0},  // n1113 type
+    {kType, 32, 0, 0},  // n1114 type
     {kType, 8, 0, 0},  // n1115 type
     {kItems, 1116, 0, 0},  // items
     {kType, 4, 0, 0},  // n1116 type
-    {kProperties, 1102, 3, 0},  // properties: atom_index, tensor, isotropic_ppm
+    {kRequired, 552, 2, 0},  // required: atom_index, isotropic_shift_ppm
+    {kProperties, 1092, 5, 0},  // properties: atom_index, symbol, isotropic_shift_ppm, anisotropy_ppm, asy...
     {kType, 64, 0, 0},  // n1117 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1118 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1119, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1119 $ref #/$defs/Vec3
+    {kType, 32, 0, 0},  // n1118 type
+    {kType, 16, 0, 0},  // n1119 type
     {kType, 16, 0, 0},  // n1120 type
-    {kType, 8, 0, 0},  // n1121 type
-    {kItems, 1122, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1122 type
-    {kRequired, 553, 3, 0},  // required: i, j, value_hz
-    {kProperties, 1108, 5, 0},  // properties: i, j, value_hz, isotope_i, isotope_j
-    {kType, 64, 0, 0},  // n1123 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1121 type
+    {kType, 8, 0, 0},  // n1122 type
+    {kItems, 1123, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1123 type
+    {kProperties, 1102, 3, 0},  // properties: atom_index, tensor, isotropic_ppm
     {kType, 64, 0, 0},  // n1124 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1125 type
-    {kType, 32, 0, 0},  // n1126 type
-    {kType, 32, 0, 0},  // n1127 type
-    {kConst, 178, 0, 0},  // n1128 const "spectra.epr"
+    {kType, 8, 0, 0},  // n1125 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1126, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1126 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n1127 type
+    {kType, 8, 0, 0},  // n1128 type
+    {kItems, 1129, 0, 0},  // items
     {kType, 4, 0, 0},  // n1129 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 556, 1, 0},  // required: spectrum
-    {kProperties, 1130, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1130 $ref #/$defs/JsonMember
-    {kType, 4, 0, 0},  // n1131 type
-    {kProperties, 1136, 3, 0},  // properties: matrix, isotropic, principal
-    {kType, 8, 0, 0},  // n1132 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1133, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1133 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n1134 type
-    {kRef, 5, 0, 0},  // n1135 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1136 type
-    {kItems, 1137, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1137 type
-    {kRequired, 557, 1, 0},  // required: atom_index
-    {kProperties, 1142, 6, 0},  // properties: atom_index, symbol, isotope, a_iso_mhz, a_tensor_mhz, a_prin...
-    {kType, 64, 0, 0},  // n1138 type
+    {kRequired, 554, 3, 0},  // required: i, j, value_hz
+    {kProperties, 1108, 5, 0},  // properties: i, j, value_hz, isotope_i, isotope_j
+    {kType, 64, 0, 0},  // n1130 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1139 type
-    {kType, 32, 0, 0},  // n1140 type
-    {kType, 16, 0, 0},  // n1141 type
-    {kType, 8, 0, 0},  // n1142 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1143, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1143 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n1144 $ref #/$defs/Vec3
-    {kType, 4, 0, 0},  // n1145 type
-    {kProperties, 1154, 3, 0},  // properties: d_mhz, e_mhz, tensor_mhz
-    {kType, 16, 0, 0},  // n1146 type
-    {kType, 16, 0, 0},  // n1147 type
-    {kType, 8, 0, 0},  // n1148 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1149, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1149 $ref #/$defs/Vec3
-    {kConst, 179, 0, 0},  // n1150 const "spectra.xas"
-    {kType, 4, 0, 0},  // n1151 type
+    {kType, 64, 0, 0},  // n1131 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1132 type
+    {kType, 32, 0, 0},  // n1133 type
+    {kType, 32, 0, 0},  // n1134 type
+    {kConst, 178, 0, 0},  // n1135 const "spectra.epr"
+    {kType, 4, 0, 0},  // n1136 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 558, 1, 0},  // required: spectrum
-    {kProperties, 1166, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1152 $ref #/$defs/JsonMember
-    {kConst, 180, 0, 0},  // n1153 const "spectra.xes"
-    {kType, 4, 0, 0},  // n1154 type
+    {kRequired, 557, 1, 0},  // required: spectrum
+    {kProperties, 1130, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1137 $ref #/$defs/JsonMember
+    {kType, 4, 0, 0},  // n1138 type
+    {kProperties, 1136, 3, 0},  // properties: matrix, isotropic, principal
+    {kType, 8, 0, 0},  // n1139 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1140, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1140 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n1141 type
+    {kRef, 5, 0, 0},  // n1142 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1143 type
+    {kItems, 1144, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1144 type
+    {kRequired, 558, 1, 0},  // required: atom_index
+    {kProperties, 1142, 6, 0},  // properties: atom_index, symbol, isotope, a_iso_mhz, a_tensor_mhz, a_prin...
+    {kType, 64, 0, 0},  // n1145 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1146 type
+    {kType, 32, 0, 0},  // n1147 type
+    {kType, 16, 0, 0},  // n1148 type
+    {kType, 8, 0, 0},  // n1149 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1150, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1150 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n1151 $ref #/$defs/Vec3
+    {kType, 4, 0, 0},  // n1152 type
+    {kProperties, 1154, 3, 0},  // properties: d_mhz, e_mhz, tensor_mhz
+    {kType, 16, 0, 0},  // n1153 type
+    {kType, 16, 0, 0},  // n1154 type
+    {kType, 8, 0, 0},  // n1155 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1156, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1156 $ref #/$defs/Vec3
+    {kConst, 179, 0, 0},  // n1157 const "spectra.xas"
+    {kType, 4, 0, 0},  // n1158 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 559, 1, 0},  // required: spectrum
-    {kProperties, 1172, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1155 $ref #/$defs/JsonMember
-    {kConst, 181, 0, 0},  // n1156 const "spectra.mossbauer"
-    {kType, 4, 0, 0},  // n1157 type
+    {kProperties, 1166, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1159 $ref #/$defs/JsonMember
+    {kConst, 180, 0, 0},  // n1160 const "spectra.xes"
+    {kType, 4, 0, 0},  // n1161 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kRequired, 560, 1, 0},  // required: spectrum
-    {kProperties, 1178, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1158 $ref #/$defs/JsonMember
-    {kType, 32, 0, 0},  // n1160 type
-    {kPattern, 19, 0, 0},  // pattern ^[0-9]{1,3}[A-Z][a-z]{0,2}$
-    {kType, 32, 0, 0},  // n1161 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n1162 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 4, 0, 0},  // n1163 type
+    {kProperties, 1172, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1162 $ref #/$defs/JsonMember
+    {kConst, 181, 0, 0},  // n1163 const "spectra.mossbauer"
+    {kType, 4, 0, 0},  // n1164 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 1186, 1, 0},  // patternProperties
-    {kRequired, 562, 2, 0},  // required: alpha, c
-    {kProperties, 1188, 4, 0},  // properties: alpha, beta, c, label
-    {kType, 16, 0, 0},  // n1165 type
-    {kType, 16, 0, 0},  // n1166 type
-    {kType, 16, 0, 0},  // n1167 type
+    {kRequired, 561, 1, 0},  // required: spectrum
+    {kProperties, 1178, 1, 0},  // properties: spectrum
+    {kRef, 15, 0, 0},  // n1165 $ref #/$defs/JsonMember
+    {kType, 32, 0, 0},  // n1167 type
+    {kPattern, 19, 0, 0},  // pattern ^[0-9]{1,3}[A-Z][a-z]{0,2}$
     {kType, 32, 0, 0},  // n1168 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n1169 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1170, 0, 0},  // items
-    {kRef, 99, 0, 0},  // n1170 $ref #/$defs/MossbauerSite
-    {kType, 64, 0, 0},  // n1172 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1173 type
-    {kType, 32, 0, 0},  // n1174 type
-    {kType, 16, 0, 0},  // n1175 type
-    {kType, 16, 0, 0},  // n1176 type
-    {kType, 16, 0, 0},  // n1177 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 2, 0, 0},  // maximum
-    {kRef, 174, 0, 0},  // n1178 $ref #/$defs/Matrix3x3
-    {kType, 16, 0, 0},  // n1179 type
+    {kType, 16, 0, 0},  // n1169 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1180 type
-    {kType, 16, 0, 0},  // n1181 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1182 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 2, 0, 0},  // maximum
-    {kConst, 182, 0, 0},  // n1183 const "spectra.generic"
-    {kType, 4, 0, 0},  // n1184 type
+    {kType, 4, 0, 0},  // n1170 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 565, 1, 0},  // required: spectrum
-    {kProperties, 1230, 1, 0},  // properties: spectrum
-    {kRef, 15, 0, 0},  // n1185 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1186 $ref #/$defs/BinaryMember
-    {kProperties, 1236, 2, 0},  // n1187 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1188 const "float64"
-    {kMinItems, 2, 0, 0},  // n1189 minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kConst, 183, 0, 0},  // n1190 const "wavefunction.gto"
+    {kPatternProperties, 1186, 1, 0},  // patternProperties
+    {kRequired, 563, 2, 0},  // required: alpha, c
+    {kProperties, 1188, 4, 0},  // properties: alpha, beta, c, label
+    {kType, 16, 0, 0},  // n1172 type
+    {kType, 16, 0, 0},  // n1173 type
+    {kType, 16, 0, 0},  // n1174 type
+    {kType, 32, 0, 0},  // n1175 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 8, 0, 0},  // n1176 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 1177, 0, 0},  // items
+    {kRef, 99, 0, 0},  // n1177 $ref #/$defs/MossbauerSite
+    {kType, 64, 0, 0},  // n1179 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1180 type
+    {kType, 32, 0, 0},  // n1181 type
+    {kType, 16, 0, 0},  // n1182 type
+    {kType, 16, 0, 0},  // n1183 type
+    {kType, 16, 0, 0},  // n1184 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 2, 0, 0},  // maximum
+    {kRef, 174, 0, 0},  // n1185 $ref #/$defs/Matrix3x3
+    {kType, 16, 0, 0},  // n1186 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n1187 type
+    {kType, 16, 0, 0},  // n1188 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n1189 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 2, 0, 0},  // maximum
+    {kConst, 182, 0, 0},  // n1190 const "spectra.generic"
     {kType, 4, 0, 0},  // n1191 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 568, 2, 0},  // required: basis, mo_metadata
-    {kProperties, 1240, 9, 0},  // properties: basis, mo_metadata, mo_coefficients, mo_coefficients_alpha, ...
-    {kOneOf, 578, 2, 0},  // oneOf
+    {kRequired, 566, 1, 0},  // required: spectrum
+    {kProperties, 1230, 1, 0},  // properties: spectrum
     {kRef, 15, 0, 0},  // n1192 $ref #/$defs/JsonMember
-    {kRef, 15, 0, 0},  // n1193 $ref #/$defs/JsonMember
-    {kRef, 101, 0, 0},  // n1194 $ref #/$defs/MoCoefficientsBinary
-    {kRef, 101, 0, 0},  // n1195 $ref #/$defs/MoCoefficientsBinary
-    {kRef, 101, 0, 0},  // n1196 $ref #/$defs/MoCoefficientsBinary
-    {kRef, 103, 0, 0},  // n1197 $ref #/$defs/WavefunctionAoMatrix
-    {kRef, 103, 0, 0},  // n1198 $ref #/$defs/WavefunctionAoMatrix
-    {kRef, 103, 0, 0},  // n1199 $ref #/$defs/WavefunctionAoMatrix
-    {kRef, 103, 0, 0},  // n1200 $ref #/$defs/WavefunctionAoMatrix
-    {kRequired, 570, 1, 0},  // n1201 required: mo_coefficients
-    {kNot, 1202, 0, 0},  // not
-    {kAnyOf, 573, 2, 0},  // n1202 anyOf
-    {kRequired, 571, 1, 0},  // n1203 required: mo_coefficients_alpha
-    {kRequired, 572, 1, 0},  // n1204 required: mo_coefficients_beta
-    {kRequired, 575, 2, 0},  // n1205 required: mo_coefficients_alpha, mo_coefficients_beta
-    {kNot, 1206, 0, 0},  // not
-    {kRequired, 577, 1, 0},  // n1206 required: mo_coefficients
-    {kRef, 14, 0, 0},  // n1207 $ref #/$defs/BinaryMember
-    {kProperties, 1262, 2, 0},  // n1208 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1209 const "float64"
-    {kMinItems, 2, 0, 0},  // n1210 minItems
+    {kRef, 14, 0, 0},  // n1193 $ref #/$defs/BinaryMember
+    {kProperties, 1236, 2, 0},  // n1194 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1195 const "float64"
+    {kMinItems, 2, 0, 0},  // n1196 minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kConst, 183, 0, 0},  // n1197 const "wavefunction.gto"
+    {kType, 4, 0, 0},  // n1198 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 569, 2, 0},  // required: basis, mo_metadata
+    {kProperties, 1240, 9, 0},  // properties: basis, mo_metadata, mo_coefficients, mo_coefficients_alpha, ...
+    {kOneOf, 579, 2, 0},  // oneOf
+    {kRef, 15, 0, 0},  // n1199 $ref #/$defs/JsonMember
+    {kRef, 15, 0, 0},  // n1200 $ref #/$defs/JsonMember
+    {kRef, 101, 0, 0},  // n1201 $ref #/$defs/MoCoefficientsBinary
+    {kRef, 101, 0, 0},  // n1202 $ref #/$defs/MoCoefficientsBinary
+    {kRef, 101, 0, 0},  // n1203 $ref #/$defs/MoCoefficientsBinary
+    {kRef, 103, 0, 0},  // n1204 $ref #/$defs/WavefunctionAoMatrix
+    {kRef, 103, 0, 0},  // n1205 $ref #/$defs/WavefunctionAoMatrix
+    {kRef, 103, 0, 0},  // n1206 $ref #/$defs/WavefunctionAoMatrix
+    {kRef, 103, 0, 0},  // n1207 $ref #/$defs/WavefunctionAoMatrix
+    {kRequired, 571, 1, 0},  // n1208 required: mo_coefficients
+    {kNot, 1209, 0, 0},  // not
+    {kAnyOf, 574, 2, 0},  // n1209 anyOf
+    {kRequired, 572, 1, 0},  // n1210 required: mo_coefficients_alpha
+    {kRequired, 573, 1, 0},  // n1211 required: mo_coefficients_beta
+    {kRequired, 576, 2, 0},  // n1212 required: mo_coefficients_alpha, mo_coefficients_beta
+    {kNot, 1213, 0, 0},  // not
+    {kRequired, 578, 1, 0},  // n1213 required: mo_coefficients
+    {kRef, 14, 0, 0},  // n1214 $ref #/$defs/BinaryMember
+    {kProperties, 1262, 2, 0},  // n1215 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1216 const "float64"
+    {kMinItems, 2, 0, 0},  // n1217 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1212 type
+    {kType, 64, 0, 0},  // n1219 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1213 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 6, 0, 0},  // maximum
-    {kType, 8, 0, 0},  // n1214 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1215, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1215 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n1216 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1217, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1217 type
-    {kType, 2, 0, 0},  // n1218 type
     {kType, 64, 0, 0},  // n1220 type
     {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 6, 0, 0},  // maximum
     {kType, 8, 0, 0},  // n1221 type
     {kMinItems, 1, 0, 0},  // minItems
     {kItems, 1222, 0, 0},  // items
@@ -16942,2444 +17153,2543 @@ inline constexpr Op kOps[4649] = {
     {kMinItems, 1, 0, 0},  // minItems
     {kItems, 1224, 0, 0},  // items
     {kType, 16, 0, 0},  // n1224 type
-    {kType, 8, 0, 0},  // n1225 type
+    {kType, 2, 0, 0},  // n1225 type
+    {kType, 64, 0, 0},  // n1227 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1228 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1226, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1226 type
-    {kType, 2, 0, 0},  // n1227 type
-    {kType, 64, 0, 0},  // n1229 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1230 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1231 type
+    {kItems, 1229, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1229 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 8, 0, 0},  // n1230 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 1231, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1231 type
     {kType, 8, 0, 0},  // n1232 type
+    {kMinItems, 1, 0, 0},  // minItems
     {kItems, 1233, 0, 0},  // items
-    {kRef, 105, 0, 0},  // n1233 $ref #/$defs/BasisEcpProjector
-    {kType, 32, 0, 0},  // n1235 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 2, 0, 0},  // n1236 type
+    {kType, 64, 0, 0},  // n1233 type
+    {kType, 2, 0, 0},  // n1234 type
+    {kType, 64, 0, 0},  // n1236 type
+    {kMinimum, 0, 0, 0},  // minimum
     {kType, 64, 0, 0},  // n1237 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1238 type
-    {kItems, 1239, 0, 0},  // items
-    {kRef, 104, 0, 0},  // n1239 $ref #/$defs/BasisShell
-    {kType, 8, 0, 0},  // n1240 type
-    {kItems, 1241, 0, 0},  // items
-    {kRef, 106, 0, 0},  // n1241 $ref #/$defs/BasisEcpCentre
-    {kType, 64, 0, 0},  // n1242 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1238 type
+    {kType, 8, 0, 0},  // n1239 type
+    {kItems, 1240, 0, 0},  // items
+    {kRef, 105, 0, 0},  // n1240 $ref #/$defs/BasisEcpProjector
+    {kType, 32, 0, 0},  // n1242 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 2, 0, 0},  // n1243 type
     {kType, 64, 0, 0},  // n1244 type
     {kMinimum, 0, 0, 0},  // minimum
     {kType, 8, 0, 0},  // n1245 type
     {kItems, 1246, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1246 type
+    {kRef, 104, 0, 0},  // n1246 $ref #/$defs/BasisShell
     {kType, 8, 0, 0},  // n1247 type
     {kItems, 1248, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1248 type
-    {kType, 8, 0, 0},  // n1249 type
-    {kItems, 1250, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1250 type
-    {kEnum, 597, 4, 0},  // n1252 enum
-    {kEnum, 601, 10, 0},  // n1253 enum
-    {kType, 64, 0, 0},  // n1254 type
+    {kRef, 106, 0, 0},  // n1248 $ref #/$defs/BasisEcpCentre
+    {kType, 64, 0, 0},  // n1249 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1255 type
+    {kType, 64, 0, 0},  // n1251 type
     {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1252 type
+    {kItems, 1253, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1253 type
+    {kType, 8, 0, 0},  // n1254 type
+    {kItems, 1255, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1255 type
     {kType, 8, 0, 0},  // n1256 type
     {kItems, 1257, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1257 type
-    {kType, 8, 0, 0},  // n1258 type
-    {kItems, 1259, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1259 type
-    {kType, 8, 0, 0},  // n1260 type
-    {kItems, 1261, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1261 type
-    {kRef, 108, 0, 0},  // n1262 $ref #/$defs/MoSpinChannel
-    {kRef, 108, 0, 0},  // n1263 $ref #/$defs/MoSpinChannel
-    {kEnum, 611, 2, 0},  // n1264 enum
-    {kRef, 5, 0, 0},  // n1265 $ref #/$defs/Vec3
-    {kType, 2, 0, 0},  // n1266 type
-    {kEnum, 613, 2, 0},  // n1267 enum
-    {kType, 8, 0, 0},  // n1268 type
+    {kType, 32, 0, 0},  // n1257 type
+    {kEnum, 598, 4, 0},  // n1259 enum
+    {kEnum, 602, 10, 0},  // n1260 enum
+    {kType, 64, 0, 0},  // n1261 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1262 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1263 type
+    {kItems, 1264, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1264 type
+    {kType, 8, 0, 0},  // n1265 type
+    {kItems, 1266, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1266 type
+    {kType, 8, 0, 0},  // n1267 type
+    {kItems, 1268, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1268 type
+    {kRef, 108, 0, 0},  // n1269 $ref #/$defs/MoSpinChannel
+    {kRef, 108, 0, 0},  // n1270 $ref #/$defs/MoSpinChannel
+    {kEnum, 612, 2, 0},  // n1271 enum
+    {kRef, 5, 0, 0},  // n1272 $ref #/$defs/Vec3
+    {kType, 2, 0, 0},  // n1273 type
+    {kEnum, 614, 2, 0},  // n1274 enum
+    {kType, 8, 0, 0},  // n1275 type
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 615, 2, 0},  // prefixItems
-    {kConst, 198, 0, 0},  // n1269 const "real"
-    {kConst, 200, 0, 0},  // n1270 const "imag"
-    {kType, 32, 0, 0},  // n1271 type
-    {kType, 64, 0, 0},  // n1272 type
+    {kPrefixItems, 616, 2, 0},  // prefixItems
+    {kConst, 198, 0, 0},  // n1276 const "real"
+    {kConst, 200, 0, 0},  // n1277 const "imag"
+    {kType, 32, 0, 0},  // n1278 type
+    {kType, 64, 0, 0},  // n1279 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kEnum, 617, 2, 0},  // n1273 enum
-    {kType, 32, 0, 0},  // n1274 type
-    {kType, 32, 0, 0},  // n1275 type
+    {kEnum, 618, 2, 0},  // n1280 enum
+    {kType, 32, 0, 0},  // n1281 type
+    {kType, 32, 0, 0},  // n1282 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n1276 type
-    {kItems, 1277, 0, 0},  // items
-    {kType, 8, 0, 0},  // n1277 type
-    {kItems, 1278, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1278 type
-    {kType, 8, 0, 0},  // n1279 type
-    {kItems, 1280, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1280 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1281 type
-    {kItems, 1282, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1282 type
-    {kMinimum, 0, 0, 0},  // minimum
     {kType, 8, 0, 0},  // n1283 type
     {kItems, 1284, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1284 type
-    {kType, 64, 0, 0},  // n1285 type
+    {kType, 8, 0, 0},  // n1284 type
+    {kItems, 1285, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1285 type
+    {kType, 8, 0, 0},  // n1286 type
+    {kItems, 1287, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1287 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1288 type
+    {kItems, 1289, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1289 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1286 type
-    {kIf, 1288, 1291, -1},  // n1287 if
-    {kRequired, 619, 3, 0},  // n1288 required: spin, orbital_kind, nto_role
+    {kType, 8, 0, 0},  // n1290 type
+    {kItems, 1291, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1291 type
+    {kType, 64, 0, 0},  // n1292 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1293 type
+    {kIf, 1295, 1298, -1},  // n1294 if
+    {kRequired, 620, 3, 0},  // n1295 required: spin, orbital_kind, nto_role
     {kProperties, 1376, 2, 0},  // properties: spin, orbital_kind
-    {kConst, 184, 0, 0},  // n1289 const "unrestricted"
-    {kConst, 190, 0, 0},  // n1290 const "nto"
-    {kRequired, 622, 4, 0},  // n1291 required: occupation_semantics, state_ref, state_index, nto_role
+    {kConst, 184, 0, 0},  // n1296 const "unrestricted"
+    {kConst, 190, 0, 0},  // n1297 const "nto"
+    {kRequired, 623, 4, 0},  // n1298 required: occupation_semantics, state_ref, state_index, nto_role
     {kProperties, 1380, 1, 0},  // properties: occupation_semantics
-    {kConst, 197, 0, 0},  // n1292 const "transition_weight"
-    {kIf, 1294, 1296, 1302},  // n1293 if
-    {kRequired, 626, 1, 0},  // n1294 required: spin
+    {kConst, 197, 0, 0},  // n1299 const "transition_weight"
+    {kIf, 1301, 1303, 1309},  // n1300 if
+    {kRequired, 627, 1, 0},  // n1301 required: spin
     {kProperties, 1382, 1, 0},  // properties: spin
-    {kConst, 184, 0, 0},  // n1295 const "unrestricted"
-    {kRequired, 627, 2, 0},  // n1296 required: alpha, beta
-    {kNot, 1297, 0, 0},  // not
-    {kAnyOf, 633, 4, 0},  // n1297 anyOf
-    {kRequired, 629, 1, 0},  // n1298 required: n_mo
-    {kRequired, 630, 1, 0},  // n1299 required: energies
-    {kRequired, 631, 1, 0},  // n1300 required: occupations
-    {kRequired, 632, 1, 0},  // n1301 required: symmetry_labels
-    {kRequired, 637, 2, 0},  // n1302 required: energies, occupations
-    {kNot, 1303, 0, 0},  // not
-    {kAnyOf, 641, 2, 0},  // n1303 anyOf
-    {kRequired, 639, 1, 0},  // n1304 required: alpha
-    {kRequired, 640, 1, 0},  // n1305 required: beta
-    {kIf, 1307, 1309, -1},  // n1306 if
-    {kRequired, 643, 1, 0},  // n1307 required: spin
+    {kConst, 184, 0, 0},  // n1302 const "unrestricted"
+    {kRequired, 628, 2, 0},  // n1303 required: alpha, beta
+    {kNot, 1304, 0, 0},  // not
+    {kAnyOf, 634, 4, 0},  // n1304 anyOf
+    {kRequired, 630, 1, 0},  // n1305 required: n_mo
+    {kRequired, 631, 1, 0},  // n1306 required: energies
+    {kRequired, 632, 1, 0},  // n1307 required: occupations
+    {kRequired, 633, 1, 0},  // n1308 required: symmetry_labels
+    {kRequired, 638, 2, 0},  // n1309 required: energies, occupations
+    {kNot, 1310, 0, 0},  // not
+    {kAnyOf, 642, 2, 0},  // n1310 anyOf
+    {kRequired, 640, 1, 0},  // n1311 required: alpha
+    {kRequired, 641, 1, 0},  // n1312 required: beta
+    {kIf, 1314, 1316, -1},  // n1313 if
+    {kRequired, 644, 1, 0},  // n1314 required: spin
     {kProperties, 1384, 1, 0},  // properties: spin
-    {kConst, 186, 0, 0},  // n1308 const "generalized"
-    {kRequired, 644, 1, 0},  // n1309 required: complex
+    {kConst, 186, 0, 0},  // n1315 const "generalized"
+    {kRequired, 645, 1, 0},  // n1316 required: complex
     {kProperties, 1386, 1, 0},  // properties: complex
-    {kConst, 92, 0, 0},  // n1310 const true
-    {kConst, 203, 0, 0},  // n1311 const "wavefunction.bloch"
-    {kType, 4, 0, 0},  // n1312 type
+    {kConst, 92, 0, 0},  // n1317 const true
+    {kConst, 203, 0, 0},  // n1318 const "wavefunction.bloch"
+    {kType, 4, 0, 0},  // n1319 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 648, 6, 0},  // required: basis, kpoints, mo_metadata, mo_coefficients, energies, occu...
+    {kRequired, 649, 6, 0},  // required: basis, kpoints, mo_metadata, mo_coefficients, energies, occu...
     {kProperties, 1388, 6, 0},  // properties: basis, kpoints, mo_metadata, mo_coefficients, energies, occu...
-    {kRef, 15, 0, 0},  // n1313 $ref #/$defs/JsonMember
-    {kRef, 15, 0, 0},  // n1314 $ref #/$defs/JsonMember
-    {kRef, 15, 0, 0},  // n1315 $ref #/$defs/JsonMember
-    {kRef, 111, 0, 0},  // n1316 $ref #/$defs/BlochMoCoefficients
-    {kRef, 112, 0, 0},  // n1317 $ref #/$defs/BlochEnergies
-    {kRef, 113, 0, 0},  // n1318 $ref #/$defs/BlochOccupations
-    {kRef, 14, 0, 0},  // n1319 $ref #/$defs/BinaryMember
-    {kProperties, 1404, 2, 0},  // n1320 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1321 const "float64"
-    {kMinItems, 5, 0, 0},  // n1322 minItems
+    {kRef, 15, 0, 0},  // n1320 $ref #/$defs/JsonMember
+    {kRef, 15, 0, 0},  // n1321 $ref #/$defs/JsonMember
+    {kRef, 15, 0, 0},  // n1322 $ref #/$defs/JsonMember
+    {kRef, 111, 0, 0},  // n1323 $ref #/$defs/BlochMoCoefficients
+    {kRef, 112, 0, 0},  // n1324 $ref #/$defs/BlochEnergies
+    {kRef, 113, 0, 0},  // n1325 $ref #/$defs/BlochOccupations
+    {kRef, 14, 0, 0},  // n1326 $ref #/$defs/BinaryMember
+    {kProperties, 1404, 2, 0},  // n1327 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1328 const "float64"
+    {kMinItems, 5, 0, 0},  // n1329 minItems
     {kMaxItems, 5, 0, 0},  // maxItems
-    {kPrefixItems, 657, 5, 0},  // prefixItems
-    {kMinimum, 2, 0, 0},  // n1324 minimum
+    {kPrefixItems, 658, 5, 0},  // prefixItems
+    {kMinimum, 2, 0, 0},  // n1331 minimum
     {kMaximum, 7, 0, 0},  // maximum
-    {kConst, 72, 0, 0},  // n1327 const 2
-    {kRef, 14, 0, 0},  // n1328 $ref #/$defs/BinaryMember
-    {kProperties, 1408, 2, 0},  // n1329 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1330 const "float64"
-    {kMinItems, 3, 0, 0},  // n1331 minItems
+    {kConst, 72, 0, 0},  // n1334 const 2
+    {kRef, 14, 0, 0},  // n1335 $ref #/$defs/BinaryMember
+    {kProperties, 1408, 2, 0},  // n1336 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1337 const "float64"
+    {kMinItems, 3, 0, 0},  // n1338 minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n1332 $ref #/$defs/BinaryMember
-    {kProperties, 1412, 2, 0},  // n1333 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1334 const "float64"
-    {kMinItems, 3, 0, 0},  // n1335 minItems
+    {kRef, 14, 0, 0},  // n1339 $ref #/$defs/BinaryMember
+    {kProperties, 1412, 2, 0},  // n1340 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1341 const "float64"
+    {kMinItems, 3, 0, 0},  // n1342 minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kType, 8, 0, 0},  // n1337 type
+    {kType, 8, 0, 0},  // n1344 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1338, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1338 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1339 type
-    {kItems, 1340, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1340 type
+    {kItems, 1345, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1345 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1346 type
+    {kItems, 1347, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1347 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1341 type
-    {kItems, 1342, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1342 type
-    {kType, 8, 0, 0},  // n1343 type
+    {kType, 8, 0, 0},  // n1348 type
+    {kItems, 1349, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1349 type
+    {kType, 8, 0, 0},  // n1350 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1344, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1344 type
+    {kItems, 1351, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1351 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kRef, 5, 0, 0},  // n1345 $ref #/$defs/Vec3
-    {kType, 2, 0, 0},  // n1346 type
-    {kType, 4, 0, 0},  // n1347 type
-    {kAdditionalProperties, 1348, 0, 0},  // additionalProperties
+    {kRef, 5, 0, 0},  // n1352 $ref #/$defs/Vec3
+    {kType, 2, 0, 0},  // n1353 type
+    {kType, 4, 0, 0},  // n1354 type
+    {kAdditionalProperties, 1355, 0, 0},  // additionalProperties
     {kProperties, 1418, 3, 0},  // properties: kpoints, weights, shift
-    {kRef, 2, 0, 0},  // n1348 $ref #/$defs/UnitName
-    {kConst, 30, 0, 0},  // n1349 const "dimensionless"
-    {kConst, 30, 0, 0},  // n1350 const "dimensionless"
-    {kConst, 30, 0, 0},  // n1351 const "dimensionless"
-    {kEnum, 675, 2, 0},  // n1353 enum
-    {kType, 64, 0, 0},  // n1354 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kMaximum, 7, 0, 0},  // maximum
-    {kType, 64, 0, 0},  // n1355 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1356 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 677, 10, 0},  // n1357 enum
-    {kConst, 92, 0, 0},  // n1358 const true
-    {kEnum, 687, 1, 0},  // n1359 enum
-    {kType, 8, 0, 0},  // n1360 type
-    {kItems, 1361, 0, 0},  // items
+    {kRef, 2, 0, 0},  // n1355 $ref #/$defs/UnitName
+    {kConst, 30, 0, 0},  // n1356 const "dimensionless"
+    {kConst, 30, 0, 0},  // n1357 const "dimensionless"
+    {kConst, 30, 0, 0},  // n1358 const "dimensionless"
+    {kEnum, 676, 2, 0},  // n1360 enum
     {kType, 64, 0, 0},  // n1361 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 1, 0, 0},  // n1362 $ref #/$defs/ValueWithUnits
-    {kType, 4, 0, 0},  // n1363 type
-    {kAdditionalProperties, 1364, 0, 0},  // additionalProperties
-    {kProperties, 1440, 1, 0},  // properties: energies
-    {kRef, 2, 0, 0},  // n1364 $ref #/$defs/UnitName
-    {kConst, 8, 0, 0},  // n1365 const "hartree"
-    {kIf, 1367, 1369, -1},  // n1366 if
-    {kRequired, 688, 1, 0},  // n1367 required: spin
-    {kProperties, 1462, 1, 0},  // properties: spin
-    {kConst, 111, 0, 0},  // n1368 const "restricted"
-    {kProperties, 1464, 1, 0},  // n1369 properties: n_spin
-    {kConst, 0, 0, 0},  // n1370 const 1
-    {kIf, 1372, 1374, -1},  // n1371 if
-    {kRequired, 689, 1, 0},  // n1372 required: spin
-    {kProperties, 1466, 1, 0},  // properties: spin
-    {kConst, 184, 0, 0},  // n1373 const "unrestricted"
-    {kProperties, 1468, 1, 0},  // n1374 properties: n_spin
-    {kConst, 72, 0, 0},  // n1375 const 2
-    {kConst, 205, 0, 0},  // n1376 const "bands"
-    {kType, 4, 0, 0},  // n1377 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 692, 2, 0},  // required: kpath, eigenvalues
-    {kProperties, 1470, 4, 0},  // properties: kpath, eigenvalues, projections, occupations
-    {kRef, 15, 0, 0},  // n1378 $ref #/$defs/JsonMember
-    {kRef, 87, 0, 0},  // n1379 $ref #/$defs/BandsEigenvalues
-    {kRef, 117, 0, 0},  // n1380 $ref #/$defs/BandsProjections
-    {kRef, 118, 0, 0},  // n1381 $ref #/$defs/BandsOccupations
-    {kRef, 14, 0, 0},  // n1382 $ref #/$defs/BinaryMember
-    {kProperties, 1482, 2, 0},  // n1383 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1384 const "float64"
-    {kMinItems, 3, 0, 0},  // n1385 minItems
-    {kMaxItems, 4, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n1386 $ref #/$defs/BinaryMember
-    {kProperties, 1486, 2, 0},  // n1387 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1388 const "float64"
-    {kMinItems, 3, 0, 0},  // n1389 minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1391 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1392 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1393 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1394 type
-    {kType, 32, 0, 0},  // n1395 type
-    {kRef, 5, 0, 0},  // n1396 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n1397 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1399 type
-    {kItems, 1400, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1400 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1401 type
-    {kItems, 1402, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1402 type
-    {kType, 8, 0, 0},  // n1403 type
-    {kItems, 1404, 0, 0},  // items
-    {kRef, 119, 0, 0},  // n1404 $ref #/$defs/KpathSegment
-    {kType, 16, 0, 0},  // n1405 type
-    {kType, 16, 0, 0},  // n1406 type
-    {kType, 2, 0, 0},  // n1407 type
-    {kType, 64, 0, 0},  // n1408 type
     {kMinimum, 2, 0, 0},  // minimum
     {kMaximum, 7, 0, 0},  // maximum
-    {kType, 64, 0, 0},  // n1409 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1410 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1411 type
-    {kItems, 1412, 0, 0},  // items
-    {kAnyOf, 698, 2, 0},  // n1412 anyOf
-    {kRef, 126, 0, 0},  // n1413 $ref #/$defs/DosChannel
-    {kType, 32, 0, 0},  // n1414 type
-    {kType, 32, 0, 0},  // n1415 type
-    {kType, 4, 0, 0},  // n1416 type
-    {kAdditionalProperties, 1417, 0, 0},  // additionalProperties
-    {kProperties, 1508, 3, 0},  // properties: fermi, fermi_energy_ev, eigenvalues
-    {kRef, 2, 0, 0},  // n1417 $ref #/$defs/UnitName
-    {kConst, 9, 0, 0},  // n1418 const "ev"
-    {kConst, 9, 0, 0},  // n1419 const "ev"
-    {kConst, 9, 0, 0},  // n1420 const "ev"
-    {kConst, 205, 0, 0},  // n1421 const "bands"
-    {kType, 32, 0, 0},  // n1422 type
-    {kType, 2, 0, 0},  // n1423 type
-    {kConst, 206, 0, 0},  // n1424 const "dos.total"
-    {kType, 4, 0, 0},  // n1425 type
+    {kType, 64, 0, 0},  // n1362 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1363 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kEnum, 678, 10, 0},  // n1364 enum
+    {kConst, 92, 0, 0},  // n1365 const true
+    {kEnum, 688, 1, 0},  // n1366 enum
+    {kType, 8, 0, 0},  // n1367 type
+    {kItems, 1368, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1368 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 1, 0, 0},  // n1369 $ref #/$defs/ValueWithUnits
+    {kType, 4, 0, 0},  // n1370 type
+    {kAdditionalProperties, 1371, 0, 0},  // additionalProperties
+    {kProperties, 1440, 1, 0},  // properties: energies
+    {kRef, 2, 0, 0},  // n1371 $ref #/$defs/UnitName
+    {kConst, 8, 0, 0},  // n1372 const "hartree"
+    {kIf, 1374, 1376, -1},  // n1373 if
+    {kRequired, 689, 1, 0},  // n1374 required: spin
+    {kProperties, 1462, 1, 0},  // properties: spin
+    {kConst, 111, 0, 0},  // n1375 const "restricted"
+    {kProperties, 1464, 1, 0},  // n1376 properties: n_spin
+    {kConst, 0, 0, 0},  // n1377 const 1
+    {kIf, 1379, 1381, -1},  // n1378 if
+    {kRequired, 690, 1, 0},  // n1379 required: spin
+    {kProperties, 1466, 1, 0},  // properties: spin
+    {kConst, 184, 0, 0},  // n1380 const "unrestricted"
+    {kProperties, 1468, 1, 0},  // n1381 properties: n_spin
+    {kConst, 72, 0, 0},  // n1382 const 2
+    {kConst, 205, 0, 0},  // n1383 const "bands"
+    {kType, 4, 0, 0},  // n1384 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 700, 2, 0},  // required: energies, dos
-    {kProperties, 1544, 2, 0},  // properties: energies, dos
-    {kRef, 14, 0, 0},  // n1426 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n1427 $ref #/$defs/BinaryMember
-    {kType, 64, 0, 0},  // n1428 type
-    {kEnum, 702, 2, 0},  // enum
-    {kType, 16, 0, 0},  // n1429 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1430 type
-    {kType, 16, 0, 0},  // n1431 type
-    {kType, 16, 0, 0},  // n1432 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kConst, 207, 0, 0},  // n1433 const "dos.projected"
-    {kType, 4, 0, 0},  // n1434 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 704, 2, 0},  // required: energies, projections
-    {kProperties, 1562, 2, 0},  // properties: energies, projections
-    {kRef, 14, 0, 0},  // n1435 $ref #/$defs/BinaryMember
-    {kRef, 123, 0, 0},  // n1436 $ref #/$defs/DOSProjectedProjections
-    {kType, 64, 0, 0},  // n1437 type
-    {kEnum, 706, 2, 0},  // enum
-    {kType, 16, 0, 0},  // n1438 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1439 type
-    {kType, 16, 0, 0},  // n1440 type
-    {kType, 16, 0, 0},  // n1441 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1442 type
-    {kItems, 1443, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1443 type
-    {kProperties, 1566, 5, 0},  // properties: atom, l, m, spin, label
-    {kType, 64, 0, 0},  // n1444 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1445 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1446 type
-    {kType, 64, 0, 0},  // n1447 type
-    {kEnum, 708, 2, 0},  // enum
-    {kType, 32, 0, 0},  // n1448 type
-    {kRef, 14, 0, 0},  // n1449 $ref #/$defs/BinaryMember
-    {kProperties, 1592, 1, 0},  // n1450 properties: shape
-    {kMinItems, 2, 0, 0},  // n1451 minItems
+    {kRequired, 693, 2, 0},  // required: kpath, eigenvalues
+    {kProperties, 1470, 4, 0},  // properties: kpath, eigenvalues, projections, occupations
+    {kRef, 15, 0, 0},  // n1385 $ref #/$defs/JsonMember
+    {kRef, 87, 0, 0},  // n1386 $ref #/$defs/BandsEigenvalues
+    {kRef, 117, 0, 0},  // n1387 $ref #/$defs/BandsProjections
+    {kRef, 118, 0, 0},  // n1388 $ref #/$defs/BandsOccupations
+    {kRef, 14, 0, 0},  // n1389 $ref #/$defs/BinaryMember
+    {kProperties, 1482, 2, 0},  // n1390 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1391 const "float64"
+    {kMinItems, 3, 0, 0},  // n1392 minItems
+    {kMaxItems, 4, 0, 0},  // maxItems
+    {kRef, 14, 0, 0},  // n1393 $ref #/$defs/BinaryMember
+    {kProperties, 1486, 2, 0},  // n1394 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1395 const "float64"
+    {kMinItems, 3, 0, 0},  // n1396 minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kConst, 208, 0, 0},  // n1452 const "dos.coop"
-    {kType, 4, 0, 0},  // n1453 type
+    {kType, 64, 0, 0},  // n1398 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1399 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1400 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1401 type
+    {kType, 32, 0, 0},  // n1402 type
+    {kRef, 5, 0, 0},  // n1403 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n1404 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1406 type
+    {kItems, 1407, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1407 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1408 type
+    {kItems, 1409, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1409 type
+    {kType, 8, 0, 0},  // n1410 type
+    {kItems, 1411, 0, 0},  // items
+    {kRef, 119, 0, 0},  // n1411 $ref #/$defs/KpathSegment
+    {kType, 16, 0, 0},  // n1412 type
+    {kType, 16, 0, 0},  // n1413 type
+    {kType, 2, 0, 0},  // n1414 type
+    {kType, 64, 0, 0},  // n1415 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kMaximum, 7, 0, 0},  // maximum
+    {kType, 64, 0, 0},  // n1416 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1417 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1418 type
+    {kItems, 1419, 0, 0},  // items
+    {kAnyOf, 699, 2, 0},  // n1419 anyOf
+    {kRef, 126, 0, 0},  // n1420 $ref #/$defs/DosChannel
+    {kType, 32, 0, 0},  // n1421 type
+    {kType, 32, 0, 0},  // n1422 type
+    {kType, 4, 0, 0},  // n1423 type
+    {kAdditionalProperties, 1424, 0, 0},  // additionalProperties
+    {kProperties, 1508, 3, 0},  // properties: fermi, fermi_energy_ev, eigenvalues
+    {kRef, 2, 0, 0},  // n1424 $ref #/$defs/UnitName
+    {kConst, 9, 0, 0},  // n1425 const "ev"
+    {kConst, 9, 0, 0},  // n1426 const "ev"
+    {kConst, 9, 0, 0},  // n1427 const "ev"
+    {kConst, 205, 0, 0},  // n1428 const "bands"
+    {kType, 32, 0, 0},  // n1429 type
+    {kType, 2, 0, 0},  // n1430 type
+    {kConst, 206, 0, 0},  // n1431 const "dos.total"
+    {kType, 4, 0, 0},  // n1432 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 712, 4, 0},  // required: energies, projections, integrated, meta
-    {kProperties, 1594, 4, 0},  // properties: energies, projections, integrated, meta
-    {kRef, 14, 0, 0},  // n1454 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n1455 $ref #/$defs/BinaryMember
+    {kRequired, 701, 2, 0},  // required: energies, dos
+    {kProperties, 1544, 2, 0},  // properties: energies, dos
+    {kRef, 14, 0, 0},  // n1433 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n1434 $ref #/$defs/BinaryMember
+    {kType, 64, 0, 0},  // n1435 type
+    {kEnum, 703, 2, 0},  // enum
+    {kType, 16, 0, 0},  // n1436 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1437 type
+    {kType, 16, 0, 0},  // n1438 type
+    {kType, 16, 0, 0},  // n1439 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kConst, 207, 0, 0},  // n1440 const "dos.projected"
+    {kType, 4, 0, 0},  // n1441 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 705, 2, 0},  // required: energies, projections
+    {kProperties, 1562, 2, 0},  // properties: energies, projections
+    {kRef, 14, 0, 0},  // n1442 $ref #/$defs/BinaryMember
+    {kRef, 123, 0, 0},  // n1443 $ref #/$defs/DOSProjectedProjections
+    {kType, 64, 0, 0},  // n1444 type
+    {kEnum, 707, 2, 0},  // enum
+    {kType, 16, 0, 0},  // n1445 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1446 type
+    {kType, 16, 0, 0},  // n1447 type
+    {kType, 16, 0, 0},  // n1448 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1449 type
+    {kItems, 1450, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1450 type
+    {kProperties, 1566, 5, 0},  // properties: atom, l, m, spin, label
+    {kType, 64, 0, 0},  // n1451 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1452 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1453 type
+    {kType, 64, 0, 0},  // n1454 type
+    {kEnum, 709, 2, 0},  // enum
+    {kType, 32, 0, 0},  // n1455 type
     {kRef, 14, 0, 0},  // n1456 $ref #/$defs/BinaryMember
-    {kRef, 15, 0, 0},  // n1457 $ref #/$defs/JsonMember
-    {kConst, 209, 0, 0},  // n1458 const "dos.cohp"
-    {kType, 4, 0, 0},  // n1459 type
+    {kProperties, 1592, 1, 0},  // n1457 properties: shape
+    {kMinItems, 2, 0, 0},  // n1458 minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kConst, 208, 0, 0},  // n1459 const "dos.coop"
+    {kType, 4, 0, 0},  // n1460 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 716, 4, 0},  // required: energies, projections, integrated, meta
-    {kProperties, 1606, 4, 0},  // properties: energies, projections, integrated, meta
-    {kRef, 14, 0, 0},  // n1460 $ref #/$defs/BinaryMember
+    {kRequired, 713, 4, 0},  // required: energies, projections, integrated, meta
+    {kProperties, 1594, 4, 0},  // properties: energies, projections, integrated, meta
     {kRef, 14, 0, 0},  // n1461 $ref #/$defs/BinaryMember
     {kRef, 14, 0, 0},  // n1462 $ref #/$defs/BinaryMember
-    {kRef, 15, 0, 0},  // n1463 $ref #/$defs/JsonMember
-    {kType, 64, 0, 0},  // n1464 type
+    {kRef, 14, 0, 0},  // n1463 $ref #/$defs/BinaryMember
+    {kRef, 15, 0, 0},  // n1464 $ref #/$defs/JsonMember
+    {kConst, 209, 0, 0},  // n1465 const "dos.cohp"
+    {kType, 4, 0, 0},  // n1466 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 717, 4, 0},  // required: energies, projections, integrated, meta
+    {kProperties, 1606, 4, 0},  // properties: energies, projections, integrated, meta
+    {kRef, 14, 0, 0},  // n1467 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n1468 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n1469 $ref #/$defs/BinaryMember
+    {kRef, 15, 0, 0},  // n1470 $ref #/$defs/JsonMember
+    {kType, 64, 0, 0},  // n1471 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1465 type
+    {kType, 64, 0, 0},  // n1472 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1466 type
-    {kType, 64, 0, 0},  // n1467 type
+    {kType, 64, 0, 0},  // n1473 type
+    {kType, 64, 0, 0},  // n1474 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n1468 type
-    {kType, 32, 0, 0},  // n1469 type
-    {kType, 64, 0, 0},  // n1470 type
+    {kType, 32, 0, 0},  // n1475 type
+    {kType, 32, 0, 0},  // n1476 type
+    {kType, 64, 0, 0},  // n1477 type
     {kMinimum, 2, 0, 0},  // minimum
     {kMaximum, 7, 0, 0},  // maximum
-    {kType, 16, 0, 0},  // n1471 type
-    {kType, 16, 0, 0},  // n1472 type
+    {kType, 16, 0, 0},  // n1478 type
+    {kType, 16, 0, 0},  // n1479 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1473 type
-    {kType, 8, 0, 0},  // n1474 type
-    {kItems, 1475, 0, 0},  // items
-    {kAnyOf, 723, 2, 0},  // n1475 anyOf
-    {kType, 8, 0, 0},  // n1476 type
+    {kType, 32, 0, 0},  // n1480 type
+    {kType, 8, 0, 0},  // n1481 type
+    {kItems, 1482, 0, 0},  // items
+    {kAnyOf, 724, 2, 0},  // n1482 anyOf
+    {kType, 8, 0, 0},  // n1483 type
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kItems, 1477, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1477 type
+    {kItems, 1484, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1484 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 4, 0, 0},  // n1478 type
-    {kRequired, 721, 2, 0},  // required: i, j
+    {kType, 4, 0, 0},  // n1485 type
+    {kRequired, 722, 2, 0},  // required: i, j
     {kProperties, 1628, 6, 0},  // properties: i, j, label, symbol_i, symbol_j, distance_ang
-    {kType, 64, 0, 0},  // n1479 type
+    {kType, 64, 0, 0},  // n1486 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1480 type
+    {kType, 64, 0, 0},  // n1487 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1481 type
-    {kType, 32, 0, 0},  // n1482 type
-    {kType, 32, 0, 0},  // n1483 type
-    {kType, 16, 0, 0},  // n1484 type
+    {kType, 32, 0, 0},  // n1488 type
+    {kType, 32, 0, 0},  // n1489 type
+    {kType, 32, 0, 0},  // n1490 type
+    {kType, 16, 0, 0},  // n1491 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1485 type
-    {kItems, 1486, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1486 type
-    {kType, 8, 0, 0},  // n1487 type
-    {kItems, 1488, 0, 0},  // items
-    {kAllOf, 725, 2, 0},  // n1488 allOf
-    {kRef, 126, 0, 0},  // n1489 $ref #/$defs/DosChannel
-    {kProperties, 1640, 2, 0},  // n1490 properties: i, j
-    {kType, 64, 0, 0},  // n1491 type
+    {kType, 8, 0, 0},  // n1492 type
+    {kItems, 1493, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1493 type
+    {kType, 8, 0, 0},  // n1494 type
+    {kItems, 1495, 0, 0},  // items
+    {kAllOf, 726, 2, 0},  // n1495 allOf
+    {kRef, 126, 0, 0},  // n1496 $ref #/$defs/DosChannel
+    {kProperties, 1640, 2, 0},  // n1497 properties: i, j
+    {kType, 64, 0, 0},  // n1498 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1492 type
+    {kType, 64, 0, 0},  // n1499 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 4, 0, 0},  // n1493 type
-    {kAdditionalProperties, 1494, 0, 0},  // additionalProperties
+    {kType, 4, 0, 0},  // n1500 type
+    {kAdditionalProperties, 1501, 0, 0},  // additionalProperties
     {kProperties, 1644, 2, 0},  // properties: fermi_energy_ev, energies
-    {kRef, 2, 0, 0},  // n1494 $ref #/$defs/UnitName
-    {kConst, 9, 0, 0},  // n1495 const "ev"
-    {kConst, 9, 0, 0},  // n1496 const "ev"
-    {kConst, 210, 0, 0},  // n1497 const "structure.symmetry"
-    {kType, 4, 0, 0},  // n1498 type
+    {kRef, 2, 0, 0},  // n1501 $ref #/$defs/UnitName
+    {kConst, 9, 0, 0},  // n1502 const "ev"
+    {kConst, 9, 0, 0},  // n1503 const "ev"
+    {kConst, 210, 0, 0},  // n1504 const "structure.symmetry"
+    {kType, 4, 0, 0},  // n1505 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 727, 1, 0},  // required: data
+    {kRequired, 728, 1, 0},  // required: data
     {kProperties, 1666, 1, 0},  // properties: data
-    {kRef, 15, 0, 0},  // n1499 $ref #/$defs/JsonMember
-    {kType, 64, 0, 0},  // n1500 type
+    {kRef, 15, 0, 0},  // n1506 $ref #/$defs/JsonMember
+    {kType, 64, 0, 0},  // n1507 type
     {kMinimum, 2, 0, 0},  // minimum
     {kMaximum, 8, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n1501 type
-    {kType, 32, 0, 0},  // n1502 type
-    {kType, 32, 0, 0},  // n1503 type
-    {kType, 32, 0, 0},  // n1504 type
-    {kType, 64, 0, 0},  // n1505 type
+    {kType, 32, 0, 0},  // n1508 type
+    {kType, 32, 0, 0},  // n1509 type
+    {kType, 32, 0, 0},  // n1510 type
+    {kType, 32, 0, 0},  // n1511 type
+    {kType, 64, 0, 0},  // n1512 type
     {kMinimum, 2, 0, 0},  // minimum
     {kMaximum, 8, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n1506 type
-    {kType, 8, 0, 0},  // n1507 type
-    {kItems, 1508, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1508 type
-    {kRequired, 728, 1, 0},  // required: rotation
-    {kProperties, 1672, 2, 0},  // properties: rotation, translation
-    {kType, 8, 0, 0},  // n1509 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1510, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1510 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n1511 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1512 type
-    {kItems, 1513, 0, 0},  // items
     {kType, 32, 0, 0},  // n1513 type
     {kType, 8, 0, 0},  // n1514 type
     {kItems, 1515, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1515 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1516 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kEnum, 729, 2, 0},  // n1517 enum
-    {kType, 8, 0, 0},  // n1518 type
-    {kItems, 1519, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1519 type
-    {kRequired, 731, 1, 0},  // required: position
-    {kProperties, 1676, 2, 0},  // properties: label, position
+    {kType, 4, 0, 0},  // n1515 type
+    {kRequired, 729, 1, 0},  // required: rotation
+    {kProperties, 1672, 2, 0},  // properties: rotation, translation
+    {kType, 8, 0, 0},  // n1516 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1517, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1517 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n1518 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1519 type
+    {kItems, 1520, 0, 0},  // items
     {kType, 32, 0, 0},  // n1520 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 5, 0, 0},  // n1521 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1522 type
-    {kItems, 1523, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1523 type
-    {kRequired, 732, 2, 0},  // required: site, operation
-    {kProperties, 1680, 3, 0},  // properties: site, operation, translation
-    {kType, 64, 0, 0},  // n1524 type
+    {kType, 8, 0, 0},  // n1521 type
+    {kItems, 1522, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1522 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1525 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 6, 0, 0},  // n1526 $ref #/$defs/LatticeImage
-    {kType, 16, 0, 0},  // n1527 type
+    {kType, 16, 0, 0},  // n1523 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kConst, 213, 0, 0},  // n1528 const "bonds"
-    {kType, 4, 0, 0},  // n1529 type
+    {kEnum, 730, 2, 0},  // n1524 enum
+    {kType, 8, 0, 0},  // n1525 type
+    {kItems, 1526, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1526 type
+    {kRequired, 732, 1, 0},  // required: position
+    {kProperties, 1676, 2, 0},  // properties: label, position
+    {kType, 32, 0, 0},  // n1527 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRef, 5, 0, 0},  // n1528 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1529 type
+    {kItems, 1530, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1530 type
+    {kRequired, 733, 2, 0},  // required: site, operation
+    {kProperties, 1680, 3, 0},  // properties: site, operation, translation
+    {kType, 64, 0, 0},  // n1531 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1532 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 6, 0, 0},  // n1533 $ref #/$defs/LatticeImage
+    {kType, 16, 0, 0},  // n1534 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kConst, 213, 0, 0},  // n1535 const "bonds"
+    {kType, 4, 0, 0},  // n1536 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 734, 1, 0},  // required: bonds
+    {kRequired, 735, 1, 0},  // required: bonds
     {kProperties, 1716, 1, 0},  // properties: bonds
-    {kRef, 15, 0, 0},  // n1530 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n1532 type
-    {kItems, 1533, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1533 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 1724, 1, 0},  // patternProperties
-    {kRequired, 736, 2, 0},  // required: i, j
-    {kProperties, 1726, 4, 0},  // properties: i, j, order, image
-    {kType, 64, 0, 0},  // n1535 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1536 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1537 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 6, 0, 0},  // n1538 $ref #/$defs/LatticeImage
-    {kConst, 214, 0, 0},  // n1539 const "bond_orders"
+    {kRef, 15, 0, 0},  // n1537 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n1539 type
+    {kItems, 1540, 0, 0},  // items
     {kType, 4, 0, 0},  // n1540 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 738, 1, 0},  // required: bond_orders
+    {kPatternProperties, 1724, 1, 0},  // patternProperties
+    {kRequired, 737, 2, 0},  // required: i, j
+    {kProperties, 1726, 4, 0},  // properties: i, j, order, image
+    {kType, 64, 0, 0},  // n1542 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1543 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1544 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 6, 0, 0},  // n1545 $ref #/$defs/LatticeImage
+    {kConst, 214, 0, 0},  // n1546 const "bond_orders"
+    {kType, 4, 0, 0},  // n1547 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 739, 1, 0},  // required: bond_orders
     {kProperties, 1736, 1, 0},  // properties: bond_orders
-    {kRef, 15, 0, 0},  // n1541 $ref #/$defs/JsonMember
-    {kType, 32, 0, 0},  // n1543 type
+    {kRef, 15, 0, 0},  // n1548 $ref #/$defs/JsonMember
+    {kType, 32, 0, 0},  // n1550 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n1544 type
-    {kItems, 1545, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1545 type
+    {kType, 8, 0, 0},  // n1551 type
+    {kItems, 1552, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1552 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1744, 1, 0},  // patternProperties
-    {kRequired, 741, 3, 0},  // required: i, j, order
+    {kRequired, 742, 3, 0},  // required: i, j, order
     {kProperties, 1746, 7, 0},  // properties: i, j, order, distance_ang, symbol_i, symbol_j, image
-    {kType, 64, 0, 0},  // n1547 type
+    {kType, 64, 0, 0},  // n1554 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1548 type
+    {kType, 64, 0, 0},  // n1555 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1549 type
-    {kType, 16, 0, 0},  // n1550 type
+    {kType, 16, 0, 0},  // n1556 type
+    {kType, 16, 0, 0},  // n1557 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1551 type
-    {kType, 32, 0, 0},  // n1552 type
-    {kRef, 6, 0, 0},  // n1553 $ref #/$defs/LatticeImage
-    {kConst, 215, 0, 0},  // n1554 const "scf_history"
-    {kType, 4, 0, 0},  // n1555 type
+    {kType, 32, 0, 0},  // n1558 type
+    {kType, 32, 0, 0},  // n1559 type
+    {kRef, 6, 0, 0},  // n1560 $ref #/$defs/LatticeImage
+    {kConst, 215, 0, 0},  // n1561 const "scf_history"
+    {kType, 4, 0, 0},  // n1562 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 744, 1, 0},  // required: iterations
+    {kRequired, 745, 1, 0},  // required: iterations
     {kProperties, 1764, 1, 0},  // properties: iterations
-    {kRef, 15, 0, 0},  // n1556 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n1558 type
-    {kItems, 1559, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1559 type
+    {kRef, 15, 0, 0},  // n1563 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n1565 type
+    {kItems, 1566, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1566 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1772, 1, 0},  // patternProperties
-    {kRequired, 746, 2, 0},  // required: iter, energy_eh
+    {kRequired, 747, 2, 0},  // required: iter, energy_eh
     {kProperties, 1774, 5, 0},  // properties: iter, energy_eh, delta_e, diis_error, rms_density_change
-    {kType, 64, 0, 0},  // n1561 type
+    {kType, 64, 0, 0},  // n1568 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1562 type
-    {kType, 16, 0, 0},  // n1563 type
-    {kType, 16, 0, 0},  // n1564 type
-    {kType, 16, 0, 0},  // n1565 type
-    {kType, 2, 0, 0},  // n1566 type
-    {kRef, 10, 0, 0},  // n1567 $ref #/$defs/ZipPath
-    {kConst, 69, 0, 0},  // n1568 const "binary"
-    {kRef, 9, 0, 0},  // n1569 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n1570 $ref #/$defs/MemberSize
-    {kRef, 13, 0, 0},  // n1571 $ref #/$defs/MediaType
-    {kConst, 216, 0, 0},  // n1572 const "citations"
-    {kType, 4, 0, 0},  // n1573 type
+    {kType, 16, 0, 0},  // n1569 type
+    {kType, 16, 0, 0},  // n1570 type
+    {kType, 16, 0, 0},  // n1571 type
+    {kType, 16, 0, 0},  // n1572 type
+    {kType, 2, 0, 0},  // n1573 type
+    {kRef, 10, 0, 0},  // n1574 $ref #/$defs/ZipPath
+    {kConst, 69, 0, 0},  // n1575 const "binary"
+    {kRef, 9, 0, 0},  // n1576 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n1577 $ref #/$defs/MemberSize
+    {kRef, 13, 0, 0},  // n1578 $ref #/$defs/MediaType
+    {kConst, 216, 0, 0},  // n1579 const "citations"
+    {kType, 4, 0, 0},  // n1580 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 751, 1, 0},  // required: references
+    {kRequired, 752, 1, 0},  // required: references
     {kProperties, 1798, 1, 0},  // properties: references
-    {kRef, 136, 0, 0},  // n1574 $ref #/$defs/CitationsReferences
-    {kRef, 10, 0, 0},  // n1575 $ref #/$defs/ZipPath
-    {kConst, 69, 0, 0},  // n1576 const "binary"
-    {kRef, 9, 0, 0},  // n1577 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n1578 $ref #/$defs/MemberSize
-    {kRef, 13, 0, 0},  // n1579 $ref #/$defs/MediaType
-    {kConst, 217, 0, 0},  // n1580 const "run.record"
-    {kType, 32, 0, 0},  // n1581 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1582 type
-    {kType, 32, 0, 0},  // n1583 type
-    {kType, 64, 0, 0},  // n1584 type
-    {kType, 32, 0, 0},  // n1585 type
-    {kType, 32, 0, 0},  // n1586 type
-    {kType, 64, 0, 0},  // n1587 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 136, 0, 0},  // n1581 $ref #/$defs/CitationsReferences
+    {kRef, 10, 0, 0},  // n1582 $ref #/$defs/ZipPath
+    {kConst, 69, 0, 0},  // n1583 const "binary"
+    {kRef, 9, 0, 0},  // n1584 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n1585 $ref #/$defs/MemberSize
+    {kRef, 13, 0, 0},  // n1586 $ref #/$defs/MediaType
+    {kConst, 217, 0, 0},  // n1587 const "run.record"
     {kType, 32, 0, 0},  // n1588 type
-    {kEnum, 755, 3, 0},  // n1589 enum
-    {kType, 4, 0, 0},  // n1590 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n1589 type
+    {kType, 32, 0, 0},  // n1590 type
+    {kType, 64, 0, 0},  // n1591 type
+    {kType, 32, 0, 0},  // n1592 type
+    {kType, 32, 0, 0},  // n1593 type
+    {kType, 64, 0, 0},  // n1594 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1595 type
+    {kEnum, 756, 3, 0},  // n1596 enum
+    {kType, 4, 0, 0},  // n1597 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kProperties, 1814, 3, 0},  // properties: input, log, files
     {kPatternProperties, 1820, 1, 0},  // patternProperties
-    {kAnyOf, 760, 2, 0},  // anyOf
-    {kRef, 138, 0, 0},  // n1591 $ref #/$defs/OpaqueBinaryMember
-    {kRef, 138, 0, 0},  // n1592 $ref #/$defs/OpaqueBinaryMember
-    {kRef, 15, 0, 0},  // n1593 $ref #/$defs/JsonMember
-    {kRef, 138, 0, 0},  // n1594 $ref #/$defs/OpaqueBinaryMember
-    {kRequired, 758, 1, 0},  // n1595 required: input
-    {kRequired, 759, 1, 0},  // n1596 required: log
-    {kType, 4, 0, 0},  // n1597 type
+    {kAnyOf, 761, 2, 0},  // anyOf
+    {kRef, 138, 0, 0},  // n1598 $ref #/$defs/OpaqueBinaryMember
+    {kRef, 138, 0, 0},  // n1599 $ref #/$defs/OpaqueBinaryMember
+    {kRef, 15, 0, 0},  // n1600 $ref #/$defs/JsonMember
+    {kRef, 138, 0, 0},  // n1601 $ref #/$defs/OpaqueBinaryMember
+    {kRequired, 759, 1, 0},  // n1602 required: input
+    {kRequired, 760, 1, 0},  // n1603 required: log
+    {kType, 4, 0, 0},  // n1604 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 1844, 1, 0},  // patternProperties
     {kProperties, 1846, 4, 0},  // properties: filename, description, media_type, truncated
-    {kType, 32, 0, 0},  // n1599 type
+    {kType, 32, 0, 0},  // n1606 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1600 type
-    {kType, 32, 0, 0},  // n1601 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 2, 0, 0},  // n1602 type
-    {kConst, 218, 0, 0},  // n1603 const "job.spec"
-    {kType, 4, 0, 0},  // n1604 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 766, 1, 0},  // required: spec
-    {kProperties, 1856, 1, 0},  // properties: spec
-    {kRef, 15, 0, 0},  // n1605 $ref #/$defs/JsonMember
-    {kEnum, 771, 2, 0},  // n1606 enum
     {kType, 32, 0, 0},  // n1607 type
+    {kType, 32, 0, 0},  // n1608 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kAnyOf, 773, 3, 0},  // n1608 anyOf
-    {kType, 32, 0, 0},  // n1609 type
+    {kType, 2, 0, 0},  // n1609 type
+    {kConst, 218, 0, 0},  // n1610 const "job.spec"
+    {kType, 4, 0, 0},  // n1611 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 767, 1, 0},  // required: spec
+    {kProperties, 1856, 1, 0},  // properties: spec
+    {kRef, 15, 0, 0},  // n1612 $ref #/$defs/JsonMember
+    {kEnum, 772, 2, 0},  // n1613 enum
+    {kType, 32, 0, 0},  // n1614 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 1, 0, 0},  // n1610 type
-    {kConst, 221, 0, 0},  // n1611 const ""
-    {kAnyOf, 776, 3, 0},  // n1612 anyOf
-    {kType, 32, 0, 0},  // n1613 type
+    {kAnyOf, 774, 3, 0},  // n1615 anyOf
+    {kType, 32, 0, 0},  // n1616 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 1, 0, 0},  // n1614 type
-    {kConst, 221, 0, 0},  // n1615 const ""
-    {kType, 64, 0, 0},  // n1616 type
-    {kType, 64, 0, 0},  // n1617 type
+    {kType, 1, 0, 0},  // n1617 type
+    {kConst, 221, 0, 0},  // n1618 const ""
+    {kAnyOf, 777, 3, 0},  // n1619 anyOf
+    {kType, 32, 0, 0},  // n1620 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 1, 0, 0},  // n1621 type
+    {kConst, 221, 0, 0},  // n1622 const ""
+    {kType, 64, 0, 0},  // n1623 type
+    {kType, 64, 0, 0},  // n1624 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1618 type
+    {kType, 8, 0, 0},  // n1625 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1619, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1619 type
+    {kItems, 1626, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1626 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1620 type
-    {kItems, 1621, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1621 type
+    {kType, 8, 0, 0},  // n1627 type
+    {kItems, 1628, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1628 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1622 type
+    {kType, 32, 0, 0},  // n1629 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 143, 0, 0},  // n1623 $ref #/$defs/JobSpecSolvation
-    {kType, 32, 0, 0},  // n1624 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1625 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 144, 0, 0},  // n1626 $ref #/$defs/JobSpecScf
-    {kRef, 145, 0, 0},  // n1627 $ref #/$defs/JobSpecGeometry
-    {kRef, 146, 0, 0},  // n1628 $ref #/$defs/JobSpecResources
-    {kType, 4, 0, 0},  // n1629 type
+    {kRef, 143, 0, 0},  // n1630 $ref #/$defs/JobSpecSolvation
     {kType, 32, 0, 0},  // n1631 type
     {kMinLength, 1, 0, 0},  // minLength
     {kType, 32, 0, 0},  // n1632 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n1633 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1635 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 64, 0, 0},  // n1636 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1637 type
+    {kRef, 144, 0, 0},  // n1633 $ref #/$defs/JobSpecScf
+    {kRef, 145, 0, 0},  // n1634 $ref #/$defs/JobSpecGeometry
+    {kRef, 146, 0, 0},  // n1635 $ref #/$defs/JobSpecResources
+    {kType, 4, 0, 0},  // n1636 type
+    {kType, 32, 0, 0},  // n1638 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n1638 type
+    {kType, 32, 0, 0},  // n1639 type
+    {kMinLength, 1, 0, 0},  // minLength
     {kType, 16, 0, 0},  // n1640 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 64, 0, 0},  // n1641 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kEnum, 780, 3, 0},  // n1642 enum
-    {kType, 64, 0, 0},  // n1644 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1645 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1646 type
+    {kType, 16, 0, 0},  // n1642 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kConst, 224, 0, 0},  // n1647 const "basis.ao"
-    {kType, 4, 0, 0},  // n1648 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 783, 11, 0},  // required: atom_index, atom_symbol, shell_index, primitive_index, angul...
-    {kProperties, 1928, 13, 0},  // properties: atom_index, atom_symbol, shell_index, primitive_index, angul...
-    {kType, 64, 0, 0},  // n1649 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1650 type
+    {kType, 64, 0, 0},  // n1643 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1644 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kMaxLength, 3, 0, 0},  // maxLength
+    {kType, 16, 0, 0},  // n1645 type
+    {kType, 16, 0, 0},  // n1647 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 64, 0, 0},  // n1648 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kEnum, 781, 3, 0},  // n1649 enum
     {kType, 64, 0, 0},  // n1651 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kMinimum, 2, 0, 0},  // minimum
     {kType, 64, 0, 0},  // n1652 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1653 type
-    {kItems, 1654, 0, 0},  // items
-    {kMinItems, 2, 0, 0},  // minItems
-    {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1654 type
-    {kType, 8, 0, 0},  // n1655 type
-    {kItems, 1656, 0, 0},  // items
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1653 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kConst, 224, 0, 0},  // n1654 const "basis.ao"
+    {kType, 4, 0, 0},  // n1655 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 784, 11, 0},  // required: atom_index, atom_symbol, shell_index, primitive_index, angul...
+    {kProperties, 1928, 13, 0},  // properties: atom_index, atom_symbol, shell_index, primitive_index, angul...
     {kType, 64, 0, 0},  // n1656 type
     {kMinimum, 0, 0, 0},  // minimum
     {kType, 32, 0, 0},  // n1657 type
-    {kEnum, 794, 7, 0},  // enum
-    {kType, 16, 0, 0},  // n1658 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n1659 type
-    {kType, 2, 0, 0},  // n1660 type
-    {kType, 2, 0, 0},  // n1661 type
-    {kType, 64, 0, 0},  // n1662 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kMaxLength, 3, 0, 0},  // maxLength
+    {kType, 64, 0, 0},  // n1658 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1663 type
-    {kType, 4, 0, 0},  // n1664 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 801, 2, 0},  // required: grid, data
-    {kProperties, 1954, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n1665 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n1666 $ref #/$defs/Volume3DBinary
-    {kConst, 232, 0, 0},  // n1667 const "equation_of_state"
-    {kType, 4, 0, 0},  // n1668 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 803, 3, 0},  // required: volumes, energies, fit
-    {kProperties, 1964, 3, 0},  // properties: volumes, energies, fit
-    {kRef, 14, 0, 0},  // n1669 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n1670 $ref #/$defs/BinaryMember
-    {kRef, 15, 0, 0},  // n1671 $ref #/$defs/JsonMember
-    {kEnum, 807, 5, 0},  // n1673 enum
-    {kType, 16, 0, 0},  // n1674 type
-    {kType, 16, 0, 0},  // n1675 type
-    {kType, 16, 0, 0},  // n1676 type
-    {kType, 16, 0, 0},  // n1677 type
-    {kType, 16, 0, 0},  // n1678 type
+    {kType, 64, 0, 0},  // n1659 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1679 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1680 type
-    {kItems, 1681, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1681 type
-    {kType, 32, 0, 0},  // n1682 type
-    {kType, 32, 0, 0},  // n1683 type
-    {kType, 32, 0, 0},  // n1684 type
-    {kConst, 238, 0, 0},  // n1685 const "fermi_surface"
-    {kType, 4, 0, 0},  // n1686 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 812, 2, 0},  // required: mesh, energies
-    {kProperties, 1998, 2, 0},  // properties: mesh, energies
-    {kRef, 15, 0, 0},  // n1687 $ref #/$defs/JsonMember
-    {kRef, 18, 0, 0},  // n1688 $ref #/$defs/Volume4DBinary
-    {kType, 8, 0, 0},  // n1690 type
+    {kType, 8, 0, 0},  // n1660 type
+    {kItems, 1661, 0, 0},  // items
+    {kMinItems, 2, 0, 0},  // minItems
+    {kMaxItems, 2, 0, 0},  // maxItems
+    {kType, 64, 0, 0},  // n1661 type
+    {kType, 8, 0, 0},  // n1662 type
+    {kItems, 1663, 0, 0},  // items
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 1691, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1691 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1692 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1693 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1694 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kRef, 5, 0, 0},  // n1695 $ref #/$defs/Vec3
-    {kType, 2, 0, 0},  // n1696 type
+    {kType, 64, 0, 0},  // n1663 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1664 type
+    {kEnum, 795, 7, 0},  // enum
+    {kType, 16, 0, 0},  // n1665 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n1666 type
+    {kType, 2, 0, 0},  // n1667 type
+    {kType, 2, 0, 0},  // n1668 type
+    {kType, 64, 0, 0},  // n1669 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1670 type
+    {kType, 4, 0, 0},  // n1671 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 802, 2, 0},  // required: grid, data
+    {kProperties, 1954, 2, 0},  // properties: grid, data
+    {kRef, 15, 0, 0},  // n1672 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n1673 $ref #/$defs/Volume3DBinary
+    {kConst, 232, 0, 0},  // n1674 const "equation_of_state"
+    {kType, 4, 0, 0},  // n1675 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 804, 3, 0},  // required: volumes, energies, fit
+    {kProperties, 1964, 3, 0},  // properties: volumes, energies, fit
+    {kRef, 14, 0, 0},  // n1676 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n1677 $ref #/$defs/BinaryMember
+    {kRef, 15, 0, 0},  // n1678 $ref #/$defs/JsonMember
+    {kEnum, 808, 5, 0},  // n1680 enum
+    {kType, 16, 0, 0},  // n1681 type
+    {kType, 16, 0, 0},  // n1682 type
+    {kType, 16, 0, 0},  // n1683 type
+    {kType, 16, 0, 0},  // n1684 type
+    {kType, 16, 0, 0},  // n1685 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1686 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n1687 type
+    {kItems, 1688, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1688 type
+    {kType, 32, 0, 0},  // n1689 type
+    {kType, 32, 0, 0},  // n1690 type
+    {kType, 32, 0, 0},  // n1691 type
+    {kConst, 238, 0, 0},  // n1692 const "fermi_surface"
+    {kType, 4, 0, 0},  // n1693 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 813, 2, 0},  // required: mesh, energies
+    {kProperties, 1998, 2, 0},  // properties: mesh, energies
+    {kRef, 15, 0, 0},  // n1694 $ref #/$defs/JsonMember
+    {kRef, 18, 0, 0},  // n1695 $ref #/$defs/Volume4DBinary
     {kType, 8, 0, 0},  // n1697 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
     {kItems, 1698, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1698 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n1699 type
+    {kType, 64, 0, 0},  // n1698 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1699 type
+    {kMinimum, 2, 0, 0},  // minimum
     {kType, 64, 0, 0},  // n1700 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kMaximum, 7, 0, 0},  // maximum
-    {kType, 8, 0, 0},  // n1701 type
-    {kItems, 1702, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1702 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 23, 0, 0},  // n1703 $ref #/$defs/Lattice3x3
+    {kType, 64, 0, 0},  // n1701 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kRef, 5, 0, 0},  // n1702 $ref #/$defs/Vec3
+    {kType, 2, 0, 0},  // n1703 type
     {kType, 8, 0, 0},  // n1704 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
     {kItems, 1705, 0, 0},  // items
     {kRef, 5, 0, 0},  // n1705 $ref #/$defs/Vec3
-    {kType, 4, 0, 0},  // n1706 type
-    {kAdditionalProperties, 1707, 0, 0},  // additionalProperties
-    {kProperties, 2008, 4, 0},  // properties: fermi_energy_ev, energies, lattice_vectors, reciprocal_latti...
-    {kRef, 2, 0, 0},  // n1707 $ref #/$defs/UnitName
-    {kConst, 9, 0, 0},  // n1708 const "ev"
-    {kConst, 9, 0, 0},  // n1709 const "ev"
-    {kConst, 6, 0, 0},  // n1710 const "angstrom"
-    {kConst, 31, 0, 0},  // n1711 const "angstrom-1"
-    {kConst, 239, 0, 0},  // n1712 const "phonon_bands"
-    {kType, 4, 0, 0},  // n1713 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 814, 2, 0},  // required: qpath, frequencies
-    {kProperties, 2046, 3, 0},  // properties: qpath, frequencies, eigenvectors
-    {kRef, 15, 0, 0},  // n1714 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1715 $ref #/$defs/BinaryMember
-    {kAllOf, 827, 2, 0},  // n1716 allOf
-    {kRef, 14, 0, 0},  // n1717 $ref #/$defs/BinaryMember
-    {kProperties, 2042, 2, 0},  // n1718 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1719 const "float64"
-    {kAnyOf, 825, 2, 0},  // n1720 anyOf
-    {kMinItems, 4, 0, 0},  // n1721 minItems
-    {kMaxItems, 4, 0, 0},  // maxItems
-    {kPrefixItems, 816, 4, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n1725 const 3
-    {kMinItems, 5, 0, 0},  // n1726 minItems
-    {kMaxItems, 5, 0, 0},  // maxItems
-    {kPrefixItems, 820, 5, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n1730 const 3
-    {kConst, 72, 0, 0},  // n1731 const 2
-    {kType, 8, 0, 0},  // n1733 type
-    {kItems, 1734, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1734 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1735 type
-    {kItems, 1736, 0, 0},  // items
-    {kType, 32, 0, 0},  // n1736 type
-    {kType, 8, 0, 0},  // n1737 type
-    {kItems, 1738, 0, 0},  // items
-    {kRef, 119, 0, 0},  // n1738 $ref #/$defs/KpathSegment
-    {kType, 64, 0, 0},  // n1739 type
+    {kType, 16, 0, 0},  // n1706 type
+    {kType, 64, 0, 0},  // n1707 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1740 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1741 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n1742 type
-    {kType, 8, 0, 0},  // n1743 type
-    {kItems, 1744, 0, 0},  // items
-    {kRef, 126, 0, 0},  // n1744 $ref #/$defs/DosChannel
-    {kType, 32, 0, 0},  // n1745 type
-    {kType, 4, 0, 0},  // n1746 type
-    {kAdditionalProperties, 1747, 0, 0},  // additionalProperties
-    {kProperties, 2058, 1, 0},  // properties: frequencies
-    {kRef, 2, 0, 0},  // n1747 $ref #/$defs/UnitName
-    {kConst, 12, 0, 0},  // n1748 const "cm-1"
-    {kConst, 240, 0, 0},  // n1749 const "phonon_dos"
-    {kType, 4, 0, 0},  // n1750 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 829, 3, 0},  // required: meta, frequencies, dos
-    {kProperties, 2084, 4, 0},  // properties: meta, frequencies, dos, projected
-    {kRef, 15, 0, 0},  // n1751 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1752 $ref #/$defs/BinaryMember
-    {kRef, 14, 0, 0},  // n1753 $ref #/$defs/BinaryMember
-    {kAllOf, 832, 2, 0},  // n1754 allOf
-    {kRef, 14, 0, 0},  // n1755 $ref #/$defs/BinaryMember
-    {kProperties, 2080, 2, 0},  // n1756 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1757 const "float64"
-    {kMinItems, 2, 0, 0},  // n1758 minItems
-    {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1759 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1760 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1761 type
+    {kMaximum, 7, 0, 0},  // maximum
+    {kType, 8, 0, 0},  // n1708 type
+    {kItems, 1709, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1709 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1762 type
-    {kType, 8, 0, 0},  // n1763 type
-    {kItems, 1764, 0, 0},  // items
-    {kRef, 126, 0, 0},  // n1764 $ref #/$defs/DosChannel
-    {kType, 4, 0, 0},  // n1765 type
-    {kAdditionalProperties, 1766, 0, 0},  // additionalProperties
-    {kProperties, 2096, 1, 0},  // properties: frequencies
-    {kRef, 2, 0, 0},  // n1766 $ref #/$defs/UnitName
-    {kConst, 12, 0, 0},  // n1767 const "cm-1"
-    {kConst, 241, 0, 0},  // n1768 const "topology.qtaim"
-    {kType, 4, 0, 0},  // n1769 type
+    {kRef, 23, 0, 0},  // n1710 $ref #/$defs/Lattice3x3
+    {kType, 8, 0, 0},  // n1711 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 1712, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1712 $ref #/$defs/Vec3
+    {kType, 4, 0, 0},  // n1713 type
+    {kAdditionalProperties, 1714, 0, 0},  // additionalProperties
+    {kProperties, 2008, 4, 0},  // properties: fermi_energy_ev, energies, lattice_vectors, reciprocal_latti...
+    {kRef, 2, 0, 0},  // n1714 $ref #/$defs/UnitName
+    {kConst, 9, 0, 0},  // n1715 const "ev"
+    {kConst, 9, 0, 0},  // n1716 const "ev"
+    {kConst, 6, 0, 0},  // n1717 const "angstrom"
+    {kConst, 31, 0, 0},  // n1718 const "angstrom-1"
+    {kConst, 239, 0, 0},  // n1719 const "phonon_bands"
+    {kType, 4, 0, 0},  // n1720 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 834, 1, 0},  // required: critical_points
-    {kProperties, 2110, 1, 0},  // properties: critical_points
-    {kRef, 15, 0, 0},  // n1770 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n1771 type
-    {kItems, 1772, 0, 0},  // items
+    {kRequired, 815, 2, 0},  // required: qpath, frequencies
+    {kProperties, 2046, 3, 0},  // properties: qpath, frequencies, eigenvectors
+    {kRef, 15, 0, 0},  // n1721 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n1722 $ref #/$defs/BinaryMember
+    {kAllOf, 828, 2, 0},  // n1723 allOf
+    {kRef, 14, 0, 0},  // n1724 $ref #/$defs/BinaryMember
+    {kProperties, 2042, 2, 0},  // n1725 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1726 const "float64"
+    {kAnyOf, 826, 2, 0},  // n1727 anyOf
+    {kMinItems, 4, 0, 0},  // n1728 minItems
+    {kMaxItems, 4, 0, 0},  // maxItems
+    {kPrefixItems, 817, 4, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n1732 const 3
+    {kMinItems, 5, 0, 0},  // n1733 minItems
+    {kMaxItems, 5, 0, 0},  // maxItems
+    {kPrefixItems, 821, 5, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n1737 const 3
+    {kConst, 72, 0, 0},  // n1738 const 2
+    {kType, 8, 0, 0},  // n1740 type
+    {kItems, 1741, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1741 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1742 type
+    {kItems, 1743, 0, 0},  // items
+    {kType, 32, 0, 0},  // n1743 type
+    {kType, 8, 0, 0},  // n1744 type
+    {kItems, 1745, 0, 0},  // items
+    {kRef, 119, 0, 0},  // n1745 $ref #/$defs/KpathSegment
+    {kType, 64, 0, 0},  // n1746 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1747 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1748 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 2, 0, 0},  // n1749 type
+    {kType, 8, 0, 0},  // n1750 type
+    {kItems, 1751, 0, 0},  // items
+    {kRef, 126, 0, 0},  // n1751 $ref #/$defs/DosChannel
+    {kType, 32, 0, 0},  // n1752 type
+    {kType, 4, 0, 0},  // n1753 type
+    {kAdditionalProperties, 1754, 0, 0},  // additionalProperties
+    {kProperties, 2058, 1, 0},  // properties: frequencies
+    {kRef, 2, 0, 0},  // n1754 $ref #/$defs/UnitName
+    {kConst, 12, 0, 0},  // n1755 const "cm-1"
+    {kConst, 240, 0, 0},  // n1756 const "phonon_dos"
+    {kType, 4, 0, 0},  // n1757 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 830, 3, 0},  // required: meta, frequencies, dos
+    {kProperties, 2084, 4, 0},  // properties: meta, frequencies, dos, projected
+    {kRef, 15, 0, 0},  // n1758 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n1759 $ref #/$defs/BinaryMember
+    {kRef, 14, 0, 0},  // n1760 $ref #/$defs/BinaryMember
+    {kAllOf, 833, 2, 0},  // n1761 allOf
+    {kRef, 14, 0, 0},  // n1762 $ref #/$defs/BinaryMember
+    {kProperties, 2080, 2, 0},  // n1763 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1764 const "float64"
+    {kMinItems, 2, 0, 0},  // n1765 minItems
+    {kMaxItems, 2, 0, 0},  // maxItems
+    {kType, 64, 0, 0},  // n1766 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n1767 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n1768 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n1769 type
+    {kType, 8, 0, 0},  // n1770 type
+    {kItems, 1771, 0, 0},  // items
+    {kRef, 126, 0, 0},  // n1771 $ref #/$defs/DosChannel
     {kType, 4, 0, 0},  // n1772 type
-    {kRequired, 836, 2, 0},  // required: type, position
-    {kProperties, 2116, 7, 0},  // properties: type, position, rho, laplacian, ellipticity, atom_pair, atom...
-    {kEnum, 838, 4, 0},  // n1773 enum
-    {kRef, 5, 0, 0},  // n1774 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n1775 type
-    {kType, 16, 0, 0},  // n1776 type
-    {kType, 16, 0, 0},  // n1777 type
+    {kAdditionalProperties, 1773, 0, 0},  // additionalProperties
+    {kProperties, 2096, 1, 0},  // properties: frequencies
+    {kRef, 2, 0, 0},  // n1773 $ref #/$defs/UnitName
+    {kConst, 12, 0, 0},  // n1774 const "cm-1"
+    {kConst, 241, 0, 0},  // n1775 const "topology.qtaim"
+    {kType, 4, 0, 0},  // n1776 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 835, 1, 0},  // required: critical_points
+    {kProperties, 2110, 1, 0},  // properties: critical_points
+    {kRef, 15, 0, 0},  // n1777 $ref #/$defs/JsonMember
     {kType, 8, 0, 0},  // n1778 type
     {kItems, 1779, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1779 type
+    {kRequired, 837, 2, 0},  // required: type, position
+    {kProperties, 2116, 7, 0},  // properties: type, position, rho, laplacian, ellipticity, atom_pair, atom...
+    {kEnum, 839, 4, 0},  // n1780 enum
+    {kRef, 5, 0, 0},  // n1781 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n1782 type
+    {kType, 16, 0, 0},  // n1783 type
+    {kType, 16, 0, 0},  // n1784 type
+    {kType, 8, 0, 0},  // n1785 type
+    {kItems, 1786, 0, 0},  // items
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1779 type
+    {kType, 64, 0, 0},  // n1786 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1780 type
-    {kItems, 1781, 0, 0},  // items
-    {kType, 64, 0, 0},  // n1781 type
+    {kType, 8, 0, 0},  // n1787 type
+    {kItems, 1788, 0, 0},  // items
+    {kType, 64, 0, 0},  // n1788 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1782 type
-    {kItems, 1783, 0, 0},  // items
-    {kType, 4, 0, 0},  // n1783 type
+    {kType, 8, 0, 0},  // n1789 type
+    {kItems, 1790, 0, 0},  // items
+    {kType, 4, 0, 0},  // n1790 type
     {kProperties, 2130, 2, 0},  // properties: atoms, path
-    {kType, 8, 0, 0},  // n1784 type
-    {kItems, 1785, 0, 0},  // items
+    {kType, 8, 0, 0},  // n1791 type
+    {kItems, 1792, 0, 0},  // items
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n1785 type
+    {kType, 64, 0, 0},  // n1792 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n1786 type
-    {kItems, 1787, 0, 0},  // items
-    {kRef, 5, 0, 0},  // n1787 $ref #/$defs/Vec3
-    {kType, 4, 0, 0},  // n1788 type
-    {kAdditionalProperties, 1789, 0, 0},  // additionalProperties
+    {kType, 8, 0, 0},  // n1793 type
+    {kItems, 1794, 0, 0},  // items
+    {kRef, 5, 0, 0},  // n1794 $ref #/$defs/Vec3
+    {kType, 4, 0, 0},  // n1795 type
+    {kAdditionalProperties, 1796, 0, 0},  // additionalProperties
     {kProperties, 2134, 1, 0},  // properties: position
-    {kRef, 2, 0, 0},  // n1789 $ref #/$defs/UnitName
-    {kRef, 2, 0, 0},  // n1790 $ref #/$defs/UnitName
-    {kConst, 246, 0, 0},  // n1791 const "forces"
-    {kType, 4, 0, 0},  // n1792 type
+    {kRef, 2, 0, 0},  // n1796 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n1797 $ref #/$defs/UnitName
+    {kConst, 246, 0, 0},  // n1798 const "forces"
+    {kType, 4, 0, 0},  // n1799 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 842, 1, 0},  // required: gradient
+    {kRequired, 843, 1, 0},  // required: gradient
     {kProperties, 2142, 3, 0},  // properties: gradient, stress, meta
-    {kRef, 159, 0, 0},  // n1793 $ref #/$defs/ForcesGradient
-    {kRef, 160, 0, 0},  // n1794 $ref #/$defs/ForcesStress
-    {kRef, 15, 0, 0},  // n1795 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1796 $ref #/$defs/BinaryMember
-    {kProperties, 2152, 2, 0},  // n1797 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1798 const "float64"
-    {kMinItems, 2, 0, 0},  // n1799 minItems
+    {kRef, 159, 0, 0},  // n1800 $ref #/$defs/ForcesGradient
+    {kRef, 160, 0, 0},  // n1801 $ref #/$defs/ForcesStress
+    {kRef, 15, 0, 0},  // n1802 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n1803 $ref #/$defs/BinaryMember
+    {kProperties, 2152, 2, 0},  // n1804 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1805 const "float64"
+    {kMinItems, 2, 0, 0},  // n1806 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 846, 2, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n1801 const 3
-    {kRef, 14, 0, 0},  // n1802 $ref #/$defs/BinaryMember
-    {kProperties, 2156, 2, 0},  // n1803 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1804 const "float64"
-    {kMinItems, 2, 0, 0},  // n1805 minItems
+    {kPrefixItems, 847, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n1808 const 3
+    {kRef, 14, 0, 0},  // n1809 $ref #/$defs/BinaryMember
+    {kProperties, 2156, 2, 0},  // n1810 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1811 const "float64"
+    {kMinItems, 2, 0, 0},  // n1812 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kPrefixItems, 850, 2, 0},  // prefixItems
-    {kConst, 71, 0, 0},  // n1806 const 3
-    {kConst, 71, 0, 0},  // n1807 const 3
-    {kType, 32, 0, 0},  // n1809 type
+    {kPrefixItems, 851, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n1813 const 3
+    {kConst, 71, 0, 0},  // n1814 const 3
+    {kType, 32, 0, 0},  // n1816 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1810 type
+    {kType, 32, 0, 0},  // n1817 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kEnum, 854, 1, 0},  // n1811 enum
-    {kRef, 162, 0, 0},  // n1812 $ref #/$defs/DerivativeUnits
-    {kConst, 8, 0, 0},  // n1814 const "hartree"
-    {kConst, 7, 0, 0},  // n1815 const "bohr"
-    {kConst, 248, 0, 0},  // n1816 const "hessian"
-    {kType, 4, 0, 0},  // n1817 type
+    {kEnum, 855, 1, 0},  // n1818 enum
+    {kRef, 162, 0, 0},  // n1819 $ref #/$defs/DerivativeUnits
+    {kConst, 8, 0, 0},  // n1821 const "hartree"
+    {kConst, 7, 0, 0},  // n1822 const "bohr"
+    {kConst, 248, 0, 0},  // n1823 const "hessian"
+    {kType, 4, 0, 0},  // n1824 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 855, 1, 0},  // required: matrix
+    {kRequired, 856, 1, 0},  // required: matrix
     {kProperties, 2176, 2, 0},  // properties: matrix, meta
-    {kRef, 164, 0, 0},  // n1818 $ref #/$defs/HessianMatrix
-    {kRef, 15, 0, 0},  // n1819 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n1820 $ref #/$defs/BinaryMember
-    {kProperties, 2184, 2, 0},  // n1821 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n1822 const "float64"
-    {kMinItems, 2, 0, 0},  // n1823 minItems
+    {kRef, 164, 0, 0},  // n1825 $ref #/$defs/HessianMatrix
+    {kRef, 15, 0, 0},  // n1826 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n1827 $ref #/$defs/BinaryMember
+    {kProperties, 2184, 2, 0},  // n1828 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n1829 const "float64"
+    {kMinItems, 2, 0, 0},  // n1830 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 32, 0, 0},  // n1825 type
+    {kType, 32, 0, 0},  // n1832 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 2, 0, 0},  // n1826 type
-    {kType, 2, 0, 0},  // n1827 type
-    {kType, 8, 0, 0},  // n1828 type
-    {kItems, 1829, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1829 type
+    {kType, 2, 0, 0},  // n1833 type
+    {kType, 2, 0, 0},  // n1834 type
+    {kType, 8, 0, 0},  // n1835 type
+    {kItems, 1836, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1836 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kRef, 162, 0, 0},  // n1830 $ref #/$defs/DerivativeUnits
-    {kProperties, 2200, 1, 0},  // n1831 properties: mass_weighted
-    {kRequired, 861, 1, 0},  // required: mass_weighted
-    {kConst, 92, 0, 0},  // n1832 const true
-    {kRequired, 862, 1, 0},  // n1833 required: atom_masses_amu
-    {kConst, 249, 0, 0},  // n1834 const "excited_states"
-    {kType, 32, 0, 0},  // n1835 type
-    {kType, 4, 0, 0},  // n1836 type
+    {kRef, 162, 0, 0},  // n1837 $ref #/$defs/DerivativeUnits
+    {kProperties, 2200, 1, 0},  // n1838 properties: mass_weighted
+    {kRequired, 862, 1, 0},  // required: mass_weighted
+    {kConst, 92, 0, 0},  // n1839 const true
+    {kRequired, 863, 1, 0},  // n1840 required: atom_masses_amu
+    {kConst, 249, 0, 0},  // n1841 const "excited_states"
+    {kType, 32, 0, 0},  // n1842 type
+    {kType, 4, 0, 0},  // n1843 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 863, 1, 0},  // required: states
+    {kRequired, 864, 1, 0},  // required: states
     {kProperties, 2202, 1, 0},  // properties: states
-    {kRef, 15, 0, 0},  // n1837 $ref #/$defs/JsonMember
-    {kConst, 250, 0, 0},  // n1838 const "properties.electric"
-    {kType, 4, 0, 0},  // n1839 type
+    {kRef, 15, 0, 0},  // n1844 $ref #/$defs/JsonMember
+    {kConst, 250, 0, 0},  // n1845 const "properties.electric"
+    {kType, 4, 0, 0},  // n1846 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 867, 1, 0},  // required: properties
+    {kRequired, 868, 1, 0},  // required: properties
     {kProperties, 2210, 1, 0},  // properties: properties
-    {kRef, 15, 0, 0},  // n1840 $ref #/$defs/JsonMember
-    {kType, 8, 0, 0},  // n1842 type
-    {kItems, 1843, 0, 0},  // items
-    {kRef, 169, 0, 0},  // n1843 $ref #/$defs/ExcitedState
-    {kRef, 171, 0, 0},  // n1844 $ref #/$defs/ExcitedStatesMeta
-    {kType, 64, 0, 0},  // n1846 type
+    {kRef, 15, 0, 0},  // n1847 $ref #/$defs/JsonMember
+    {kType, 8, 0, 0},  // n1849 type
+    {kItems, 1850, 0, 0},  // items
+    {kRef, 169, 0, 0},  // n1850 $ref #/$defs/ExcitedState
+    {kRef, 171, 0, 0},  // n1851 $ref #/$defs/ExcitedStatesMeta
+    {kType, 64, 0, 0},  // n1853 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kRef, 1, 0, 0},  // n1847 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n1848 $ref #/$defs/ValueWithUnits
-    {kType, 64, 0, 0},  // n1849 type
+    {kRef, 1, 0, 0},  // n1854 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n1855 $ref #/$defs/ValueWithUnits
+    {kType, 64, 0, 0},  // n1856 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n1850 type
-    {kType, 16, 0, 0},  // n1851 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1852 type
-    {kRef, 5, 0, 0},  // n1853 $ref #/$defs/Vec3
-    {kRef, 5, 0, 0},  // n1854 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1855 type
-    {kItems, 1856, 0, 0},  // items
-    {kRef, 170, 0, 0},  // n1856 $ref #/$defs/ExcitedStateContribution
     {kType, 32, 0, 0},  // n1857 type
-    {kType, 32, 0, 0},  // n1858 type
-    {kType, 64, 0, 0},  // n1860 type
+    {kType, 16, 0, 0},  // n1858 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n1861 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 877, 2, 0},  // n1862 enum
-    {kType, 16, 0, 0},  // n1863 type
+    {kType, 16, 0, 0},  // n1859 type
+    {kRef, 5, 0, 0},  // n1860 $ref #/$defs/Vec3
+    {kRef, 5, 0, 0},  // n1861 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1862 type
+    {kItems, 1863, 0, 0},  // items
+    {kRef, 170, 0, 0},  // n1863 $ref #/$defs/ExcitedStateContribution
+    {kType, 32, 0, 0},  // n1864 type
     {kType, 32, 0, 0},  // n1865 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n1866 type
     {kType, 64, 0, 0},  // n1867 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n1868 type
-    {kType, 2, 0, 0},  // n1869 type
-    {kType, 4, 0, 0},  // n1870 type
-    {kAdditionalProperties, 1871, 0, 0},  // additionalProperties
-    {kProperties, 2260, 4, 0},  // properties: excitation_energy, total_energy, oscillator_strength, transi...
-    {kRef, 2, 0, 0},  // n1871 $ref #/$defs/UnitName
-    {kRef, 2, 0, 0},  // n1872 $ref #/$defs/UnitName
-    {kRef, 2, 0, 0},  // n1873 $ref #/$defs/UnitName
-    {kConst, 30, 0, 0},  // n1874 const "dimensionless"
-    {kConst, 43, 0, 0},  // n1875 const "e_bohr"
-    {kConst, 251, 0, 0},  // n1876 const "properties.elastic"
-    {kType, 4, 0, 0},  // n1877 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 879, 1, 0},  // required: properties
-    {kProperties, 2280, 1, 0},  // properties: properties
-    {kRef, 15, 0, 0},  // n1878 $ref #/$defs/JsonMember
-    {kConst, 252, 0, 0},  // n1879 const "properties.dielectric"
-    {kType, 4, 0, 0},  // n1880 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 883, 1, 0},  // required: properties
-    {kProperties, 2286, 1, 0},  // properties: properties
-    {kRef, 15, 0, 0},  // n1881 $ref #/$defs/JsonMember
-    {kRef, 5, 0, 0},  // n1882 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n1883 type
-    {kMinItems, 6, 0, 0},  // minItems
-    {kMaxItems, 6, 0, 0},  // maxItems
-    {kItems, 1884, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1884 type
-    {kType, 8, 0, 0},  // n1885 type
-    {kMinItems, 6, 0, 0},  // minItems
-    {kMaxItems, 6, 0, 0},  // maxItems
-    {kItems, 1886, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1886 type
-    {kType, 16, 0, 0},  // n1887 type
-    {kRequired, 887, 1, 0},  // n1889 required: dipole
-    {kRequired, 888, 1, 0},  // n1890 required: quadrupole
-    {kRequired, 889, 1, 0},  // n1891 required: octupole
-    {kRequired, 890, 1, 0},  // n1892 required: polarizability
-    {kRequired, 891, 1, 0},  // n1893 required: hyperpolarizability
-    {kOneOf, 897, 2, 0},  // n1894 oneOf
-    {kType, 32, 0, 0},  // n1895 type
+    {kType, 64, 0, 0},  // n1868 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kEnum, 878, 2, 0},  // n1869 enum
+    {kType, 16, 0, 0},  // n1870 type
+    {kType, 32, 0, 0},  // n1872 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 5, 0, 0},  // n1896 $ref #/$defs/Vec3
-    {kType, 4, 0, 0},  // n1897 type
+    {kType, 32, 0, 0},  // n1873 type
+    {kType, 64, 0, 0},  // n1874 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 2, 0, 0},  // n1875 type
+    {kType, 2, 0, 0},  // n1876 type
+    {kType, 4, 0, 0},  // n1877 type
+    {kAdditionalProperties, 1878, 0, 0},  // additionalProperties
+    {kProperties, 2260, 4, 0},  // properties: excitation_energy, total_energy, oscillator_strength, transi...
+    {kRef, 2, 0, 0},  // n1878 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n1879 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n1880 $ref #/$defs/UnitName
+    {kConst, 30, 0, 0},  // n1881 const "dimensionless"
+    {kConst, 43, 0, 0},  // n1882 const "e_bohr"
+    {kConst, 251, 0, 0},  // n1883 const "properties.elastic"
+    {kType, 4, 0, 0},  // n1884 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 880, 1, 0},  // required: properties
+    {kProperties, 2280, 1, 0},  // properties: properties
+    {kRef, 15, 0, 0},  // n1885 $ref #/$defs/JsonMember
+    {kConst, 252, 0, 0},  // n1886 const "properties.dielectric"
+    {kType, 4, 0, 0},  // n1887 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 884, 1, 0},  // required: properties
+    {kProperties, 2286, 1, 0},  // properties: properties
+    {kRef, 15, 0, 0},  // n1888 $ref #/$defs/JsonMember
+    {kRef, 5, 0, 0},  // n1889 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n1890 type
+    {kMinItems, 6, 0, 0},  // minItems
+    {kMaxItems, 6, 0, 0},  // maxItems
+    {kItems, 1891, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1891 type
+    {kType, 8, 0, 0},  // n1892 type
+    {kMinItems, 6, 0, 0},  // minItems
+    {kMaxItems, 6, 0, 0},  // maxItems
+    {kItems, 1893, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1893 type
+    {kType, 16, 0, 0},  // n1894 type
+    {kRequired, 888, 1, 0},  // n1896 required: dipole
+    {kRequired, 889, 1, 0},  // n1897 required: quadrupole
+    {kRequired, 890, 1, 0},  // n1898 required: octupole
+    {kRequired, 891, 1, 0},  // n1899 required: polarizability
+    {kRequired, 892, 1, 0},  // n1900 required: hyperpolarizability
+    {kOneOf, 898, 2, 0},  // n1901 oneOf
+    {kType, 32, 0, 0},  // n1902 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRef, 5, 0, 0},  // n1903 $ref #/$defs/Vec3
+    {kType, 4, 0, 0},  // n1904 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2294, 1, 0},  // patternProperties
-    {kRequired, 899, 1, 0},  // required: vector
+    {kRequired, 900, 1, 0},  // required: vector
     {kProperties, 2296, 3, 0},  // properties: vector, total, units
-    {kRef, 5, 0, 0},  // n1899 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n1900 type
+    {kRef, 5, 0, 0},  // n1906 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n1907 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 2, 0, 0},  // n1901 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n1908 $ref #/$defs/UnitName
     {kConst, 14, 0, 0},  // const "debye"
-    {kType, 4, 0, 0},  // n1902 type
+    {kType, 4, 0, 0},  // n1909 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2302, 1, 0},  // patternProperties
-    {kRequired, 900, 3, 0},  // required: matrix, traceless, convention
+    {kRequired, 901, 3, 0},  // required: matrix, traceless, convention
     {kProperties, 2304, 3, 0},  // properties: matrix, traceless, convention
-    {kIf, 1907, 1909, -1},  // if
-    {kRef, 174, 0, 0},  // n1904 $ref #/$defs/Matrix3x3
-    {kType, 2, 0, 0},  // n1905 type
-    {kEnum, 903, 2, 0},  // n1906 enum
-    {kProperties, 2310, 1, 0},  // n1907 properties: convention
-    {kRequired, 905, 1, 0},  // required: convention
-    {kConst, 253, 0, 0},  // n1908 const "buckingham"
-    {kProperties, 2312, 1, 0},  // n1909 properties: traceless
-    {kConst, 92, 0, 0},  // n1910 const true
-    {kType, 4, 0, 0},  // n1911 type
+    {kIf, 1914, 1916, -1},  // if
+    {kRef, 174, 0, 0},  // n1911 $ref #/$defs/Matrix3x3
+    {kType, 2, 0, 0},  // n1912 type
+    {kEnum, 904, 2, 0},  // n1913 enum
+    {kProperties, 2310, 1, 0},  // n1914 properties: convention
+    {kRequired, 906, 1, 0},  // required: convention
+    {kConst, 253, 0, 0},  // n1915 const "buckingham"
+    {kProperties, 2312, 1, 0},  // n1916 properties: traceless
+    {kConst, 92, 0, 0},  // n1917 const true
+    {kType, 4, 0, 0},  // n1918 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2314, 1, 0},  // patternProperties
-    {kRequired, 906, 1, 0},  // required: tensor
+    {kRequired, 907, 1, 0},  // required: tensor
     {kProperties, 2316, 2, 0},  // properties: tensor, convention
-    {kRef, 177, 0, 0},  // n1913 $ref #/$defs/Tensor3x3x3
-    {kEnum, 907, 2, 0},  // n1914 enum
-    {kType, 4, 0, 0},  // n1915 type
+    {kRef, 177, 0, 0},  // n1920 $ref #/$defs/Tensor3x3x3
+    {kEnum, 908, 2, 0},  // n1921 enum
+    {kType, 4, 0, 0},  // n1922 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2320, 1, 0},  // patternProperties
-    {kRequired, 909, 1, 0},  // required: matrix
+    {kRequired, 910, 1, 0},  // required: matrix
     {kProperties, 2322, 3, 0},  // properties: matrix, frequency_ev, isotropic
-    {kRef, 174, 0, 0},  // n1917 $ref #/$defs/Matrix3x3
-    {kType, 16, 0, 0},  // n1918 type
+    {kRef, 174, 0, 0},  // n1924 $ref #/$defs/Matrix3x3
+    {kType, 16, 0, 0},  // n1925 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n1919 type
-    {kType, 4, 0, 0},  // n1920 type
+    {kType, 16, 0, 0},  // n1926 type
+    {kType, 4, 0, 0},  // n1927 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2328, 1, 0},  // patternProperties
-    {kRequired, 910, 1, 0},  // required: tensor
+    {kRequired, 911, 1, 0},  // required: tensor
     {kProperties, 2330, 2, 0},  // properties: tensor, frequencies_ev
-    {kRef, 177, 0, 0},  // n1922 $ref #/$defs/Tensor3x3x3
-    {kType, 8, 0, 0},  // n1923 type
+    {kRef, 177, 0, 0},  // n1929 $ref #/$defs/Tensor3x3x3
+    {kType, 8, 0, 0},  // n1930 type
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kItems, 1924, 0, 0},  // items
-    {kType, 16, 0, 0},  // n1924 type
-    {kType, 4, 0, 0},  // n1925 type
+    {kItems, 1931, 0, 0},  // items
+    {kType, 16, 0, 0},  // n1931 type
+    {kType, 4, 0, 0},  // n1932 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2334, 1, 0},  // patternProperties
     {kProperties, 2336, 6, 0},  // properties: dipole, origin, quadrupole, octupole, polarizability, hyperp...
-    {kConst, 14, 0, 0},  // n1927 const "debye"
-    {kConst, 7, 0, 0},  // n1928 const "bohr"
-    {kConst, 45, 0, 0},  // n1929 const "debye_angstrom"
-    {kConst, 46, 0, 0},  // n1930 const "debye_angstrom2"
-    {kConst, 47, 0, 0},  // n1931 const "e2_bohr2_per_hartree"
-    {kConst, 48, 0, 0},  // n1932 const "e3_bohr3_per_hartree2"
-    {kRef, 176, 0, 0},  // n1934 $ref #/$defs/Matrix6x6
-    {kRef, 176, 0, 0},  // n1935 $ref #/$defs/Matrix6x6
-    {kType, 16, 0, 0},  // n1936 type
-    {kType, 16, 0, 0},  // n1937 type
-    {kType, 16, 0, 0},  // n1938 type
-    {kType, 16, 0, 0},  // n1939 type
-    {kEnum, 912, 3, 0},  // n1940 enum
-    {kType, 4, 0, 0},  // n1941 type
+    {kConst, 14, 0, 0},  // n1934 const "debye"
+    {kConst, 7, 0, 0},  // n1935 const "bohr"
+    {kConst, 45, 0, 0},  // n1936 const "debye_angstrom"
+    {kConst, 46, 0, 0},  // n1937 const "debye_angstrom2"
+    {kConst, 47, 0, 0},  // n1938 const "e2_bohr2_per_hartree"
+    {kConst, 48, 0, 0},  // n1939 const "e3_bohr3_per_hartree2"
+    {kRef, 176, 0, 0},  // n1941 $ref #/$defs/Matrix6x6
+    {kRef, 176, 0, 0},  // n1942 $ref #/$defs/Matrix6x6
+    {kType, 16, 0, 0},  // n1943 type
+    {kType, 16, 0, 0},  // n1944 type
+    {kType, 16, 0, 0},  // n1945 type
+    {kType, 16, 0, 0},  // n1946 type
+    {kEnum, 913, 3, 0},  // n1947 enum
+    {kType, 4, 0, 0},  // n1948 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2364, 1, 0},  // patternProperties
     {kProperties, 2366, 6, 0},  // properties: stiffness, compliance, bulk_modulus_gpa, shear_modulus_gpa, ...
-    {kConst, 21, 0, 0},  // n1943 const "gpa"
-    {kConst, 32, 0, 0},  // n1944 const "gpa-1"
-    {kConst, 21, 0, 0},  // n1945 const "gpa"
-    {kConst, 21, 0, 0},  // n1946 const "gpa"
-    {kConst, 21, 0, 0},  // n1947 const "gpa"
-    {kConst, 30, 0, 0},  // n1948 const "dimensionless"
-    {kRef, 174, 0, 0},  // n1950 $ref #/$defs/Matrix3x3
-    {kRef, 174, 0, 0},  // n1951 $ref #/$defs/Matrix3x3
-    {kRef, 174, 0, 0},  // n1952 $ref #/$defs/Matrix3x3
-    {kType, 8, 0, 0},  // n1953 type
+    {kConst, 21, 0, 0},  // n1950 const "gpa"
+    {kConst, 32, 0, 0},  // n1951 const "gpa-1"
+    {kConst, 21, 0, 0},  // n1952 const "gpa"
+    {kConst, 21, 0, 0},  // n1953 const "gpa"
+    {kConst, 21, 0, 0},  // n1954 const "gpa"
+    {kConst, 30, 0, 0},  // n1955 const "dimensionless"
+    {kRef, 174, 0, 0},  // n1957 $ref #/$defs/Matrix3x3
+    {kRef, 174, 0, 0},  // n1958 $ref #/$defs/Matrix3x3
+    {kRef, 174, 0, 0},  // n1959 $ref #/$defs/Matrix3x3
+    {kType, 8, 0, 0},  // n1960 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1954, 0, 0},  // items
-    {kRef, 174, 0, 0},  // n1954 $ref #/$defs/Matrix3x3
-    {kRef, 175, 0, 0},  // n1955 $ref #/$defs/Matrix3x6
-    {kType, 4, 0, 0},  // n1956 type
+    {kItems, 1961, 0, 0},  // items
+    {kRef, 174, 0, 0},  // n1961 $ref #/$defs/Matrix3x3
+    {kRef, 175, 0, 0},  // n1962 $ref #/$defs/Matrix3x6
+    {kType, 4, 0, 0},  // n1963 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2396, 1, 0},  // patternProperties
     {kProperties, 2398, 5, 0},  // properties: electronic, ionic, static, born_charges, piezoelectric
-    {kConst, 30, 0, 0},  // n1958 const "dimensionless"
-    {kConst, 30, 0, 0},  // n1959 const "dimensionless"
-    {kConst, 30, 0, 0},  // n1960 const "dimensionless"
-    {kConst, 26, 0, 0},  // n1961 const "e"
-    {kConst, 49, 0, 0},  // n1962 const "c_per_m2"
-    {kConst, 256, 0, 0},  // n1963 const "volume.transition_density"
-    {kType, 32, 0, 0},  // n1964 type
-    {kType, 64, 0, 0},  // n1965 type
+    {kConst, 30, 0, 0},  // n1965 const "dimensionless"
+    {kConst, 30, 0, 0},  // n1966 const "dimensionless"
+    {kConst, 30, 0, 0},  // n1967 const "dimensionless"
+    {kConst, 26, 0, 0},  // n1968 const "e"
+    {kConst, 49, 0, 0},  // n1969 const "c_per_m2"
+    {kConst, 256, 0, 0},  // n1970 const "volume.transition_density"
+    {kType, 32, 0, 0},  // n1971 type
+    {kType, 64, 0, 0},  // n1972 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 4, 0, 0},  // n1966 type
+    {kType, 4, 0, 0},  // n1973 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 916, 2, 0},  // required: grid, data
+    {kRequired, 917, 2, 0},  // required: grid, data
     {kProperties, 2420, 2, 0},  // properties: grid, data
-    {kRef, 15, 0, 0},  // n1967 $ref #/$defs/JsonMember
-    {kRef, 17, 0, 0},  // n1968 $ref #/$defs/Volume3DBinary
-    {kConst, 257, 0, 0},  // n1969 const "preview"
-    {kType, 4, 0, 0},  // n1970 type
+    {kRef, 15, 0, 0},  // n1974 $ref #/$defs/JsonMember
+    {kRef, 17, 0, 0},  // n1975 $ref #/$defs/Volume3DBinary
+    {kConst, 257, 0, 0},  // n1976 const "preview"
+    {kType, 4, 0, 0},  // n1977 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 919, 1, 0},  // required: thumbnail
+    {kRequired, 920, 1, 0},  // required: thumbnail
     {kProperties, 2432, 2, 0},  // properties: thumbnail, image
-    {kRef, 183, 0, 0},  // n1971 $ref #/$defs/PreviewThumbnail
-    {kRef, 184, 0, 0},  // n1972 $ref #/$defs/PreviewImage
-    {kRef, 10, 0, 0},  // n1973 $ref #/$defs/ZipPath
-    {kConst, 69, 0, 0},  // n1974 const "binary"
-    {kRef, 9, 0, 0},  // n1975 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n1976 $ref #/$defs/MemberSize
-    {kEnum, 927, 2, 0},  // n1977 enum
-    {kRef, 10, 0, 0},  // n1978 $ref #/$defs/ZipPath
-    {kConst, 69, 0, 0},  // n1979 const "binary"
-    {kRef, 9, 0, 0},  // n1980 $ref #/$defs/Sha256Hex
-    {kRef, 12, 0, 0},  // n1981 $ref #/$defs/MemberSize
-    {kEnum, 933, 3, 0},  // n1982 enum
-    {kConst, 261, 0, 0},  // n1983 const "energy_decomposition"
-    {kType, 32, 0, 0},  // n1984 type
-    {kType, 4, 0, 0},  // n1985 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 936, 1, 0},  // required: decomposition
-    {kProperties, 2460, 1, 0},  // properties: decomposition
-    {kRef, 15, 0, 0},  // n1986 $ref #/$defs/JsonMember
-    {kOneOf, 951, 2, 0},  // n1988 oneOf
-    {kEnum, 943, 8, 0},  // n1989 enum
-    {kType, 32, 0, 0},  // n1990 type
-    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kRef, 183, 0, 0},  // n1978 $ref #/$defs/PreviewThumbnail
+    {kRef, 184, 0, 0},  // n1979 $ref #/$defs/PreviewImage
+    {kRef, 10, 0, 0},  // n1980 $ref #/$defs/ZipPath
+    {kConst, 69, 0, 0},  // n1981 const "binary"
+    {kRef, 9, 0, 0},  // n1982 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n1983 $ref #/$defs/MemberSize
+    {kEnum, 928, 2, 0},  // n1984 enum
+    {kRef, 10, 0, 0},  // n1985 $ref #/$defs/ZipPath
+    {kConst, 69, 0, 0},  // n1986 const "binary"
+    {kRef, 9, 0, 0},  // n1987 $ref #/$defs/Sha256Hex
+    {kRef, 12, 0, 0},  // n1988 $ref #/$defs/MemberSize
+    {kEnum, 934, 3, 0},  // n1989 enum
+    {kConst, 261, 0, 0},  // n1990 const "energy_decomposition"
     {kType, 32, 0, 0},  // n1991 type
-    {kRef, 187, 0, 0},  // n1992 $ref #/$defs/DecompositionMethod
-    {kType, 8, 0, 0},  // n1993 type
+    {kType, 4, 0, 0},  // n1992 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 937, 1, 0},  // required: decomposition
+    {kProperties, 2460, 1, 0},  // properties: decomposition
+    {kRef, 15, 0, 0},  // n1993 $ref #/$defs/JsonMember
+    {kOneOf, 952, 2, 0},  // n1995 oneOf
+    {kEnum, 944, 8, 0},  // n1996 enum
+    {kType, 32, 0, 0},  // n1997 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kType, 32, 0, 0},  // n1998 type
+    {kRef, 187, 0, 0},  // n1999 $ref #/$defs/DecompositionMethod
+    {kType, 8, 0, 0},  // n2000 type
     {kMinItems, 2, 0, 0},  // minItems
-    {kItems, 1994, 0, 0},  // items
-    {kRef, 188, 0, 0},  // n1994 $ref #/$defs/DecompositionFragment
-    {kType, 4, 0, 0},  // n1995 type
+    {kItems, 2001, 0, 0},  // items
+    {kRef, 188, 0, 0},  // n2001 $ref #/$defs/DecompositionFragment
+    {kType, 4, 0, 0},  // n2002 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2470, 1, 0},  // patternProperties
-    {kRequired, 953, 0, 0},  // required: 
+    {kRequired, 954, 0, 0},  // required: 
     {kProperties, 2472, 1, 0},  // properties: system
-    {kRef, 1, 0, 0},  // n1997 $ref #/$defs/ValueWithUnits
-    {kType, 8, 0, 0},  // n1998 type
+    {kRef, 1, 0, 0},  // n2004 $ref #/$defs/ValueWithUnits
+    {kType, 8, 0, 0},  // n2005 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 1999, 0, 0},  // items
-    {kRef, 189, 0, 0},  // n1999 $ref #/$defs/DecompositionTerm
-    {kType, 8, 0, 0},  // n2000 type
-    {kItems, 2001, 0, 0},  // items
-    {kRef, 190, 0, 0},  // n2001 $ref #/$defs/DecompositionSumRule
-    {kRef, 191, 0, 0},  // n2002 $ref #/$defs/DecompositionOrbitalPairs
-    {kRef, 193, 0, 0},  // n2003 $ref #/$defs/DecompositionPeriodic
-    {kType, 32, 0, 0},  // n2004 type
-    {kType, 32, 0, 0},  // n2006 type
-    {kType, 32, 0, 0},  // n2007 type
-    {kType, 32, 0, 0},  // n2008 type
-    {kType, 32, 0, 0},  // n2009 type
+    {kItems, 2006, 0, 0},  // items
+    {kRef, 189, 0, 0},  // n2006 $ref #/$defs/DecompositionTerm
+    {kType, 8, 0, 0},  // n2007 type
+    {kItems, 2008, 0, 0},  // items
+    {kRef, 190, 0, 0},  // n2008 $ref #/$defs/DecompositionSumRule
+    {kRef, 191, 0, 0},  // n2009 $ref #/$defs/DecompositionOrbitalPairs
+    {kRef, 193, 0, 0},  // n2010 $ref #/$defs/DecompositionPeriodic
     {kType, 32, 0, 0},  // n2011 type
+    {kType, 32, 0, 0},  // n2013 type
+    {kType, 32, 0, 0},  // n2014 type
+    {kType, 32, 0, 0},  // n2015 type
+    {kType, 32, 0, 0},  // n2016 type
+    {kType, 32, 0, 0},  // n2018 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n2012 type
+    {kType, 8, 0, 0},  // n2019 type
     {kMinItems, 1, 0, 0},  // minItems
     {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 2013, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2013 type
+    {kItems, 2020, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2020 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n2014 type
+    {kType, 64, 0, 0},  // n2021 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n2015 type
-    {kType, 64, 0, 0},  // n2016 type
+    {kType, 64, 0, 0},  // n2022 type
+    {kType, 64, 0, 0},  // n2023 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2017 type
-    {kOneOf, 957, 2, 0},  // n2018 oneOf
-    {kEnum, 955, 2, 0},  // n2019 enum
-    {kType, 32, 0, 0},  // n2020 type
-    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kType, 32, 0, 0},  // n2021 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2022 type
-    {kRef, 1, 0, 0},  // n2023 $ref #/$defs/ValueWithUnits
-    {kOneOf, 983, 2, 0},  // n2025 oneOf
-    {kEnum, 961, 22, 0},  // n2026 enum
+    {kType, 2, 0, 0},  // n2024 type
+    {kOneOf, 958, 2, 0},  // n2025 oneOf
+    {kEnum, 956, 2, 0},  // n2026 enum
     {kType, 32, 0, 0},  // n2027 type
     {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kRef, 1, 0, 0},  // n2028 $ref #/$defs/ValueWithUnits
-    {kType, 8, 0, 0},  // n2029 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2030, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2030 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2031 type
-    {kEnum, 985, 2, 0},  // n2032 enum
-    {kType, 64, 0, 0},  // n2033 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n2028 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2029 type
+    {kRef, 1, 0, 0},  // n2030 $ref #/$defs/ValueWithUnits
+    {kOneOf, 984, 2, 0},  // n2032 oneOf
+    {kEnum, 962, 22, 0},  // n2033 enum
     {kType, 32, 0, 0},  // n2034 type
-    {kType, 32, 0, 0},  // n2035 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kRef, 1, 0, 0},  // n2035 $ref #/$defs/ValueWithUnits
+    {kType, 8, 0, 0},  // n2036 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2037, 0, 0},  // items
     {kType, 64, 0, 0},  // n2037 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2038 type
+    {kType, 2, 0, 0},  // n2038 type
+    {kEnum, 986, 2, 0},  // n2039 enum
+    {kType, 64, 0, 0},  // n2040 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n2041 type
+    {kType, 32, 0, 0},  // n2042 type
+    {kType, 64, 0, 0},  // n2044 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2045 type
     {kMinItems, 1, 0, 0},  // minItems
     {kUniqueItems, 0, 0, 0},  // uniqueItems
-    {kItems, 2039, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2039 type
+    {kItems, 2046, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2046 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kAllOf, 989, 2, 0},  // n2040 allOf
-    {kRef, 1, 0, 0},  // n2041 $ref #/$defs/ValueWithUnits
-    {kProperties, 2546, 1, 0},  // n2042 properties: value
-    {kMinimum, 0, 0, 0},  // n2043 minimum
-    {kOneOf, 995, 2, 0},  // n2045 oneOf
-    {kEnum, 993, 2, 0},  // n2046 enum
-    {kType, 32, 0, 0},  // n2047 type
+    {kAllOf, 990, 2, 0},  // n2047 allOf
+    {kRef, 1, 0, 0},  // n2048 $ref #/$defs/ValueWithUnits
+    {kProperties, 2546, 1, 0},  // n2049 properties: value
+    {kMinimum, 0, 0, 0},  // n2050 minimum
+    {kOneOf, 996, 2, 0},  // n2052 oneOf
+    {kEnum, 994, 2, 0},  // n2053 enum
+    {kType, 32, 0, 0},  // n2054 type
     {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kEnum, 997, 2, 0},  // n2048 enum
-    {kType, 16, 0, 0},  // n2049 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 1, 0, 0},  // n2050 $ref #/$defs/ValueWithUnits
-    {kType, 8, 0, 0},  // n2051 type
-    {kItems, 2052, 0, 0},  // items
-    {kRef, 192, 0, 0},  // n2052 $ref #/$defs/DecompositionOrbitalPair
-    {kType, 64, 0, 0},  // n2054 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kEnum, 1002, 3, 0},  // n2055 enum
+    {kEnum, 998, 2, 0},  // n2055 enum
     {kType, 16, 0, 0},  // n2056 type
     {kMinimum, 0, 0, 0},  // minimum
     {kRef, 1, 0, 0},  // n2057 $ref #/$defs/ValueWithUnits
-    {kType, 64, 0, 0},  // n2058 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n2059 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2060 type
-    {kItems, 2061, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2061 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2062 type
-    {kItems, 2063, 0, 0},  // items
+    {kType, 8, 0, 0},  // n2058 type
+    {kItems, 2059, 0, 0},  // items
+    {kRef, 192, 0, 0},  // n2059 $ref #/$defs/DecompositionOrbitalPair
+    {kType, 64, 0, 0},  // n2061 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kEnum, 1003, 3, 0},  // n2062 enum
     {kType, 16, 0, 0},  // n2063 type
-    {kType, 32, 0, 0},  // n2064 type
-    {kType, 32, 0, 0},  // n2065 type
-    {kRef, 114, 0, 0},  // n2067 $ref #/$defs/BlochKpointsPayload
-    {kType, 8, 0, 0},  // n2068 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kRef, 1, 0, 0},  // n2064 $ref #/$defs/ValueWithUnits
+    {kType, 64, 0, 0},  // n2065 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n2066 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2067 type
+    {kItems, 2068, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2068 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2069 type
+    {kItems, 2070, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2070 type
+    {kType, 32, 0, 0},  // n2071 type
+    {kType, 32, 0, 0},  // n2072 type
+    {kRef, 114, 0, 0},  // n2074 $ref #/$defs/BlochKpointsPayload
+    {kType, 8, 0, 0},  // n2075 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 2069, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2069 type
+    {kItems, 2076, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2076 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2070 type
-    {kConst, 295, 0, 0},  // n2071 const "diffraction.powder"
-    {kType, 4, 0, 0},  // n2072 type
+    {kType, 2, 0, 0},  // n2077 type
+    {kConst, 295, 0, 0},  // n2078 const "diffraction.powder"
+    {kType, 4, 0, 0},  // n2079 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1006, 1, 0},  // required: pattern
+    {kRequired, 1007, 1, 0},  // required: pattern
     {kProperties, 2596, 1, 0},  // properties: pattern
-    {kRef, 15, 0, 0},  // n2073 $ref #/$defs/JsonMember
-    {kEnum, 1013, 2, 0},  // n2075 enum
-    {kRef, 196, 0, 0},  // n2076 $ref #/$defs/DiffractionRadiation
-    {kType, 4, 0, 0},  // n2077 type
+    {kRef, 15, 0, 0},  // n2080 $ref #/$defs/JsonMember
+    {kEnum, 1014, 2, 0},  // n2082 enum
+    {kRef, 196, 0, 0},  // n2083 $ref #/$defs/DiffractionRadiation
+    {kType, 4, 0, 0},  // n2084 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2604, 1, 0},  // patternProperties
-    {kRequired, 1015, 1, 0},  // required: quantity
+    {kRequired, 1016, 1, 0},  // required: quantity
     {kProperties, 2606, 2, 0},  // properties: quantity, zero_shift_deg
-    {kEnum, 1016, 3, 0},  // n2079 enum
-    {kType, 16, 0, 0},  // n2080 type
-    {kType, 4, 0, 0},  // n2081 type
+    {kEnum, 1017, 3, 0},  // n2086 enum
+    {kType, 16, 0, 0},  // n2087 type
+    {kType, 4, 0, 0},  // n2088 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2610, 1, 0},  // patternProperties
-    {kRequired, 1019, 1, 0},  // required: convention
+    {kRequired, 1020, 1, 0},  // required: convention
     {kProperties, 2612, 4, 0},  // properties: convention, normalization, normalization_value, background_s...
-    {kAllOf, 1032, 1, 0},  // allOf
-    {kEnum, 1020, 4, 0},  // n2083 enum
-    {kEnum, 1024, 2, 0},  // n2084 enum
-    {kType, 16, 0, 0},  // n2085 type
+    {kAllOf, 1033, 1, 0},  // allOf
+    {kEnum, 1021, 4, 0},  // n2090 enum
+    {kEnum, 1025, 2, 0},  // n2091 enum
+    {kType, 16, 0, 0},  // n2092 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 2, 0, 0},  // n2086 type
-    {kIf, 2088, 2090, 2091},  // n2087 if
-    {kRequired, 1026, 1, 0},  // n2088 required: convention
+    {kType, 2, 0, 0},  // n2093 type
+    {kIf, 2095, 2097, 2098},  // n2094 if
+    {kRequired, 1027, 1, 0},  // n2095 required: convention
     {kProperties, 2620, 1, 0},  // properties: convention
-    {kConst, 171, 0, 0},  // n2089 const "normalized"
-    {kRequired, 1027, 1, 0},  // n2090 required: normalization
-    {kNot, 2092, 0, 0},  // n2091 not
-    {kAnyOf, 1030, 2, 0},  // n2092 anyOf
-    {kRequired, 1028, 1, 0},  // n2093 required: normalization
-    {kRequired, 1029, 1, 0},  // n2094 required: normalization_value
-    {kType, 8, 0, 0},  // n2095 type
+    {kConst, 171, 0, 0},  // n2096 const "normalized"
+    {kRequired, 1028, 1, 0},  // n2097 required: normalization
+    {kNot, 2099, 0, 0},  // n2098 not
+    {kAnyOf, 1031, 2, 0},  // n2099 anyOf
+    {kRequired, 1029, 1, 0},  // n2100 required: normalization
+    {kRequired, 1030, 1, 0},  // n2101 required: normalization_value
+    {kType, 8, 0, 0},  // n2102 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2096, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2096 type
-    {kType, 8, 0, 0},  // n2097 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2098, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2098 type
-    {kType, 8, 0, 0},  // n2099 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2100, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2100 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 4, 0, 0},  // n2101 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 2622, 1, 0},  // patternProperties
-    {kRequired, 1033, 1, 0},  // required: state
-    {kProperties, 2630, 2, 0},  // properties: state, steps
-    {kAllOf, 1050, 1, 0},  // allOf
-    {kEnum, 1034, 2, 0},  // n2103 enum
+    {kItems, 2103, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2103 type
     {kType, 8, 0, 0},  // n2104 type
     {kMinItems, 1, 0, 0},  // minItems
     {kItems, 2105, 0, 0},  // items
-    {kType, 4, 0, 0},  // n2105 type
+    {kType, 16, 0, 0},  // n2105 type
+    {kType, 8, 0, 0},  // n2106 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2107, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2107 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 4, 0, 0},  // n2108 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 2622, 1, 0},  // patternProperties
+    {kRequired, 1034, 1, 0},  // required: state
+    {kProperties, 2630, 2, 0},  // properties: state, steps
+    {kAllOf, 1051, 1, 0},  // allOf
+    {kEnum, 1035, 2, 0},  // n2110 enum
+    {kType, 8, 0, 0},  // n2111 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2112, 0, 0},  // items
+    {kType, 4, 0, 0},  // n2112 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2624, 1, 0},  // patternProperties
-    {kRequired, 1036, 1, 0},  // required: type
+    {kRequired, 1037, 1, 0},  // required: type
     {kProperties, 2626, 2, 0},  // properties: type, description
-    {kEnum, 1037, 10, 0},  // n2107 enum
-    {kType, 32, 0, 0},  // n2108 type
+    {kEnum, 1038, 10, 0},  // n2114 enum
+    {kType, 32, 0, 0},  // n2115 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2110, 2112, 2113},  // n2109 if
-    {kRequired, 1047, 1, 0},  // n2110 required: state
+    {kIf, 2117, 2119, 2120},  // n2116 if
+    {kRequired, 1048, 1, 0},  // n2117 required: state
     {kProperties, 2634, 1, 0},  // properties: state
-    {kConst, 305, 0, 0},  // n2111 const "processed"
-    {kRequired, 1048, 1, 0},  // n2112 required: steps
-    {kNot, 2114, 0, 0},  // n2113 not
-    {kRequired, 1049, 1, 0},  // n2114 required: steps
-    {kRef, 198, 0, 0},  // n2115 $ref #/$defs/DiffractionSource
-    {kRef, 199, 0, 0},  // n2116 $ref #/$defs/DiffractionCalculation
-    {kType, 16, 0, 0},  // n2117 type
+    {kConst, 305, 0, 0},  // n2118 const "processed"
+    {kRequired, 1049, 1, 0},  // n2119 required: steps
+    {kNot, 2121, 0, 0},  // n2120 not
+    {kRequired, 1050, 1, 0},  // n2121 required: steps
+    {kRef, 198, 0, 0},  // n2122 $ref #/$defs/DiffractionSource
+    {kRef, 199, 0, 0},  // n2123 $ref #/$defs/DiffractionCalculation
+    {kType, 16, 0, 0},  // n2124 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kIf, 2119, 2122, 2124},  // n2118 if
-    {kRequired, 1051, 1, 0},  // n2119 required: axis
+    {kIf, 2126, 2129, 2131},  // n2125 if
+    {kRequired, 1052, 1, 0},  // n2126 required: axis
     {kProperties, 2660, 1, 0},  // properties: axis
-    {kRequired, 1052, 1, 0},  // n2120 required: quantity
+    {kRequired, 1053, 1, 0},  // n2127 required: quantity
     {kProperties, 2658, 1, 0},  // properties: quantity
-    {kConst, 298, 0, 0},  // n2121 const "two_theta"
-    {kProperties, 2662, 1, 0},  // n2122 properties: radiation
-    {kRequired, 1053, 1, 0},  // n2123 required: lines
-    {kProperties, 2664, 1, 0},  // n2124 properties: axis
-    {kNot, 2126, 0, 0},  // n2125 not
-    {kRequired, 1054, 1, 0},  // n2126 required: zero_shift_deg
-    {kIf, 2128, 2130, -1},  // n2127 if
-    {kRequired, 1055, 1, 0},  // n2128 required: origin
+    {kConst, 298, 0, 0},  // n2128 const "two_theta"
+    {kProperties, 2662, 1, 0},  // n2129 properties: radiation
+    {kRequired, 1054, 1, 0},  // n2130 required: lines
+    {kProperties, 2664, 1, 0},  // n2131 properties: axis
+    {kNot, 2133, 0, 0},  // n2132 not
+    {kRequired, 1055, 1, 0},  // n2133 required: zero_shift_deg
+    {kIf, 2135, 2137, -1},  // n2134 if
+    {kRequired, 1056, 1, 0},  // n2135 required: origin
     {kProperties, 2666, 1, 0},  // properties: origin
-    {kConst, 296, 0, 0},  // n2129 const "measured"
-    {kRequired, 1056, 1, 0},  // n2130 required: source
-    {kNot, 2131, 0, 0},  // not
-    {kRequired, 1057, 1, 0},  // n2131 required: calculation
-    {kIf, 2133, 2136, -1},  // n2132 if
-    {kRequired, 1058, 1, 0},  // n2133 required: processing
+    {kConst, 296, 0, 0},  // n2136 const "measured"
+    {kRequired, 1057, 1, 0},  // n2137 required: source
+    {kNot, 2138, 0, 0},  // not
+    {kRequired, 1058, 1, 0},  // n2138 required: calculation
+    {kIf, 2140, 2143, -1},  // n2139 if
+    {kRequired, 1059, 1, 0},  // n2140 required: processing
     {kProperties, 2670, 1, 0},  // properties: processing
-    {kRequired, 1059, 1, 0},  // n2134 required: state
+    {kRequired, 1060, 1, 0},  // n2141 required: state
     {kProperties, 2668, 1, 0},  // properties: state
-    {kConst, 304, 0, 0},  // n2135 const "raw"
-    {kProperties, 2676, 1, 0},  // n2136 properties: intensity
-    {kProperties, 2672, 2, 0},  // n2137 properties: background_subtracted, convention
-    {kConst, 315, 0, 0},  // n2138 const false
-    {kEnum, 1060, 3, 0},  // n2139 enum
-    {kEnum, 1067, 3, 0},  // n2141 enum
-    {kType, 8, 0, 0},  // n2142 type
+    {kConst, 304, 0, 0},  // n2142 const "raw"
+    {kProperties, 2676, 1, 0},  // n2143 properties: intensity
+    {kProperties, 2672, 2, 0},  // n2144 properties: background_subtracted, convention
+    {kConst, 315, 0, 0},  // n2145 const false
+    {kEnum, 1061, 3, 0},  // n2146 enum
+    {kEnum, 1068, 3, 0},  // n2148 enum
+    {kType, 8, 0, 0},  // n2149 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2143, 0, 0},  // items
-    {kRef, 197, 0, 0},  // n2143 $ref #/$defs/DiffractionRadiationLine
-    {kEnum, 1070, 3, 0},  // n2144 enum
-    {kType, 16, 0, 0},  // n2145 type
+    {kItems, 2150, 0, 0},  // items
+    {kRef, 197, 0, 0},  // n2150 $ref #/$defs/DiffractionRadiationLine
+    {kEnum, 1071, 3, 0},  // n2151 enum
+    {kType, 16, 0, 0},  // n2152 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 3, 0, 0},  // maximum
-    {kType, 32, 0, 0},  // n2146 type
+    {kType, 32, 0, 0},  // n2153 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n2148 type
+    {kType, 16, 0, 0},  // n2155 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2149 type
+    {kType, 16, 0, 0},  // n2156 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 32, 0, 0},  // n2150 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kRequired, 1074, 1, 0},  // n2152 required: doi
-    {kRequired, 1075, 1, 0},  // n2153 required: dataset
-    {kRequired, 1076, 1, 0},  // n2154 required: citation
-    {kRequired, 1077, 1, 0},  // n2155 required: description
-    {kType, 32, 0, 0},  // n2156 type
-    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
     {kType, 32, 0, 0},  // n2157 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2158 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2159 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2160 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 2, 0, 0},  // n2161 type
-    {kType, 32, 0, 0},  // n2162 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kRequired, 1075, 1, 0},  // n2159 required: doi
+    {kRequired, 1076, 1, 0},  // n2160 required: dataset
+    {kRequired, 1077, 1, 0},  // n2161 required: citation
+    {kRequired, 1078, 1, 0},  // n2162 required: description
     {kType, 32, 0, 0},  // n2163 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
     {kType, 32, 0, 0},  // n2164 type
-    {kPattern, 23, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$
-    {kEnum, 1082, 2, 0},  // n2166 enum
-    {kType, 4, 0, 0},  // n2167 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 2720, 1, 0},  // patternProperties
-    {kRequired, 1084, 1, 0},  // required: source
-    {kProperties, 2722, 3, 0},  // properties: source, doi, charge_state
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2165 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2166 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2167 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 2, 0, 0},  // n2168 type
     {kType, 32, 0, 0},  // n2169 type
     {kMinLength, 1, 0, 0},  // minLength
     {kType, 32, 0, 0},  // n2170 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2171 type
+    {kPattern, 23, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$
+    {kEnum, 1083, 2, 0},  // n2173 enum
+    {kType, 4, 0, 0},  // n2174 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 2720, 1, 0},  // patternProperties
+    {kRequired, 1085, 1, 0},  // required: source
+    {kProperties, 2722, 3, 0},  // properties: source, doi, charge_state
+    {kType, 32, 0, 0},  // n2176 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2177 type
     {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
-    {kEnum, 1085, 3, 0},  // n2171 enum
-    {kEnum, 1088, 2, 0},  // n2172 enum
-    {kEnum, 1090, 3, 0},  // n2173 enum
-    {kType, 16, 0, 0},  // n2174 type
+    {kEnum, 1086, 3, 0},  // n2178 enum
+    {kEnum, 1089, 2, 0},  // n2179 enum
+    {kEnum, 1091, 3, 0},  // n2180 enum
+    {kType, 16, 0, 0},  // n2181 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 1093, 2, 0},  // n2175 enum
-    {kEnum, 1095, 2, 0},  // n2176 enum
-    {kType, 4, 0, 0},  // n2177 type
+    {kEnum, 1094, 2, 0},  // n2182 enum
+    {kEnum, 1096, 2, 0},  // n2183 enum
+    {kType, 4, 0, 0},  // n2184 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2728, 1, 0},  // patternProperties
-    {kRequired, 1097, 1, 0},  // required: function
+    {kRequired, 1098, 1, 0},  // required: function
     {kProperties, 2738, 4, 0},  // properties: function, eta, fwhm_deg, caglioti
-    {kNot, 2187, 0, 0},  // not
-    {kEnum, 1098, 6, 0},  // n2179 enum
-    {kType, 16, 0, 0},  // n2180 type
+    {kNot, 2194, 0, 0},  // not
+    {kEnum, 1099, 6, 0},  // n2186 enum
+    {kType, 16, 0, 0},  // n2187 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kType, 16, 0, 0},  // n2181 type
+    {kType, 16, 0, 0},  // n2188 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 4, 0, 0},  // n2182 type
+    {kType, 4, 0, 0},  // n2189 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2730, 1, 0},  // patternProperties
-    {kRequired, 1104, 3, 0},  // required: u, v, w
+    {kRequired, 1105, 3, 0},  // required: u, v, w
     {kProperties, 2732, 3, 0},  // properties: u, v, w
-    {kType, 16, 0, 0},  // n2184 type
-    {kType, 16, 0, 0},  // n2185 type
-    {kType, 16, 0, 0},  // n2186 type
-    {kRequired, 1107, 2, 0},  // n2187 required: fwhm_deg, caglioti
-    {kType, 4, 0, 0},  // n2188 type
+    {kType, 16, 0, 0},  // n2191 type
+    {kType, 16, 0, 0},  // n2192 type
+    {kType, 16, 0, 0},  // n2193 type
+    {kRequired, 1108, 2, 0},  // n2194 required: fwhm_deg, caglioti
+    {kType, 4, 0, 0},  // n2195 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2746, 1, 0},  // patternProperties
     {kProperties, 2748, 4, 0},  // properties: absorption, preferred_orientation, extinction, description
-    {kEnum, 1109, 2, 0},  // n2190 enum
-    {kEnum, 1111, 2, 0},  // n2191 enum
-    {kEnum, 1113, 2, 0},  // n2192 enum
-    {kType, 32, 0, 0},  // n2193 type
+    {kEnum, 1110, 2, 0},  // n2197 enum
+    {kEnum, 1112, 2, 0},  // n2198 enum
+    {kEnum, 1114, 2, 0},  // n2199 enum
+    {kType, 32, 0, 0},  // n2200 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2195, 2197, 2198},  // n2194 if
-    {kRequired, 1115, 1, 0},  // n2195 required: displacement
+    {kIf, 2202, 2204, 2205},  // n2201 if
+    {kRequired, 1116, 1, 0},  // n2202 required: displacement
     {kProperties, 2774, 1, 0},  // properties: displacement
-    {kConst, 329, 0, 0},  // n2196 const "overall"
-    {kRequired, 1116, 1, 0},  // n2197 required: b_overall_angstrom2
-    {kNot, 2199, 0, 0},  // n2198 not
-    {kRequired, 1117, 1, 0},  // n2199 required: b_overall_angstrom2
-    {kConst, 331, 0, 0},  // n2200 const "diffraction.reflections"
-    {kType, 4, 0, 0},  // n2201 type
+    {kConst, 329, 0, 0},  // n2203 const "overall"
+    {kRequired, 1117, 1, 0},  // n2204 required: b_overall_angstrom2
+    {kNot, 2206, 0, 0},  // n2205 not
+    {kRequired, 1118, 1, 0},  // n2206 required: b_overall_angstrom2
+    {kConst, 331, 0, 0},  // n2207 const "diffraction.reflections"
+    {kType, 4, 0, 0},  // n2208 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1119, 1, 0},  // required: reflections
+    {kRequired, 1120, 1, 0},  // required: reflections
     {kProperties, 2776, 1, 0},  // properties: reflections
-    {kRef, 15, 0, 0},  // n2202 $ref #/$defs/JsonMember
-    {kType, 4, 0, 0},  // n2204 type
+    {kRef, 15, 0, 0},  // n2209 $ref #/$defs/JsonMember
+    {kType, 4, 0, 0},  // n2211 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 2784, 1, 0},  // patternProperties
-    {kRequired, 1127, 1, 0},  // required: cell
+    {kRequired, 1128, 1, 0},  // required: cell
     {kProperties, 2786, 3, 0},  // properties: cell, transformation, label
-    {kAllOf, 1133, 1, 0},  // allOf
-    {kEnum, 1128, 2, 0},  // n2206 enum
-    {kRef, 174, 0, 0},  // n2207 $ref #/$defs/Matrix3x3
-    {kType, 32, 0, 0},  // n2208 type
+    {kAllOf, 1134, 1, 0},  // allOf
+    {kEnum, 1129, 2, 0},  // n2213 enum
+    {kRef, 174, 0, 0},  // n2214 $ref #/$defs/Matrix3x3
+    {kType, 32, 0, 0},  // n2215 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2210, 2212, 2213},  // n2209 if
-    {kRequired, 1130, 1, 0},  // n2210 required: cell
+    {kIf, 2217, 2219, 2220},  // n2216 if
+    {kRequired, 1131, 1, 0},  // n2217 required: cell
     {kProperties, 2792, 1, 0},  // properties: cell
-    {kConst, 332, 0, 0},  // n2211 const "transformed"
-    {kRequired, 1131, 1, 0},  // n2212 required: transformation
-    {kNot, 2214, 0, 0},  // n2213 not
-    {kRequired, 1132, 1, 0},  // n2214 required: transformation
-    {kRef, 196, 0, 0},  // n2215 $ref #/$defs/DiffractionRadiation
-    {kRef, 199, 0, 0},  // n2216 $ref #/$defs/DiffractionCalculation
-    {kType, 16, 0, 0},  // n2217 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2218 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n2219 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2220, 0, 0},  // items
-    {kRef, 202, 0, 0},  // n2220 $ref #/$defs/DiffractionReflection
-    {kType, 8, 0, 0},  // n2222 type
-    {kMinItems, 3, 0, 0},  // minItems
-    {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 2223, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2223 type
+    {kConst, 332, 0, 0},  // n2218 const "transformed"
+    {kRequired, 1132, 1, 0},  // n2219 required: transformation
+    {kNot, 2221, 0, 0},  // n2220 not
+    {kRequired, 1133, 1, 0},  // n2221 required: transformation
+    {kRef, 196, 0, 0},  // n2222 $ref #/$defs/DiffractionRadiation
+    {kRef, 199, 0, 0},  // n2223 $ref #/$defs/DiffractionCalculation
     {kType, 16, 0, 0},  // n2224 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n2225 type
+    {kType, 16, 0, 0},  // n2225 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 8, 0, 0},  // n2226 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2226, 0, 0},  // items
-    {kType, 17, 0, 0},  // n2226 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 3, 0, 0},  // maximum
-    {kType, 64, 0, 0},  // n2227 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2228 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2229, 0, 0},  // items
+    {kItems, 2227, 0, 0},  // items
+    {kRef, 202, 0, 0},  // n2227 $ref #/$defs/DiffractionReflection
     {kType, 8, 0, 0},  // n2229 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
     {kItems, 2230, 0, 0},  // items
     {kType, 64, 0, 0},  // n2230 type
     {kType, 16, 0, 0},  // n2231 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 8, 0, 0},  // n2232 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2233, 0, 0},  // items
+    {kType, 17, 0, 0},  // n2233 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2232 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2233 type
-    {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 3, 0, 0},  // maximum
     {kType, 64, 0, 0},  // n2234 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2235 type
-    {kConst, 333, 0, 0},  // n2236 const "pores.summary"
-    {kType, 4, 0, 0},  // n2237 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1136, 1, 0},  // required: summary
-    {kProperties, 2828, 1, 0},  // properties: summary
-    {kRef, 15, 0, 0},  // n2238 $ref #/$defs/JsonMember
-    {kRequired, 1144, 1, 0},  // n2240 required: diameters
-    {kRequired, 1145, 1, 0},  // n2241 required: volumes
-    {kRequired, 1146, 1, 0},  // n2242 required: surface_areas
-    {kRef, 9, 0, 0},  // n2243 $ref #/$defs/Sha256Hex
-    {kRef, 205, 0, 0},  // n2244 $ref #/$defs/PoreProbe
-    {kRef, 206, 0, 0},  // n2245 $ref #/$defs/PoreRadii
-    {kRef, 208, 0, 0},  // n2246 $ref #/$defs/PoreMethod
-    {kType, 16, 0, 0},  // n2247 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 4, 0, 0},  // n2248 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 2836, 1, 0},  // patternProperties
-    {kAnyOf, 1153, 3, 0},  // anyOf
-    {kProperties, 2838, 4, 0},  // properties: largest_included_angstrom, largest_free_angstrom, largest_in...
-    {kRequired, 1150, 1, 0},  // n2250 required: largest_included_angstrom
-    {kRequired, 1151, 1, 0},  // n2251 required: largest_free_angstrom
-    {kRequired, 1152, 1, 0},  // n2252 required: largest_included_along_free_path_angstrom
-    {kType, 16, 0, 0},  // n2253 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2254 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2255 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2256 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2257 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2235 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2258, 0, 0},  // items
-    {kRef, 209, 0, 0},  // n2258 $ref #/$defs/PoreVolume
-    {kType, 8, 0, 0},  // n2259 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2260, 0, 0},  // items
-    {kRef, 210, 0, 0},  // n2260 $ref #/$defs/PoreSurfaceArea
-    {kType, 16, 0, 0},  // n2262 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n2263 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kRequired, 1157, 1, 0},  // n2265 required: set
-    {kRequired, 1158, 1, 0},  // n2266 required: table
-    {kType, 32, 0, 0},  // n2267 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2268 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2269 type
-    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
-    {kType, 8, 0, 0},  // n2270 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2271, 0, 0},  // items
-    {kRef, 207, 0, 0},  // n2271 $ref #/$defs/PoreRadius
-    {kType, 32, 0, 0},  // n2273 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n2274 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 1164, 3, 0},  // n2276 enum
-    {kType, 16, 0, 0},  // n2277 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n2278 type
+    {kItems, 2236, 0, 0},  // items
+    {kType, 8, 0, 0},  // n2236 type
     {kMinItems, 3, 0, 0},  // minItems
     {kMaxItems, 3, 0, 0},  // maxItems
-    {kItems, 2279, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2279 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n2280 type
-    {kMinimum, 2, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2281 type
-    {kType, 32, 0, 0},  // n2282 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2283 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2285, 2287, -1},  // n2284 if
-    {kRequired, 1167, 1, 0},  // n2285 required: type
-    {kProperties, 2900, 1, 0},  // properties: type
-    {kConst, 334, 0, 0},  // n2286 const "grid"
-    {kRequired, 1168, 1, 0},  // n2287 required: resolution_angstrom
-    {kIf, 2289, 2291, -1},  // n2288 if
-    {kRequired, 1169, 1, 0},  // n2289 required: type
-    {kProperties, 2902, 1, 0},  // properties: type
-    {kConst, 336, 0, 0},  // n2290 const "monte_carlo"
-    {kRequired, 1170, 1, 0},  // n2291 required: samples
-    {kEnum, 1177, 3, 0},  // n2293 enum
-    {kEnum, 1180, 3, 0},  // n2294 enum
-    {kType, 16, 0, 0},  // n2295 type
+    {kItems, 2237, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2237 type
+    {kType, 16, 0, 0},  // n2238 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2296 type
+    {kType, 16, 0, 0},  // n2239 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 2, 0, 0},  // maximum
-    {kType, 16, 0, 0},  // n2297 type
+    {kType, 16, 0, 0},  // n2240 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2298 type
+    {kType, 64, 0, 0},  // n2241 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2299 type
+    {kType, 2, 0, 0},  // n2242 type
+    {kConst, 333, 0, 0},  // n2243 const "pores.summary"
+    {kType, 4, 0, 0},  // n2244 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 1137, 1, 0},  // required: summary
+    {kProperties, 2828, 1, 0},  // properties: summary
+    {kRef, 15, 0, 0},  // n2245 $ref #/$defs/JsonMember
+    {kRequired, 1145, 1, 0},  // n2247 required: diameters
+    {kRequired, 1146, 1, 0},  // n2248 required: volumes
+    {kRequired, 1147, 1, 0},  // n2249 required: surface_areas
+    {kRef, 9, 0, 0},  // n2250 $ref #/$defs/Sha256Hex
+    {kRef, 205, 0, 0},  // n2251 $ref #/$defs/PoreProbe
+    {kRef, 206, 0, 0},  // n2252 $ref #/$defs/PoreRadii
+    {kRef, 208, 0, 0},  // n2253 $ref #/$defs/PoreMethod
+    {kType, 16, 0, 0},  // n2254 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kEnum, 1187, 2, 0},  // n2301 enum
-    {kEnum, 1189, 3, 0},  // n2302 enum
+    {kType, 4, 0, 0},  // n2255 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 2836, 1, 0},  // patternProperties
+    {kAnyOf, 1154, 3, 0},  // anyOf
+    {kProperties, 2838, 4, 0},  // properties: largest_included_angstrom, largest_free_angstrom, largest_in...
+    {kRequired, 1151, 1, 0},  // n2257 required: largest_included_angstrom
+    {kRequired, 1152, 1, 0},  // n2258 required: largest_free_angstrom
+    {kRequired, 1153, 1, 0},  // n2259 required: largest_included_along_free_path_angstrom
+    {kType, 16, 0, 0},  // n2260 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2261 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2262 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2263 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2264 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2265, 0, 0},  // items
+    {kRef, 209, 0, 0},  // n2265 $ref #/$defs/PoreVolume
+    {kType, 8, 0, 0},  // n2266 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2267, 0, 0},  // items
+    {kRef, 210, 0, 0},  // n2267 $ref #/$defs/PoreSurfaceArea
+    {kType, 16, 0, 0},  // n2269 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n2270 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRequired, 1158, 1, 0},  // n2272 required: set
+    {kRequired, 1159, 1, 0},  // n2273 required: table
+    {kType, 32, 0, 0},  // n2274 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2275 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2276 type
+    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
+    {kType, 8, 0, 0},  // n2277 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2278, 0, 0},  // items
+    {kRef, 207, 0, 0},  // n2278 $ref #/$defs/PoreRadius
+    {kType, 32, 0, 0},  // n2280 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 16, 0, 0},  // n2281 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kEnum, 1165, 3, 0},  // n2283 enum
+    {kType, 16, 0, 0},  // n2284 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 8, 0, 0},  // n2285 type
+    {kMinItems, 3, 0, 0},  // minItems
+    {kMaxItems, 3, 0, 0},  // maxItems
+    {kItems, 2286, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2286 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 64, 0, 0},  // n2287 type
+    {kMinimum, 2, 0, 0},  // minimum
+    {kType, 2, 0, 0},  // n2288 type
+    {kType, 32, 0, 0},  // n2289 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2290 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kIf, 2292, 2294, -1},  // n2291 if
+    {kRequired, 1168, 1, 0},  // n2292 required: type
+    {kProperties, 2900, 1, 0},  // properties: type
+    {kConst, 334, 0, 0},  // n2293 const "grid"
+    {kRequired, 1169, 1, 0},  // n2294 required: resolution_angstrom
+    {kIf, 2296, 2298, -1},  // n2295 if
+    {kRequired, 1170, 1, 0},  // n2296 required: type
+    {kProperties, 2902, 1, 0},  // properties: type
+    {kConst, 336, 0, 0},  // n2297 const "monte_carlo"
+    {kRequired, 1171, 1, 0},  // n2298 required: samples
+    {kEnum, 1178, 3, 0},  // n2300 enum
+    {kEnum, 1181, 3, 0},  // n2301 enum
+    {kType, 16, 0, 0},  // n2302 type
+    {kMinimum, 0, 0, 0},  // minimum
     {kType, 16, 0, 0},  // n2303 type
     {kMinimum, 0, 0, 0},  // minimum
+    {kMaximum, 2, 0, 0},  // maximum
     {kType, 16, 0, 0},  // n2304 type
     {kMinimum, 0, 0, 0},  // minimum
     {kType, 16, 0, 0},  // n2305 type
     {kMinimum, 0, 0, 0},  // minimum
     {kType, 16, 0, 0},  // n2306 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2307 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kConst, 344, 0, 0},  // n2308 const "pores.network"
-    {kType, 4, 0, 0},  // n2309 type
+    {kEnum, 1188, 2, 0},  // n2308 enum
+    {kEnum, 1190, 3, 0},  // n2309 enum
+    {kType, 16, 0, 0},  // n2310 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2311 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2312 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2313 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2314 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kConst, 344, 0, 0},  // n2315 const "pores.network"
+    {kType, 4, 0, 0},  // n2316 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1192, 1, 0},  // required: network
+    {kRequired, 1193, 1, 0},  // required: network
     {kProperties, 2936, 1, 0},  // properties: network
-    {kRef, 15, 0, 0},  // n2310 $ref #/$defs/JsonMember
-    {kRef, 9, 0, 0},  // n2312 $ref #/$defs/Sha256Hex
-    {kRef, 205, 0, 0},  // n2313 $ref #/$defs/PoreProbe
-    {kRef, 206, 0, 0},  // n2314 $ref #/$defs/PoreRadii
-    {kRef, 208, 0, 0},  // n2315 $ref #/$defs/PoreMethod
-    {kType, 8, 0, 0},  // n2316 type
+    {kRef, 15, 0, 0},  // n2317 $ref #/$defs/JsonMember
+    {kRef, 9, 0, 0},  // n2319 $ref #/$defs/Sha256Hex
+    {kRef, 205, 0, 0},  // n2320 $ref #/$defs/PoreProbe
+    {kRef, 206, 0, 0},  // n2321 $ref #/$defs/PoreRadii
+    {kRef, 208, 0, 0},  // n2322 $ref #/$defs/PoreMethod
+    {kType, 8, 0, 0},  // n2323 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2317, 0, 0},  // items
-    {kRef, 213, 0, 0},  // n2317 $ref #/$defs/PoreNode
-    {kType, 8, 0, 0},  // n2318 type
-    {kItems, 2319, 0, 0},  // items
-    {kRef, 214, 0, 0},  // n2319 $ref #/$defs/PoreEdge
-    {kType, 8, 0, 0},  // n2320 type
+    {kItems, 2324, 0, 0},  // items
+    {kRef, 213, 0, 0},  // n2324 $ref #/$defs/PoreNode
+    {kType, 8, 0, 0},  // n2325 type
+    {kItems, 2326, 0, 0},  // items
+    {kRef, 214, 0, 0},  // n2326 $ref #/$defs/PoreEdge
+    {kType, 8, 0, 0},  // n2327 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2321, 0, 0},  // items
-    {kRef, 215, 0, 0},  // n2321 $ref #/$defs/PoreSystem
-    {kRef, 5, 0, 0},  // n2323 $ref #/$defs/Vec3
-    {kType, 16, 0, 0},  // n2324 type
+    {kItems, 2328, 0, 0},  // items
+    {kRef, 215, 0, 0},  // n2328 $ref #/$defs/PoreSystem
+    {kRef, 5, 0, 0},  // n2330 $ref #/$defs/Vec3
+    {kType, 16, 0, 0},  // n2331 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 64, 0, 0},  // n2325 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n2326 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kRequired, 1206, 1, 0},  // n2328 required: window_diameter_angstrom
-    {kRequired, 1207, 1, 0},  // n2329 required: unresolved
-    {kProperties, 2970, 1, 0},  // properties: unresolved
-    {kConst, 92, 0, 0},  // n2330 const true
-    {kType, 8, 0, 0},  // n2331 type
-    {kMinItems, 2, 0, 0},  // minItems
-    {kMaxItems, 2, 0, 0},  // maxItems
-    {kItems, 2332, 0, 0},  // items
     {kType, 64, 0, 0},  // n2332 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 6, 0, 0},  // n2333 $ref #/$defs/LatticeImage
-    {kType, 16, 0, 0},  // n2334 type
+    {kType, 32, 0, 0},  // n2333 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRequired, 1207, 1, 0},  // n2335 required: window_diameter_angstrom
+    {kRequired, 1208, 1, 0},  // n2336 required: unresolved
+    {kProperties, 2970, 1, 0},  // properties: unresolved
+    {kConst, 92, 0, 0},  // n2337 const true
+    {kType, 8, 0, 0},  // n2338 type
+    {kMinItems, 2, 0, 0},  // minItems
+    {kMaxItems, 2, 0, 0},  // maxItems
+    {kItems, 2339, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2339 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 5, 0, 0},  // n2335 $ref #/$defs/Vec3
-    {kType, 2, 0, 0},  // n2336 type
-    {kType, 64, 0, 0},  // n2338 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kMaximum, 1, 0, 0},  // maximum
-    {kType, 8, 0, 0},  // n2339 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2340, 0, 0},  // items
     {kRef, 6, 0, 0},  // n2340 $ref #/$defs/LatticeImage
     {kType, 16, 0, 0},  // n2341 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2342 type
+    {kRef, 5, 0, 0},  // n2342 $ref #/$defs/Vec3
+    {kType, 2, 0, 0},  // n2343 type
+    {kType, 64, 0, 0},  // n2345 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 32, 0, 0},  // n2343 type
+    {kMaximum, 1, 0, 0},  // maximum
+    {kType, 8, 0, 0},  // n2346 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2347, 0, 0},  // items
+    {kRef, 6, 0, 0},  // n2347 $ref #/$defs/LatticeImage
+    {kType, 16, 0, 0},  // n2348 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2349 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 32, 0, 0},  // n2350 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kConst, 345, 0, 0},  // n2344 const "pores.size_distribution"
-    {kType, 4, 0, 0},  // n2345 type
+    {kConst, 345, 0, 0},  // n2351 const "pores.size_distribution"
+    {kType, 4, 0, 0},  // n2352 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1211, 1, 0},  // required: distribution
+    {kRequired, 1212, 1, 0},  // required: distribution
     {kProperties, 2994, 1, 0},  // properties: distribution
-    {kRef, 15, 0, 0},  // n2346 $ref #/$defs/JsonMember
-    {kRef, 9, 0, 0},  // n2348 $ref #/$defs/Sha256Hex
-    {kRef, 205, 0, 0},  // n2349 $ref #/$defs/PoreProbe
-    {kRef, 206, 0, 0},  // n2350 $ref #/$defs/PoreRadii
-    {kRef, 208, 0, 0},  // n2351 $ref #/$defs/PoreMethod
-    {kEnum, 1223, 3, 0},  // n2352 enum
-    {kEnum, 1226, 3, 0},  // n2353 enum
-    {kType, 16, 0, 0},  // n2354 type
+    {kRef, 15, 0, 0},  // n2353 $ref #/$defs/JsonMember
+    {kRef, 9, 0, 0},  // n2355 $ref #/$defs/Sha256Hex
+    {kRef, 205, 0, 0},  // n2356 $ref #/$defs/PoreProbe
+    {kRef, 206, 0, 0},  // n2357 $ref #/$defs/PoreRadii
+    {kRef, 208, 0, 0},  // n2358 $ref #/$defs/PoreMethod
+    {kEnum, 1224, 3, 0},  // n2359 enum
+    {kEnum, 1227, 3, 0},  // n2360 enum
+    {kType, 16, 0, 0},  // n2361 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n2355 type
+    {kType, 8, 0, 0},  // n2362 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2356, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2356 type
+    {kItems, 2363, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2363 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2357 type
+    {kType, 8, 0, 0},  // n2364 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2358, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2358 type
+    {kItems, 2365, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2365 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kIf, 2360, 2362, 2363},  // n2359 if
-    {kRequired, 1229, 1, 0},  // n2360 required: convention
+    {kIf, 2367, 2369, 2370},  // n2366 if
+    {kRequired, 1230, 1, 0},  // n2367 required: convention
     {kProperties, 3020, 1, 0},  // properties: convention
-    {kConst, 166, 0, 0},  // n2361 const "histogram"
-    {kRequired, 1230, 1, 0},  // n2362 required: bin_width_angstrom
-    {kNot, 2364, 0, 0},  // n2363 not
-    {kRequired, 1231, 1, 0},  // n2364 required: bin_width_angstrom
-    {kConst, 351, 0, 0},  // n2365 const "electrochemistry.series"
-    {kType, 4, 0, 0},  // n2366 type
+    {kConst, 166, 0, 0},  // n2368 const "histogram"
+    {kRequired, 1231, 1, 0},  // n2369 required: bin_width_angstrom
+    {kNot, 2371, 0, 0},  // n2370 not
+    {kRequired, 1232, 1, 0},  // n2371 required: bin_width_angstrom
+    {kConst, 351, 0, 0},  // n2372 const "electrochemistry.series"
+    {kType, 4, 0, 0},  // n2373 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1233, 1, 0},  // required: series
+    {kRequired, 1234, 1, 0},  // required: series
     {kProperties, 3022, 1, 0},  // properties: series
-    {kRef, 15, 0, 0},  // n2367 $ref #/$defs/JsonMember
-    {kEnum, 1239, 2, 0},  // n2369 enum
-    {kEnum, 1241, 7, 0},  // n2370 enum
-    {kType, 32, 0, 0},  // n2371 type
+    {kRef, 15, 0, 0},  // n2374 $ref #/$defs/JsonMember
+    {kEnum, 1240, 2, 0},  // n2376 enum
+    {kEnum, 1242, 7, 0},  // n2377 enum
+    {kType, 32, 0, 0},  // n2378 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 4, 0, 0},  // n2372 type
+    {kType, 4, 0, 0},  // n2379 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3030, 1, 0},  // patternProperties
-    {kRequired, 1248, 1, 0},  // required: quantity
+    {kRequired, 1249, 1, 0},  // required: quantity
     {kProperties, 3032, 2, 0},  // properties: quantity, species
-    {kAllOf, 1258, 1, 0},  // allOf
-    {kEnum, 1249, 6, 0},  // n2374 enum
-    {kType, 32, 0, 0},  // n2375 type
+    {kAllOf, 1259, 1, 0},  // allOf
+    {kEnum, 1250, 6, 0},  // n2381 enum
+    {kType, 32, 0, 0},  // n2382 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2377, 2379, 2380},  // n2376 if
-    {kRequired, 1255, 1, 0},  // n2377 required: quantity
+    {kIf, 2384, 2386, 2387},  // n2383 if
+    {kRequired, 1256, 1, 0},  // n2384 required: quantity
     {kProperties, 3036, 1, 0},  // properties: quantity
-    {kConst, 361, 0, 0},  // n2378 const "concentration"
-    {kRequired, 1256, 1, 0},  // n2379 required: species
-    {kNot, 2381, 0, 0},  // n2380 not
-    {kRequired, 1257, 1, 0},  // n2381 required: species
-    {kType, 4, 0, 0},  // n2382 type
+    {kConst, 361, 0, 0},  // n2385 const "concentration"
+    {kRequired, 1257, 1, 0},  // n2386 required: species
+    {kNot, 2388, 0, 0},  // n2387 not
+    {kRequired, 1258, 1, 0},  // n2388 required: species
+    {kType, 4, 0, 0},  // n2389 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3038, 1, 0},  // patternProperties
-    {kRequired, 1259, 1, 0},  // required: quantity
+    {kRequired, 1260, 1, 0},  // required: quantity
     {kProperties, 3040, 5, 0},  // properties: quantity, sign_convention, potential_kind, definition, norma...
-    {kAllOf, 1299, 4, 0},  // allOf
-    {kEnum, 1260, 7, 0},  // n2384 enum
-    {kEnum, 1267, 2, 0},  // n2385 enum
-    {kEnum, 1269, 6, 0},  // n2386 enum
-    {kType, 32, 0, 0},  // n2387 type
+    {kAllOf, 1300, 4, 0},  // allOf
+    {kEnum, 1261, 7, 0},  // n2391 enum
+    {kEnum, 1268, 2, 0},  // n2392 enum
+    {kEnum, 1270, 6, 0},  // n2393 enum
+    {kType, 32, 0, 0},  // n2394 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 227, 0, 0},  // n2388 $ref #/$defs/ElectrochemistryNormalization
-    {kIf, 2390, 2392, 2393},  // n2389 if
-    {kRequired, 1275, 1, 0},  // n2390 required: quantity
+    {kRef, 227, 0, 0},  // n2395 $ref #/$defs/ElectrochemistryNormalization
+    {kIf, 2397, 2399, 2400},  // n2396 if
+    {kRequired, 1276, 1, 0},  // n2397 required: quantity
     {kProperties, 3050, 1, 0},  // properties: quantity
-    {kConst, 358, 0, 0},  // n2391 const "potential"
-    {kRequired, 1276, 1, 0},  // n2392 required: potential_kind
-    {kNot, 2394, 0, 0},  // n2393 not
-    {kRequired, 1277, 1, 0},  // n2394 required: potential_kind
-    {kIf, 2396, 2398, -1},  // n2395 if
-    {kRequired, 1278, 1, 0},  // n2396 required: potential_kind
+    {kConst, 358, 0, 0},  // n2398 const "potential"
+    {kRequired, 1277, 1, 0},  // n2399 required: potential_kind
+    {kNot, 2401, 0, 0},  // n2400 not
+    {kRequired, 1278, 1, 0},  // n2401 required: potential_kind
+    {kIf, 2403, 2405, -1},  // n2402 if
+    {kRequired, 1279, 1, 0},  // n2403 required: potential_kind
     {kProperties, 3052, 1, 0},  // properties: potential_kind
-    {kEnum, 1279, 2, 0},  // n2397 enum
-    {kRequired, 1281, 1, 0},  // n2398 required: definition
-    {kIf, 2400, 2402, 2403},  // n2399 if
-    {kRequired, 1282, 1, 0},  // n2400 required: quantity
+    {kEnum, 1280, 2, 0},  // n2404 enum
+    {kRequired, 1282, 1, 0},  // n2405 required: definition
+    {kIf, 2407, 2409, 2410},  // n2406 if
+    {kRequired, 1283, 1, 0},  // n2407 required: quantity
     {kProperties, 3054, 1, 0},  // properties: quantity
-    {kEnum, 1283, 3, 0},  // n2401 enum
-    {kRequired, 1286, 1, 0},  // n2402 required: sign_convention
-    {kNot, 2404, 0, 0},  // n2403 not
-    {kRequired, 1287, 1, 0},  // n2404 required: sign_convention
-    {kIf, 2406, 2408, 2411},  // n2405 if
-    {kRequired, 1288, 1, 0},  // n2406 required: quantity
+    {kEnum, 1284, 3, 0},  // n2408 enum
+    {kRequired, 1287, 1, 0},  // n2409 required: sign_convention
+    {kNot, 2411, 0, 0},  // n2410 not
+    {kRequired, 1288, 1, 0},  // n2411 required: sign_convention
+    {kIf, 2413, 2415, 2418},  // n2412 if
+    {kRequired, 1289, 1, 0},  // n2413 required: quantity
     {kProperties, 3056, 1, 0},  // properties: quantity
-    {kEnum, 1289, 2, 0},  // n2407 enum
-    {kProperties, 3060, 1, 0},  // n2408 properties: normalization
-    {kRequired, 1293, 1, 0},  // required: normalization
-    {kProperties, 3058, 1, 0},  // n2409 properties: basis
-    {kEnum, 1291, 2, 0},  // n2410 enum
-    {kIf, 2412, 2414, 2417},  // n2411 if
-    {kRequired, 1294, 1, 0},  // n2412 required: quantity
+    {kEnum, 1290, 2, 0},  // n2414 enum
+    {kProperties, 3060, 1, 0},  // n2415 properties: normalization
+    {kRequired, 1294, 1, 0},  // required: normalization
+    {kProperties, 3058, 1, 0},  // n2416 properties: basis
+    {kEnum, 1292, 2, 0},  // n2417 enum
+    {kIf, 2419, 2421, 2424},  // n2418 if
+    {kRequired, 1295, 1, 0},  // n2419 required: quantity
     {kProperties, 3062, 1, 0},  // properties: quantity
-    {kEnum, 1295, 2, 0},  // n2413 enum
-    {kProperties, 3066, 1, 0},  // n2414 properties: normalization
-    {kRequired, 1297, 1, 0},  // required: normalization
-    {kProperties, 3064, 1, 0},  // n2415 properties: basis
-    {kConst, 377, 0, 0},  // n2416 const "mass"
-    {kNot, 2418, 0, 0},  // n2417 not
-    {kRequired, 1298, 1, 0},  // n2418 required: normalization
-    {kType, 8, 0, 0},  // n2419 type
+    {kEnum, 1296, 2, 0},  // n2420 enum
+    {kProperties, 3066, 1, 0},  // n2421 properties: normalization
+    {kRequired, 1298, 1, 0},  // required: normalization
+    {kProperties, 3064, 1, 0},  // n2422 properties: basis
+    {kConst, 377, 0, 0},  // n2423 const "mass"
+    {kNot, 2425, 0, 0},  // n2424 not
+    {kRequired, 1299, 1, 0},  // n2425 required: normalization
+    {kType, 8, 0, 0},  // n2426 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2420, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2420 type
-    {kType, 8, 0, 0},  // n2421 type
+    {kItems, 2427, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2427 type
+    {kType, 8, 0, 0},  // n2428 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2422, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2422 type
-    {kType, 8, 0, 0},  // n2423 type
+    {kItems, 2429, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2429 type
+    {kType, 8, 0, 0},  // n2430 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2424, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2424 type
+    {kItems, 2431, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2431 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 222, 0, 0},  // n2425 $ref #/$defs/ElectrochemistryReference
-    {kRef, 223, 0, 0},  // n2426 $ref #/$defs/ElectrochemistryConditions
-    {kType, 4, 0, 0},  // n2427 type
+    {kRef, 222, 0, 0},  // n2432 $ref #/$defs/ElectrochemistryReference
+    {kRef, 223, 0, 0},  // n2433 $ref #/$defs/ElectrochemistryConditions
+    {kType, 4, 0, 0},  // n2434 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3068, 1, 0},  // patternProperties
     {kProperties, 3078, 7, 0},  // properties: scan_rate_v_per_s, frequency_hz, amplitude_v, step_potential...
-    {kType, 17, 0, 0},  // n2429 type
+    {kType, 17, 0, 0},  // n2436 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 17, 0, 0},  // n2430 type
+    {kType, 17, 0, 0},  // n2437 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 17, 0, 0},  // n2431 type
+    {kType, 17, 0, 0},  // n2438 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 17, 0, 0},  // n2432 type
+    {kType, 17, 0, 0},  // n2439 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 17, 0, 0},  // n2433 type
-    {kType, 64, 0, 0},  // n2434 type
+    {kType, 17, 0, 0},  // n2440 type
+    {kType, 64, 0, 0},  // n2441 type
     {kMinimum, 2, 0, 0},  // minimum
-    {kType, 4, 0, 0},  // n2435 type
+    {kType, 4, 0, 0},  // n2442 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3070, 1, 0},  // patternProperties
-    {kRequired, 1303, 1, 0},  // required: state
+    {kRequired, 1304, 1, 0},  // required: state
     {kProperties, 3072, 3, 0},  // properties: state, fraction, resistance_ohm
-    {kEnum, 1304, 3, 0},  // n2437 enum
-    {kType, 16, 0, 0},  // n2438 type
+    {kEnum, 1305, 3, 0},  // n2444 enum
+    {kType, 16, 0, 0},  // n2445 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kType, 16, 0, 0},  // n2439 type
+    {kType, 16, 0, 0},  // n2446 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 224, 0, 0},  // n2440 $ref #/$defs/ElectrochemistryProcessing
-    {kRef, 225, 0, 0},  // n2441 $ref #/$defs/ElectrochemistrySource
-    {kRef, 226, 0, 0},  // n2442 $ref #/$defs/ElectrochemistryCalculation
-    {kType, 8, 0, 0},  // n2443 type
+    {kRef, 224, 0, 0},  // n2447 $ref #/$defs/ElectrochemistryProcessing
+    {kRef, 225, 0, 0},  // n2448 $ref #/$defs/ElectrochemistrySource
+    {kRef, 226, 0, 0},  // n2449 $ref #/$defs/ElectrochemistryCalculation
+    {kType, 8, 0, 0},  // n2450 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2444, 0, 0},  // items
-    {kRef, 228, 0, 0},  // n2444 $ref #/$defs/ElectrochemistryFit
-    {kIf, 2446, 2448, 2450},  // n2445 if
-    {kRequired, 1307, 1, 0},  // n2446 required: origin
+    {kItems, 2451, 0, 0},  // items
+    {kRef, 228, 0, 0},  // n2451 $ref #/$defs/ElectrochemistryFit
+    {kIf, 2453, 2455, 2457},  // n2452 if
+    {kRequired, 1308, 1, 0},  // n2453 required: origin
     {kProperties, 3122, 1, 0},  // properties: origin
-    {kConst, 296, 0, 0},  // n2447 const "measured"
-    {kRequired, 1308, 3, 0},  // n2448 required: source, technique, processing
-    {kNot, 2449, 0, 0},  // not
-    {kRequired, 1311, 1, 0},  // n2449 required: calculation
-    {kRequired, 1312, 1, 0},  // n2450 required: calculation
-    {kIf, 2452, 2454, -1},  // n2451 if
-    {kRequired, 1313, 1, 0},  // n2452 required: technique
+    {kConst, 296, 0, 0},  // n2454 const "measured"
+    {kRequired, 1309, 3, 0},  // n2455 required: source, technique, processing
+    {kNot, 2456, 0, 0},  // not
+    {kRequired, 1312, 1, 0},  // n2456 required: calculation
+    {kRequired, 1313, 1, 0},  // n2457 required: calculation
+    {kIf, 2459, 2461, -1},  // n2458 if
+    {kRequired, 1314, 1, 0},  // n2459 required: technique
     {kProperties, 3124, 1, 0},  // properties: technique
-    {kConst, 91, 0, 0},  // n2453 const "other"
-    {kRequired, 1314, 1, 0},  // n2454 required: technique_label
-    {kIf, 2456, 2466, -1},  // n2455 if
-    {kAnyOf, 1321, 3, 0},  // n2456 anyOf
-    {kRequired, 1315, 1, 0},  // n2457 required: axis
+    {kConst, 91, 0, 0},  // n2460 const "other"
+    {kRequired, 1315, 1, 0},  // n2461 required: technique_label
+    {kIf, 2463, 2473, -1},  // n2462 if
+    {kAnyOf, 1322, 3, 0},  // n2463 anyOf
+    {kRequired, 1316, 1, 0},  // n2464 required: axis
     {kProperties, 3128, 1, 0},  // properties: axis
-    {kRequired, 1316, 1, 0},  // n2458 required: quantity
+    {kRequired, 1317, 1, 0},  // n2465 required: quantity
     {kProperties, 3126, 1, 0},  // properties: quantity
-    {kConst, 358, 0, 0},  // n2459 const "potential"
-    {kRequired, 1317, 1, 0},  // n2460 required: value
+    {kConst, 358, 0, 0},  // n2466 const "potential"
+    {kRequired, 1318, 1, 0},  // n2467 required: value
     {kProperties, 3132, 1, 0},  // properties: value
-    {kRequired, 1318, 1, 0},  // n2461 required: quantity
+    {kRequired, 1319, 1, 0},  // n2468 required: quantity
     {kProperties, 3130, 1, 0},  // properties: quantity
-    {kConst, 358, 0, 0},  // n2462 const "potential"
-    {kRequired, 1319, 1, 0},  // n2463 required: settings
+    {kConst, 358, 0, 0},  // n2469 const "potential"
+    {kRequired, 1320, 1, 0},  // n2470 required: settings
     {kProperties, 3136, 1, 0},  // properties: settings
-    {kRequired, 1320, 1, 0},  // n2464 required: applied_potential_v
+    {kRequired, 1321, 1, 0},  // n2471 required: applied_potential_v
     {kProperties, 3134, 1, 0},  // properties: applied_potential_v
-    {kType, 16, 0, 0},  // n2465 type
-    {kRequired, 1324, 1, 0},  // n2466 required: reference
-    {kIf, 2468, 2471, -1},  // n2467 if
-    {kRequired, 1325, 1, 0},  // n2468 required: reference
+    {kType, 16, 0, 0},  // n2472 type
+    {kRequired, 1325, 1, 0},  // n2473 required: reference
+    {kIf, 2475, 2478, -1},  // n2474 if
+    {kRequired, 1326, 1, 0},  // n2475 required: reference
     {kProperties, 3140, 1, 0},  // properties: reference
-    {kRequired, 1326, 1, 0},  // n2469 required: electrode
+    {kRequired, 1327, 1, 0},  // n2476 required: electrode
     {kProperties, 3138, 1, 0},  // properties: electrode
-    {kConst, 379, 0, 0},  // n2470 const "rhe"
-    {kAnyOf, 1333, 3, 0},  // n2471 anyOf
-    {kRequired, 1327, 1, 0},  // n2472 required: conditions
+    {kConst, 379, 0, 0},  // n2477 const "rhe"
+    {kAnyOf, 1334, 3, 0},  // n2478 anyOf
+    {kRequired, 1328, 1, 0},  // n2479 required: conditions
     {kProperties, 3144, 1, 0},  // properties: conditions
-    {kRequired, 1328, 1, 0},  // n2473 required: ph
+    {kRequired, 1329, 1, 0},  // n2480 required: ph
     {kProperties, 3142, 1, 0},  // properties: ph
-    {kType, 16, 0, 0},  // n2474 type
-    {kRequired, 1329, 1, 0},  // n2475 required: reference
+    {kType, 16, 0, 0},  // n2481 type
+    {kRequired, 1330, 1, 0},  // n2482 required: reference
     {kProperties, 3146, 1, 0},  // properties: reference
-    {kRequired, 1330, 1, 0},  // n2476 required: converted_from
-    {kRequired, 1331, 1, 0},  // n2477 required: axis
+    {kRequired, 1331, 1, 0},  // n2483 required: converted_from
+    {kRequired, 1332, 1, 0},  // n2484 required: axis
     {kProperties, 3150, 1, 0},  // properties: axis
-    {kRequired, 1332, 1, 0},  // n2478 required: quantity
+    {kRequired, 1333, 1, 0},  // n2485 required: quantity
     {kProperties, 3148, 1, 0},  // properties: quantity
-    {kConst, 359, 0, 0},  // n2479 const "ph"
-    {kIf, 2481, 2486, -1},  // n2480 if
-    {kRequired, 1336, 1, 0},  // n2481 required: technique
+    {kConst, 359, 0, 0},  // n2486 const "ph"
+    {kIf, 2488, 2493, -1},  // n2487 if
+    {kRequired, 1337, 1, 0},  // n2488 required: technique
     {kProperties, 3154, 2, 0},  // properties: technique, axis
-    {kEnum, 1337, 2, 0},  // n2482 enum
-    {kProperties, 3152, 1, 0},  // n2483 properties: quantity
-    {kNot, 2485, 0, 0},  // n2484 not
-    {kConst, 360, 0, 0},  // n2485 const "scan_rate"
-    {kRequired, 1339, 1, 0},  // n2486 required: settings
+    {kEnum, 1338, 2, 0},  // n2489 enum
+    {kProperties, 3152, 1, 0},  // n2490 properties: quantity
+    {kNot, 2492, 0, 0},  // n2491 not
+    {kConst, 360, 0, 0},  // n2492 const "scan_rate"
+    {kRequired, 1340, 1, 0},  // n2493 required: settings
     {kProperties, 3158, 1, 0},  // properties: settings
-    {kRequired, 1340, 1, 0},  // n2487 required: scan_rate_v_per_s
-    {kIf, 2489, 2491, -1},  // n2488 if
-    {kRequired, 1341, 1, 0},  // n2489 required: technique
+    {kRequired, 1341, 1, 0},  // n2494 required: scan_rate_v_per_s
+    {kIf, 2496, 2498, -1},  // n2495 if
+    {kRequired, 1342, 1, 0},  // n2496 required: technique
     {kProperties, 3160, 1, 0},  // properties: technique
-    {kConst, 354, 0, 0},  // n2490 const "square_wave_voltammetry"
-    {kRequired, 1342, 1, 0},  // n2491 required: settings
+    {kConst, 354, 0, 0},  // n2497 const "square_wave_voltammetry"
+    {kRequired, 1343, 1, 0},  // n2498 required: settings
     {kProperties, 3162, 1, 0},  // properties: settings
-    {kRequired, 1343, 3, 0},  // n2492 required: frequency_hz, amplitude_v, step_potential_v
-    {kIf, 2494, 2496, -1},  // n2493 if
-    {kRequired, 1346, 1, 0},  // n2494 required: technique
+    {kRequired, 1344, 3, 0},  // n2499 required: frequency_hz, amplitude_v, step_potential_v
+    {kIf, 2501, 2503, -1},  // n2500 if
+    {kRequired, 1347, 1, 0},  // n2501 required: technique
     {kProperties, 3164, 1, 0},  // properties: technique
-    {kConst, 356, 0, 0},  // n2495 const "chronoamperometry"
-    {kRequired, 1347, 1, 0},  // n2496 required: settings
+    {kConst, 356, 0, 0},  // n2502 const "chronoamperometry"
+    {kRequired, 1348, 1, 0},  // n2503 required: settings
     {kProperties, 3166, 1, 0},  // properties: settings
-    {kRequired, 1348, 1, 0},  // n2497 required: applied_potential_v
-    {kIf, 2499, 2506, -1},  // n2498 if
-    {kAllOf, 1353, 2, 0},  // n2499 allOf
-    {kRequired, 1349, 1, 0},  // n2500 required: value
+    {kRequired, 1349, 1, 0},  // n2504 required: applied_potential_v
+    {kIf, 2506, 2513, -1},  // n2505 if
+    {kAllOf, 1354, 2, 0},  // n2506 allOf
+    {kRequired, 1350, 1, 0},  // n2507 required: value
     {kProperties, 3170, 1, 0},  // properties: value
-    {kRequired, 1350, 1, 0},  // n2501 required: quantity
+    {kRequired, 1351, 1, 0},  // n2508 required: quantity
     {kProperties, 3168, 1, 0},  // properties: quantity
-    {kConst, 358, 0, 0},  // n2502 const "potential"
-    {kRequired, 1351, 1, 0},  // n2503 required: calculation
+    {kConst, 358, 0, 0},  // n2509 const "potential"
+    {kRequired, 1352, 1, 0},  // n2510 required: calculation
     {kProperties, 3174, 1, 0},  // properties: calculation
-    {kRequired, 1352, 1, 0},  // n2504 required: basis
+    {kRequired, 1353, 1, 0},  // n2511 required: basis
     {kProperties, 3172, 1, 0},  // properties: basis
-    {kConst, 380, 0, 0},  // n2505 const "first_principles"
-    {kProperties, 3176, 1, 0},  // n2506 properties: calculation
-    {kRequired, 1355, 1, 0},  // n2507 required: potential_reference
-    {kConst, 381, 0, 0},  // n2508 const "electrochemistry.impedance"
-    {kType, 4, 0, 0},  // n2509 type
+    {kConst, 380, 0, 0},  // n2512 const "first_principles"
+    {kProperties, 3176, 1, 0},  // n2513 properties: calculation
+    {kRequired, 1356, 1, 0},  // n2514 required: potential_reference
+    {kConst, 381, 0, 0},  // n2515 const "electrochemistry.impedance"
+    {kType, 4, 0, 0},  // n2516 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1364, 1, 0},  // required: impedance
+    {kRequired, 1365, 1, 0},  // required: impedance
     {kProperties, 3178, 1, 0},  // properties: impedance
-    {kRef, 15, 0, 0},  // n2510 $ref #/$defs/JsonMember
-    {kEnum, 1370, 2, 0},  // n2512 enum
-    {kType, 4, 0, 0},  // n2513 type
+    {kRef, 15, 0, 0},  // n2517 $ref #/$defs/JsonMember
+    {kEnum, 1371, 2, 0},  // n2519 enum
+    {kType, 4, 0, 0},  // n2520 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3186, 1, 0},  // patternProperties
-    {kRequired, 1372, 2, 0},  // required: quantity, imaginary_convention
+    {kRequired, 1373, 2, 0},  // required: quantity, imaginary_convention
     {kProperties, 3188, 3, 0},  // properties: quantity, imaginary_convention, normalization
-    {kAllOf, 1383, 1, 0},  // allOf
-    {kEnum, 1374, 2, 0},  // n2515 enum
-    {kEnum, 1376, 2, 0},  // n2516 enum
-    {kRef, 227, 0, 0},  // n2517 $ref #/$defs/ElectrochemistryNormalization
-    {kIf, 2519, 2521, 2524},  // n2518 if
-    {kRequired, 1378, 1, 0},  // n2519 required: quantity
+    {kAllOf, 1384, 1, 0},  // allOf
+    {kEnum, 1375, 2, 0},  // n2522 enum
+    {kEnum, 1377, 2, 0},  // n2523 enum
+    {kRef, 227, 0, 0},  // n2524 $ref #/$defs/ElectrochemistryNormalization
+    {kIf, 2526, 2528, 2531},  // n2525 if
+    {kRequired, 1379, 1, 0},  // n2526 required: quantity
     {kProperties, 3194, 1, 0},  // properties: quantity
-    {kConst, 383, 0, 0},  // n2520 const "area_specific_impedance"
-    {kProperties, 3198, 1, 0},  // n2521 properties: normalization
-    {kRequired, 1381, 1, 0},  // required: normalization
-    {kProperties, 3196, 1, 0},  // n2522 properties: basis
-    {kEnum, 1379, 2, 0},  // n2523 enum
-    {kNot, 2525, 0, 0},  // n2524 not
-    {kRequired, 1382, 1, 0},  // n2525 required: normalization
-    {kType, 8, 0, 0},  // n2526 type
+    {kConst, 383, 0, 0},  // n2527 const "area_specific_impedance"
+    {kProperties, 3198, 1, 0},  // n2528 properties: normalization
+    {kRequired, 1382, 1, 0},  // required: normalization
+    {kProperties, 3196, 1, 0},  // n2529 properties: basis
+    {kEnum, 1380, 2, 0},  // n2530 enum
+    {kNot, 2532, 0, 0},  // n2531 not
+    {kRequired, 1383, 1, 0},  // n2532 required: normalization
+    {kType, 8, 0, 0},  // n2533 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2527, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2527 type
+    {kItems, 2534, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2534 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 8, 0, 0},  // n2528 type
+    {kType, 8, 0, 0},  // n2535 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2529, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2529 type
-    {kType, 8, 0, 0},  // n2530 type
+    {kItems, 2536, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2536 type
+    {kType, 8, 0, 0},  // n2537 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2531, 0, 0},  // items
-    {kType, 16, 0, 0},  // n2531 type
-    {kType, 4, 0, 0},  // n2532 type
+    {kItems, 2538, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2538 type
+    {kType, 4, 0, 0},  // n2539 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3200, 1, 0},  // patternProperties
-    {kRequired, 1384, 1, 0},  // required: mode
+    {kRequired, 1385, 1, 0},  // required: mode
     {kProperties, 3202, 7, 0},  // properties: mode, amplitude_v, amplitude_a, amplitude_convention, dc_pot...
-    {kAllOf, 1394, 2, 0},  // allOf
-    {kEnum, 1385, 2, 0},  // n2534 enum
-    {kType, 17, 0, 0},  // n2535 type
+    {kAllOf, 1395, 2, 0},  // allOf
+    {kEnum, 1386, 2, 0},  // n2541 enum
+    {kType, 17, 0, 0},  // n2542 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 17, 0, 0},  // n2536 type
+    {kType, 17, 0, 0},  // n2543 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kEnum, 1387, 3, 0},  // n2537 enum
-    {kType, 17, 0, 0},  // n2538 type
-    {kType, 17, 0, 0},  // n2539 type
-    {kType, 2, 0, 0},  // n2540 type
-    {kIf, 2542, 2544, -1},  // n2541 if
-    {kRequired, 1390, 1, 0},  // n2542 required: mode
+    {kEnum, 1388, 3, 0},  // n2544 enum
+    {kType, 17, 0, 0},  // n2545 type
+    {kType, 17, 0, 0},  // n2546 type
+    {kType, 2, 0, 0},  // n2547 type
+    {kIf, 2549, 2551, -1},  // n2548 if
+    {kRequired, 1391, 1, 0},  // n2549 required: mode
     {kProperties, 3216, 1, 0},  // properties: mode
-    {kConst, 386, 0, 0},  // n2543 const "potentiostatic"
-    {kRequired, 1391, 1, 0},  // n2544 required: amplitude_v
-    {kIf, 2546, 2548, -1},  // n2545 if
-    {kRequired, 1392, 1, 0},  // n2546 required: mode
+    {kConst, 386, 0, 0},  // n2550 const "potentiostatic"
+    {kRequired, 1392, 1, 0},  // n2551 required: amplitude_v
+    {kIf, 2553, 2555, -1},  // n2552 if
+    {kRequired, 1393, 1, 0},  // n2553 required: mode
     {kProperties, 3218, 1, 0},  // properties: mode
-    {kConst, 387, 0, 0},  // n2547 const "galvanostatic"
-    {kRequired, 1393, 1, 0},  // n2548 required: amplitude_a
-    {kRef, 222, 0, 0},  // n2549 $ref #/$defs/ElectrochemistryReference
-    {kRef, 223, 0, 0},  // n2550 $ref #/$defs/ElectrochemistryConditions
-    {kRef, 224, 0, 0},  // n2551 $ref #/$defs/ElectrochemistryProcessing
-    {kRef, 225, 0, 0},  // n2552 $ref #/$defs/ElectrochemistrySource
-    {kRef, 226, 0, 0},  // n2553 $ref #/$defs/ElectrochemistryCalculation
-    {kType, 8, 0, 0},  // n2554 type
+    {kConst, 387, 0, 0},  // n2554 const "galvanostatic"
+    {kRequired, 1394, 1, 0},  // n2555 required: amplitude_a
+    {kRef, 222, 0, 0},  // n2556 $ref #/$defs/ElectrochemistryReference
+    {kRef, 223, 0, 0},  // n2557 $ref #/$defs/ElectrochemistryConditions
+    {kRef, 224, 0, 0},  // n2558 $ref #/$defs/ElectrochemistryProcessing
+    {kRef, 225, 0, 0},  // n2559 $ref #/$defs/ElectrochemistrySource
+    {kRef, 226, 0, 0},  // n2560 $ref #/$defs/ElectrochemistryCalculation
+    {kType, 8, 0, 0},  // n2561 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2555, 0, 0},  // items
-    {kRef, 228, 0, 0},  // n2555 $ref #/$defs/ElectrochemistryFit
-    {kIf, 2557, 2559, 2561},  // n2556 if
-    {kRequired, 1396, 1, 0},  // n2557 required: origin
+    {kItems, 2562, 0, 0},  // items
+    {kRef, 228, 0, 0},  // n2562 $ref #/$defs/ElectrochemistryFit
+    {kIf, 2564, 2566, 2568},  // n2563 if
+    {kRequired, 1397, 1, 0},  // n2564 required: origin
     {kProperties, 3244, 1, 0},  // properties: origin
-    {kConst, 296, 0, 0},  // n2558 const "measured"
-    {kRequired, 1397, 3, 0},  // n2559 required: source, perturbation, processing
-    {kNot, 2560, 0, 0},  // not
-    {kRequired, 1400, 1, 0},  // n2560 required: calculation
-    {kRequired, 1401, 1, 0},  // n2561 required: calculation
-    {kIf, 2563, 2566, -1},  // n2562 if
-    {kRequired, 1402, 1, 0},  // n2563 required: perturbation
+    {kConst, 296, 0, 0},  // n2565 const "measured"
+    {kRequired, 1398, 3, 0},  // n2566 required: source, perturbation, processing
+    {kNot, 2567, 0, 0},  // not
+    {kRequired, 1401, 1, 0},  // n2567 required: calculation
+    {kRequired, 1402, 1, 0},  // n2568 required: calculation
+    {kIf, 2570, 2573, -1},  // n2569 if
+    {kRequired, 1403, 1, 0},  // n2570 required: perturbation
     {kProperties, 3248, 1, 0},  // properties: perturbation
-    {kRequired, 1403, 1, 0},  // n2564 required: dc_potential_v
+    {kRequired, 1404, 1, 0},  // n2571 required: dc_potential_v
     {kProperties, 3246, 1, 0},  // properties: dc_potential_v
-    {kType, 16, 0, 0},  // n2565 type
-    {kRequired, 1404, 1, 0},  // n2566 required: reference
-    {kIf, 2568, 2571, -1},  // n2567 if
-    {kRequired, 1405, 1, 0},  // n2568 required: reference
+    {kType, 16, 0, 0},  // n2572 type
+    {kRequired, 1405, 1, 0},  // n2573 required: reference
+    {kIf, 2575, 2578, -1},  // n2574 if
+    {kRequired, 1406, 1, 0},  // n2575 required: reference
     {kProperties, 3252, 1, 0},  // properties: reference
-    {kRequired, 1406, 1, 0},  // n2569 required: electrode
+    {kRequired, 1407, 1, 0},  // n2576 required: electrode
     {kProperties, 3250, 1, 0},  // properties: electrode
-    {kConst, 379, 0, 0},  // n2570 const "rhe"
-    {kAnyOf, 1411, 2, 0},  // n2571 anyOf
-    {kRequired, 1407, 1, 0},  // n2572 required: conditions
+    {kConst, 379, 0, 0},  // n2577 const "rhe"
+    {kAnyOf, 1412, 2, 0},  // n2578 anyOf
+    {kRequired, 1408, 1, 0},  // n2579 required: conditions
     {kProperties, 3256, 1, 0},  // properties: conditions
-    {kRequired, 1408, 1, 0},  // n2573 required: ph
+    {kRequired, 1409, 1, 0},  // n2580 required: ph
     {kProperties, 3254, 1, 0},  // properties: ph
-    {kType, 16, 0, 0},  // n2574 type
-    {kRequired, 1409, 1, 0},  // n2575 required: reference
-    {kProperties, 3258, 1, 0},  // properties: reference
-    {kRequired, 1410, 1, 0},  // n2576 required: converted_from
-    {kEnum, 1417, 11, 0},  // n2578 enum
-    {kType, 32, 0, 0},  // n2579 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2580 type
-    {kMinLength, 1, 0, 0},  // minLength
     {kType, 16, 0, 0},  // n2581 type
-    {kType, 4, 0, 0},  // n2582 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3262, 1, 0},  // patternProperties
-    {kRequired, 1428, 1, 0},  // required: electrode
-    {kProperties, 3264, 6, 0},  // properties: electrode, filling_solution, label, offset_v, ph, descriptio...
-    {kEnum, 1429, 11, 0},  // n2584 enum
-    {kType, 32, 0, 0},  // n2585 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kRequired, 1410, 1, 0},  // n2582 required: reference
+    {kProperties, 3258, 1, 0},  // properties: reference
+    {kRequired, 1411, 1, 0},  // n2583 required: converted_from
+    {kEnum, 1418, 11, 0},  // n2585 enum
     {kType, 32, 0, 0},  // n2586 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n2587 type
+    {kType, 32, 0, 0},  // n2587 type
+    {kMinLength, 1, 0, 0},  // minLength
     {kType, 16, 0, 0},  // n2588 type
-    {kType, 32, 0, 0},  // n2589 type
+    {kType, 4, 0, 0},  // n2589 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3262, 1, 0},  // patternProperties
+    {kRequired, 1429, 1, 0},  // required: electrode
+    {kProperties, 3264, 6, 0},  // properties: electrode, filling_solution, label, offset_v, ph, descriptio...
+    {kEnum, 1430, 11, 0},  // n2591 enum
+    {kType, 32, 0, 0},  // n2592 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2591, 2593, -1},  // n2590 if
-    {kRequired, 1440, 1, 0},  // n2591 required: electrode
+    {kType, 32, 0, 0},  // n2593 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 16, 0, 0},  // n2594 type
+    {kType, 16, 0, 0},  // n2595 type
+    {kType, 32, 0, 0},  // n2596 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kIf, 2598, 2600, -1},  // n2597 if
+    {kRequired, 1441, 1, 0},  // n2598 required: electrode
     {kProperties, 3286, 1, 0},  // properties: electrode
-    {kEnum, 1441, 2, 0},  // n2592 enum
-    {kRequired, 1443, 1, 0},  // n2593 required: label
-    {kType, 17, 0, 0},  // n2595 type
-    {kType, 17, 0, 0},  // n2596 type
+    {kEnum, 1442, 2, 0},  // n2599 enum
+    {kRequired, 1444, 1, 0},  // n2600 required: label
+    {kType, 17, 0, 0},  // n2602 type
+    {kType, 17, 0, 0},  // n2603 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 33, 0, 0},  // n2597 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 17, 0, 0},  // n2598 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 33, 0, 0},  // n2599 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 33, 0, 0},  // n2600 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 17, 0, 0},  // n2601 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 33, 0, 0},  // n2602 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 33, 0, 0},  // n2603 type
-    {kMinLength, 1, 0, 0},  // minLength
     {kType, 33, 0, 0},  // n2604 type
     {kMinLength, 1, 0, 0},  // minLength
     {kType, 17, 0, 0},  // n2605 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kEnum, 1446, 3, 0},  // n2607 enum
-    {kType, 8, 0, 0},  // n2608 type
+    {kType, 33, 0, 0},  // n2606 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 33, 0, 0},  // n2607 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 17, 0, 0},  // n2608 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 33, 0, 0},  // n2609 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 33, 0, 0},  // n2610 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 33, 0, 0},  // n2611 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 17, 0, 0},  // n2612 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kEnum, 1447, 3, 0},  // n2614 enum
+    {kType, 8, 0, 0},  // n2615 type
     {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2609, 0, 0},  // items
-    {kType, 4, 0, 0},  // n2609 type
+    {kItems, 2616, 0, 0},  // items
+    {kType, 4, 0, 0},  // n2616 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3314, 1, 0},  // patternProperties
-    {kRequired, 1449, 1, 0},  // required: type
+    {kRequired, 1450, 1, 0},  // required: type
     {kProperties, 3316, 2, 0},  // properties: type, description
-    {kEnum, 1450, 11, 0},  // n2611 enum
-    {kType, 32, 0, 0},  // n2612 type
+    {kEnum, 1451, 11, 0},  // n2618 enum
+    {kType, 32, 0, 0},  // n2619 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2614, 2616, 2617},  // n2613 if
-    {kRequired, 1461, 1, 0},  // n2614 required: state
+    {kIf, 2621, 2623, 2624},  // n2620 if
+    {kRequired, 1462, 1, 0},  // n2621 required: state
     {kProperties, 3324, 1, 0},  // properties: state
-    {kConst, 305, 0, 0},  // n2615 const "processed"
-    {kRequired, 1462, 1, 0},  // n2616 required: steps
-    {kNot, 2618, 0, 0},  // n2617 not
-    {kRequired, 1463, 1, 0},  // n2618 required: steps
-    {kType, 32, 0, 0},  // n2620 type
-    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
-    {kType, 32, 0, 0},  // n2621 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2622 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2623 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2624 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 2, 0, 0},  // n2625 type
-    {kType, 32, 0, 0},  // n2626 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kConst, 305, 0, 0},  // n2622 const "processed"
+    {kRequired, 1463, 1, 0},  // n2623 required: steps
+    {kNot, 2625, 0, 0},  // n2624 not
+    {kRequired, 1464, 1, 0},  // n2625 required: steps
     {kType, 32, 0, 0},  // n2627 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 22, 0, 0},  // pattern ^10\.[0-9]{4,9}/[^\s]+$
     {kType, 32, 0, 0},  // n2628 type
-    {kPattern, 23, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$
-    {kRequired, 1465, 1, 0},  // n2629 required: doi
-    {kRequired, 1466, 1, 0},  // n2630 required: dataset
-    {kRequired, 1467, 1, 0},  // n2631 required: citation
-    {kRequired, 1468, 1, 0},  // n2632 required: description
-    {kEnum, 1474, 3, 0},  // n2634 enum
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2629 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2630 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2631 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 2, 0, 0},  // n2632 type
+    {kType, 32, 0, 0},  // n2633 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2634 type
+    {kMinLength, 1, 0, 0},  // minLength
     {kType, 32, 0, 0},  // n2635 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2636 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 4, 0, 0},  // n2637 type
-    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3348, 1, 0},  // patternProperties
-    {kRequired, 1477, 1, 0},  // required: model
-    {kProperties, 3350, 4, 0},  // properties: model, absolute_potential_v, couple, description
-    {kAllOf, 1487, 2, 0},  // allOf
-    {kEnum, 1478, 4, 0},  // n2639 enum
-    {kType, 16, 0, 0},  // n2640 type
-    {kType, 32, 0, 0},  // n2641 type
-    {kMinLength, 1, 0, 0},  // minLength
+    {kPattern, 23, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$
+    {kRequired, 1466, 1, 0},  // n2636 required: doi
+    {kRequired, 1467, 1, 0},  // n2637 required: dataset
+    {kRequired, 1468, 1, 0},  // n2638 required: citation
+    {kRequired, 1469, 1, 0},  // n2639 required: description
+    {kEnum, 1475, 3, 0},  // n2641 enum
     {kType, 32, 0, 0},  // n2642 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2644, 2646, 2647},  // n2643 if
-    {kRequired, 1482, 1, 0},  // n2644 required: model
-    {kProperties, 3358, 1, 0},  // properties: model
-    {kConst, 407, 0, 0},  // n2645 const "absolute_potential"
-    {kRequired, 1483, 1, 0},  // n2646 required: absolute_potential_v
-    {kNot, 2648, 0, 0},  // n2647 not
-    {kRequired, 1484, 1, 0},  // n2648 required: absolute_potential_v
-    {kIf, 2650, 2652, -1},  // n2649 if
-    {kRequired, 1485, 1, 0},  // n2650 required: model
-    {kProperties, 3360, 1, 0},  // properties: model
-    {kConst, 409, 0, 0},  // n2651 const "reference_couple"
-    {kRequired, 1486, 1, 0},  // n2652 required: couple
-    {kType, 32, 0, 0},  // n2653 type
+    {kType, 32, 0, 0},  // n2643 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kEnum, 1490, 3, 0},  // n2655 enum
-    {kType, 16, 0, 0},  // n2656 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2657 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 32, 0, 0},  // n2658 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kEnum, 1498, 3, 0},  // n2660 enum
-    {kEnum, 1501, 2, 0},  // n2661 enum
-    {kType, 32, 0, 0},  // n2662 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2663 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n2664 type
-    {kMinItems, 1, 0, 0},  // minItems
-    {kItems, 2665, 0, 0},  // items
-    {kType, 4, 0, 0},  // n2665 type
+    {kType, 4, 0, 0},  // n2644 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kPatternProperties, 3384, 1, 0},  // patternProperties
-    {kRequired, 1503, 3, 0},  // required: name, value, unit
-    {kProperties, 3386, 6, 0},  // properties: name, value, unit, uncertainty, fixed, description
-    {kType, 32, 0, 0},  // n2667 type
+    {kPatternProperties, 3348, 1, 0},  // patternProperties
+    {kRequired, 1478, 1, 0},  // required: model
+    {kProperties, 3350, 4, 0},  // properties: model, absolute_potential_v, couple, description
+    {kAllOf, 1488, 2, 0},  // allOf
+    {kEnum, 1479, 4, 0},  // n2646 enum
+    {kType, 16, 0, 0},  // n2647 type
+    {kType, 32, 0, 0},  // n2648 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n2668 type
+    {kType, 32, 0, 0},  // n2649 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kIf, 2651, 2653, 2654},  // n2650 if
+    {kRequired, 1483, 1, 0},  // n2651 required: model
+    {kProperties, 3358, 1, 0},  // properties: model
+    {kConst, 407, 0, 0},  // n2652 const "absolute_potential"
+    {kRequired, 1484, 1, 0},  // n2653 required: absolute_potential_v
+    {kNot, 2655, 0, 0},  // n2654 not
+    {kRequired, 1485, 1, 0},  // n2655 required: absolute_potential_v
+    {kIf, 2657, 2659, -1},  // n2656 if
+    {kRequired, 1486, 1, 0},  // n2657 required: model
+    {kProperties, 3360, 1, 0},  // properties: model
+    {kConst, 409, 0, 0},  // n2658 const "reference_couple"
+    {kRequired, 1487, 1, 0},  // n2659 required: couple
+    {kType, 32, 0, 0},  // n2660 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kEnum, 1491, 3, 0},  // n2662 enum
+    {kType, 16, 0, 0},  // n2663 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n2664 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 32, 0, 0},  // n2665 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kEnum, 1499, 3, 0},  // n2667 enum
+    {kEnum, 1502, 2, 0},  // n2668 enum
     {kType, 32, 0, 0},  // n2669 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 16, 0, 0},  // n2670 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 2, 0, 0},  // n2671 type
-    {kType, 32, 0, 0},  // n2672 type
+    {kType, 32, 0, 0},  // n2670 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 4, 0, 0},  // n2673 type
+    {kType, 8, 0, 0},  // n2671 type
+    {kMinItems, 1, 0, 0},  // minItems
+    {kItems, 2672, 0, 0},  // items
+    {kType, 4, 0, 0},  // n2672 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3384, 1, 0},  // patternProperties
+    {kRequired, 1504, 3, 0},  // required: name, value, unit
+    {kProperties, 3386, 6, 0},  // properties: name, value, unit, uncertainty, fixed, description
+    {kType, 32, 0, 0},  // n2674 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 16, 0, 0},  // n2675 type
+    {kType, 32, 0, 0},  // n2676 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 16, 0, 0},  // n2677 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 2, 0, 0},  // n2678 type
+    {kType, 32, 0, 0},  // n2679 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 4, 0, 0},  // n2680 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3398, 1, 0},  // patternProperties
-    {kRequired, 1506, 2, 0},  // required: min, max
+    {kRequired, 1507, 2, 0},  // required: min, max
     {kProperties, 3400, 2, 0},  // properties: min, max
-    {kType, 17, 0, 0},  // n2675 type
-    {kType, 17, 0, 0},  // n2676 type
-    {kType, 16, 0, 0},  // n2677 type
+    {kType, 17, 0, 0},  // n2682 type
+    {kType, 17, 0, 0},  // n2683 type
+    {kType, 16, 0, 0},  // n2684 type
     {kMaximum, 2, 0, 0},  // maximum
-    {kType, 16, 0, 0},  // n2678 type
+    {kType, 16, 0, 0},  // n2685 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kRef, 225, 0, 0},  // n2679 $ref #/$defs/ElectrochemistrySource
-    {kType, 32, 0, 0},  // n2680 type
+    {kRef, 225, 0, 0},  // n2686 $ref #/$defs/ElectrochemistrySource
+    {kType, 32, 0, 0},  // n2687 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2681 type
+    {kType, 32, 0, 0},  // n2688 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kIf, 2683, 2685, 2686},  // n2682 if
-    {kRequired, 1508, 1, 0},  // n2683 required: model
+    {kIf, 2690, 2692, 2693},  // n2689 if
+    {kRequired, 1509, 1, 0},  // n2690 required: model
     {kProperties, 3426, 1, 0},  // properties: model
-    {kConst, 410, 0, 0},  // n2684 const "equivalent_circuit"
-    {kRequired, 1509, 1, 0},  // n2685 required: circuit
-    {kNot, 2687, 0, 0},  // n2686 not
-    {kRequired, 1510, 1, 0},  // n2687 required: circuit
-    {kType, 32, 0, 0},  // n2689 type
-    {kEnum, 1515, 2, 0},  // n2690 enum
-    {kEnum, 1517, 2, 0},  // n2691 enum
-    {kType, 16, 0, 0},  // n2692 type
-    {kType, 8, 0, 0},  // n2693 type
-    {kItems, 2694, 0, 0},  // items
+    {kConst, 410, 0, 0},  // n2691 const "equivalent_circuit"
+    {kRequired, 1510, 1, 0},  // n2692 required: circuit
+    {kNot, 2694, 0, 0},  // n2693 not
+    {kRequired, 1511, 1, 0},  // n2694 required: circuit
+    {kType, 32, 0, 0},  // n2696 type
+    {kEnum, 1516, 2, 0},  // n2697 enum
+    {kEnum, 1518, 2, 0},  // n2698 enum
+    {kType, 16, 0, 0},  // n2699 type
+    {kType, 8, 0, 0},  // n2700 type
+    {kItems, 2701, 0, 0},  // items
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 16, 0, 0},  // n2694 type
-    {kIf, 2696, 2698, 2700},  // n2695 if
-    {kRequired, 1519, 1, 0},  // n2696 required: type
+    {kType, 16, 0, 0},  // n2701 type
+    {kIf, 2703, 2705, 2707},  // n2702 if
+    {kRequired, 1520, 1, 0},  // n2703 required: type
     {kProperties, 3440, 1, 0},  // properties: type
-    {kConst, 415, 0, 0},  // n2697 const "slice"
-    {kRequired, 1520, 1, 0},  // n2698 required: at_ev
-    {kNot, 2699, 0, 0},  // not
-    {kRequired, 1521, 1, 0},  // n2699 required: range_ev
-    {kNot, 2701, 0, 0},  // n2700 not
-    {kRequired, 1522, 1, 0},  // n2701 required: at_ev
-    {kConst, 417, 0, 0},  // n2702 const "spectra.2d"
-    {kEnum, 1524, 3, 0},  // n2703 enum
-    {kType, 4, 0, 0},  // n2704 type
+    {kConst, 415, 0, 0},  // n2704 const "slice"
+    {kRequired, 1521, 1, 0},  // n2705 required: at_ev
+    {kNot, 2706, 0, 0},  // not
+    {kRequired, 1522, 1, 0},  // n2706 required: range_ev
+    {kNot, 2708, 0, 0},  // n2707 not
+    {kRequired, 1523, 1, 0},  // n2708 required: at_ev
+    {kConst, 417, 0, 0},  // n2709 const "spectra.2d"
+    {kEnum, 1525, 3, 0},  // n2710 enum
+    {kType, 4, 0, 0},  // n2711 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1527, 4, 0},  // required: metadata, x, y, intensities
+    {kRequired, 1528, 4, 0},  // required: metadata, x, y, intensities
     {kProperties, 3442, 4, 0},  // properties: metadata, x, y, intensities
-    {kRef, 15, 0, 0},  // n2705 $ref #/$defs/JsonMember
-    {kRef, 231, 0, 0},  // n2706 $ref #/$defs/Spectrum2DAxisMember
-    {kRef, 231, 0, 0},  // n2707 $ref #/$defs/Spectrum2DAxisMember
-    {kRef, 232, 0, 0},  // n2708 $ref #/$defs/Spectrum2DIntensitiesMember
-    {kRef, 14, 0, 0},  // n2709 $ref #/$defs/BinaryMember
-    {kProperties, 3456, 2, 0},  // n2710 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n2711 const "float64"
-    {kMinItems, 1, 0, 0},  // n2712 minItems
+    {kRef, 15, 0, 0},  // n2712 $ref #/$defs/JsonMember
+    {kRef, 231, 0, 0},  // n2713 $ref #/$defs/Spectrum2DAxisMember
+    {kRef, 231, 0, 0},  // n2714 $ref #/$defs/Spectrum2DAxisMember
+    {kRef, 232, 0, 0},  // n2715 $ref #/$defs/Spectrum2DIntensitiesMember
+    {kRef, 14, 0, 0},  // n2716 $ref #/$defs/BinaryMember
+    {kProperties, 3456, 2, 0},  // n2717 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n2718 const "float64"
+    {kMinItems, 1, 0, 0},  // n2719 minItems
     {kMaxItems, 1, 0, 0},  // maxItems
-    {kRef, 14, 0, 0},  // n2713 $ref #/$defs/BinaryMember
-    {kProperties, 3460, 2, 0},  // n2714 properties: dtype, shape
-    {kConst, 68, 0, 0},  // n2715 const "float64"
-    {kMinItems, 2, 0, 0},  // n2716 minItems
+    {kRef, 14, 0, 0},  // n2720 $ref #/$defs/BinaryMember
+    {kProperties, 3460, 2, 0},  // n2721 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n2722 const "float64"
+    {kMinItems, 2, 0, 0},  // n2723 minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kEnum, 1538, 2, 0},  // n2718 enum
-    {kType, 4, 0, 0},  // n2719 type
+    {kEnum, 1539, 2, 0},  // n2725 enum
+    {kType, 4, 0, 0},  // n2726 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3466, 1, 0},  // patternProperties
-    {kRequired, 1540, 1, 0},  // required: quantity
+    {kRequired, 1541, 1, 0},  // required: quantity
     {kProperties, 3468, 3, 0},  // properties: quantity, energy_shift_ev, broadening
-    {kConst, 422, 0, 0},  // n2721 const "incident_energy"
-    {kType, 16, 0, 0},  // n2722 type
-    {kRef, 234, 0, 0},  // n2723 $ref #/$defs/Spectrum2DBroadening
-    {kType, 4, 0, 0},  // n2724 type
+    {kConst, 422, 0, 0},  // n2728 const "incident_energy"
+    {kType, 16, 0, 0},  // n2729 type
+    {kRef, 234, 0, 0},  // n2730 $ref #/$defs/Spectrum2DBroadening
+    {kType, 4, 0, 0},  // n2731 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kPatternProperties, 3474, 1, 0},  // patternProperties
-    {kRequired, 1541, 1, 0},  // required: quantity
+    {kRequired, 1542, 1, 0},  // required: quantity
     {kProperties, 3476, 3, 0},  // properties: quantity, energy_shift_ev, broadening
-    {kEnum, 1542, 2, 0},  // n2726 enum
-    {kType, 16, 0, 0},  // n2727 type
-    {kRef, 234, 0, 0},  // n2728 $ref #/$defs/Spectrum2DBroadening
-    {kEnum, 1544, 2, 0},  // n2729 enum
-    {kRef, 84, 0, 0},  // n2730 $ref #/$defs/XraySpectrumBlock
-    {kNot, 2731, 0, 0},  // not
-    {kRequired, 1546, 1, 0},  // n2731 required: intensity
-    {kType, 32, 0, 0},  // n2732 type
-    {kType, 16, 0, 0},  // n2733 type
+    {kEnum, 1543, 2, 0},  // n2733 enum
+    {kType, 16, 0, 0},  // n2734 type
+    {kRef, 234, 0, 0},  // n2735 $ref #/$defs/Spectrum2DBroadening
+    {kEnum, 1545, 2, 0},  // n2736 enum
+    {kRef, 84, 0, 0},  // n2737 $ref #/$defs/XraySpectrumBlock
+    {kNot, 2738, 0, 0},  // not
+    {kRequired, 1547, 1, 0},  // n2738 required: intensity
+    {kType, 32, 0, 0},  // n2739 type
+    {kType, 16, 0, 0},  // n2740 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kEnum, 1548, 5, 0},  // n2735 enum
-    {kType, 16, 0, 0},  // n2736 type
+    {kEnum, 1549, 5, 0},  // n2742 enum
+    {kType, 16, 0, 0},  // n2743 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2737 type
+    {kType, 16, 0, 0},  // n2744 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2738 type
+    {kType, 16, 0, 0},  // n2745 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2739 type
+    {kType, 16, 0, 0},  // n2746 type
     {kMinimum, 0, 0, 0},  // minimum
     {kMaximum, 2, 0, 0},  // maximum
-    {kIf, 2741, 2743, 2744},  // n2740 if
-    {kRequired, 1553, 1, 0},  // n2741 required: type
+    {kIf, 2748, 2750, 2751},  // n2747 if
+    {kRequired, 1554, 1, 0},  // n2748 required: type
     {kProperties, 3508, 1, 0},  // properties: type
-    {kConst, 162, 0, 0},  // n2742 const "voigt"
-    {kRequired, 1554, 2, 0},  // n2743 required: fwhm_gaussian, fwhm_lorentzian
-    {kNot, 2745, 0, 0},  // n2744 not
-    {kAnyOf, 1558, 2, 0},  // n2745 anyOf
-    {kRequired, 1556, 1, 0},  // n2746 required: fwhm_gaussian
-    {kRequired, 1557, 1, 0},  // n2747 required: fwhm_lorentzian
-    {kIf, 2749, 2751, 2752},  // n2748 if
-    {kRequired, 1560, 1, 0},  // n2749 required: type
+    {kConst, 162, 0, 0},  // n2749 const "voigt"
+    {kRequired, 1555, 2, 0},  // n2750 required: fwhm_gaussian, fwhm_lorentzian
+    {kNot, 2752, 0, 0},  // n2751 not
+    {kAnyOf, 1559, 2, 0},  // n2752 anyOf
+    {kRequired, 1557, 1, 0},  // n2753 required: fwhm_gaussian
+    {kRequired, 1558, 1, 0},  // n2754 required: fwhm_lorentzian
+    {kIf, 2756, 2758, 2759},  // n2755 if
+    {kRequired, 1561, 1, 0},  // n2756 required: type
     {kProperties, 3510, 1, 0},  // properties: type
-    {kConst, 163, 0, 0},  // n2750 const "pseudo_voigt"
-    {kRequired, 1561, 2, 0},  // n2751 required: eta, fwhm
-    {kNot, 2753, 0, 0},  // n2752 not
-    {kRequired, 1563, 1, 0},  // n2753 required: eta
-    {kConst, 425, 0, 0},  // n2754 const "properties.magnetic"
-    {kType, 4, 0, 0},  // n2755 type
+    {kConst, 163, 0, 0},  // n2757 const "pseudo_voigt"
+    {kRequired, 1562, 2, 0},  // n2758 required: eta, fwhm
+    {kNot, 2760, 0, 0},  // n2759 not
+    {kRequired, 1564, 1, 0},  // n2760 required: eta
+    {kConst, 425, 0, 0},  // n2761 const "properties.magnetic"
+    {kType, 4, 0, 0},  // n2762 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1566, 1, 0},  // required: properties
+    {kRequired, 1567, 1, 0},  // required: properties
     {kProperties, 3512, 1, 0},  // properties: properties
-    {kRef, 15, 0, 0},  // n2756 $ref #/$defs/JsonMember
-    {kRef, 237, 0, 0},  // n2758 $ref #/$defs/Magnetizability
-    {kType, 4, 0, 0},  // n2759 type
+    {kRef, 15, 0, 0},  // n2763 $ref #/$defs/JsonMember
+    {kRef, 237, 0, 0},  // n2765 $ref #/$defs/Magnetizability
+    {kType, 4, 0, 0},  // n2766 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
     {kProperties, 3520, 2, 0},  // properties: magnetizability, origin
-    {kRef, 2, 0, 0},  // n2760 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n2767 $ref #/$defs/UnitName
     {kConst, 55, 0, 0},  // const "e2_bohr2_per_me"
-    {kRef, 2, 0, 0},  // n2761 $ref #/$defs/UnitName
+    {kRef, 2, 0, 0},  // n2768 $ref #/$defs/UnitName
     {kConst, 7, 0, 0},  // const "bohr"
-    {kRef, 174, 0, 0},  // n2763 $ref #/$defs/Matrix3x3
-    {kEnum, 1575, 2, 0},  // n2764 enum
-    {kAnyOf, 1581, 2, 0},  // n2765 anyOf
-    {kEnum, 1577, 4, 0},  // n2766 enum
-    {kType, 32, 0, 0},  // n2767 type
+    {kRef, 174, 0, 0},  // n2770 $ref #/$defs/Matrix3x3
+    {kEnum, 1576, 2, 0},  // n2771 enum
+    {kAnyOf, 1582, 2, 0},  // n2772 anyOf
+    {kEnum, 1578, 4, 0},  // n2773 enum
+    {kType, 32, 0, 0},  // n2774 type
     {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
-    {kOneOf, 1583, 2, 0},  // n2768 oneOf
-    {kType, 32, 0, 0},  // n2769 type
+    {kOneOf, 1584, 2, 0},  // n2775 oneOf
+    {kType, 32, 0, 0},  // n2776 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 5, 0, 0},  // n2770 $ref #/$defs/Vec3
-    {kConst, 431, 0, 0},  // n2771 const "minus_d2e_db2"
-    {kRef, 174, 0, 0},  // n2772 $ref #/$defs/Matrix3x3
-    {kRef, 174, 0, 0},  // n2773 $ref #/$defs/Matrix3x3
-    {kRef, 174, 0, 0},  // n2774 $ref #/$defs/Matrix3x3
-    {kRef, 174, 0, 0},  // n2775 $ref #/$defs/Matrix3x3
-    {kType, 16, 0, 0},  // n2776 type
     {kRef, 5, 0, 0},  // n2777 $ref #/$defs/Vec3
-    {kRef, 174, 0, 0},  // n2778 $ref #/$defs/Matrix3x3
-    {kNot, 2780, 0, 0},  // n2779 not
-    {kRequired, 1590, 2, 0},  // n2780 required: diamagnetic, explicit
-    {kIf, 2782, 2784, -1},  // n2781 if
-    {kProperties, 3554, 1, 0},  // n2782 properties: gauge
-    {kRequired, 1592, 1, 0},  // required: gauge
-    {kConst, 428, 0, 0},  // n2783 const "common_origin"
-    {kRequired, 1593, 1, 0},  // n2784 required: origin
-    {kIf, 2786, 2787, -1},  // n2785 if
-    {kRequired, 1594, 1, 0},  // n2786 required: diamagnetic
-    {kProperties, 3556, 1, 0},  // n2787 properties: gauge
-    {kNot, 2789, 0, 0},  // n2788 not
-    {kConst, 427, 0, 0},  // n2789 const "giao"
-    {kType, 32, 0, 0},  // n2790 type
-    {kPattern, 24, 0, 0},  // pattern ^x_[A-Za-z0-9_]+(\.[A-Za-z0-9_.-]+)?$
-    {kType, 4, 0, 0},  // n2791 type
-    {kAdditionalProperties, 2792, 0, 0},  // additionalProperties
-    {kOneOf, 1598, 3, 0},  // n2792 oneOf
-    {kRef, 15, 0, 0},  // n2793 $ref #/$defs/JsonMember
-    {kRef, 14, 0, 0},  // n2794 $ref #/$defs/BinaryMember
-    {kRef, 138, 0, 0},  // n2795 $ref #/$defs/OpaqueBinaryMember
-    {kType, 32, 0, 0},  // n2797 type
-    {kType, 32, 0, 0},  // n2798 type
-    {kType, 32, 0, 0},  // n2799 type
-    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
-    {kType, 32, 0, 0},  // n2800 type
-    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
-    {kType, 32, 0, 0},  // n2801 type
-    {kPattern, 25, 0, 0},  // pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
-    {kType, 8, 0, 0},  // n2802 type
-    {kItems, 2803, 0, 0},  // items
-    {kRef, 240, 0, 0},  // n2803 $ref #/$defs/MetadataAuthor
-    {kType, 32, 0, 0},  // n2804 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2805 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 8, 0, 0},  // n2806 type
-    {kItems, 2807, 0, 0},  // items
-    {kType, 32, 0, 0},  // n2807 type
-    {kType, 8, 0, 0},  // n2808 type
-    {kItems, 2809, 0, 0},  // items
-    {kType, 32, 0, 0},  // n2809 type
-    {kType, 8, 0, 0},  // n2810 type
-    {kItems, 2811, 0, 0},  // items
-    {kType, 32, 0, 0},  // n2811 type
-    {kType, 32, 0, 0},  // n2813 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2814 type
-    {kType, 32, 0, 0},  // n2815 type
-    {kType, 32, 0, 0},  // n2816 type
-    {kType, 32, 0, 0},  // n2818 type
-    {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2819 type
-    {kType, 32, 0, 0},  // n2820 type
-    {kType, 16, 0, 0},  // n2821 type
-    {kType, 16, 0, 0},  // n2822 type
-    {kType, 16, 0, 0},  // n2823 type
-    {kType, 16, 0, 0},  // n2824 type
-    {kType, 16, 0, 0},  // n2825 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2826 type
-    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kType, 16, 0, 0},  // n2827 type
-    {kRef, 5, 0, 0},  // n2828 $ref #/$defs/Vec3
-    {kOneOf, 1603, 2, 0},  // n2829 oneOf
-    {kType, 32, 0, 0},  // n2830 type
-    {kRef, 5, 0, 0},  // n2831 $ref #/$defs/Vec3
-    {kType, 8, 0, 0},  // n2832 type
-    {kItems, 2833, 0, 0},  // items
-    {kType, 64, 0, 0},  // n2833 type
-    {kMinimum, 0, 0, 0},  // minimum
-    {kType, 8, 0, 0},  // n2834 type
-    {kItems, 2835, 0, 0},  // items
-    {kType, 4, 0, 0},  // n2835 type
+    {kConst, 431, 0, 0},  // n2778 const "minus_d2e_db2"
+    {kRef, 174, 0, 0},  // n2779 $ref #/$defs/Matrix3x3
+    {kRef, 174, 0, 0},  // n2780 $ref #/$defs/Matrix3x3
+    {kRef, 174, 0, 0},  // n2781 $ref #/$defs/Matrix3x3
+    {kRef, 174, 0, 0},  // n2782 $ref #/$defs/Matrix3x3
+    {kType, 16, 0, 0},  // n2783 type
+    {kRef, 5, 0, 0},  // n2784 $ref #/$defs/Vec3
+    {kRef, 174, 0, 0},  // n2785 $ref #/$defs/Matrix3x3
+    {kNot, 2787, 0, 0},  // n2786 not
+    {kRequired, 1591, 2, 0},  // n2787 required: diamagnetic, explicit
+    {kIf, 2789, 2791, -1},  // n2788 if
+    {kProperties, 3554, 1, 0},  // n2789 properties: gauge
+    {kRequired, 1593, 1, 0},  // required: gauge
+    {kConst, 428, 0, 0},  // n2790 const "common_origin"
+    {kRequired, 1594, 1, 0},  // n2791 required: origin
+    {kIf, 2793, 2794, -1},  // n2792 if
+    {kRequired, 1595, 1, 0},  // n2793 required: diamagnetic
+    {kProperties, 3556, 1, 0},  // n2794 properties: gauge
+    {kNot, 2796, 0, 0},  // n2795 not
+    {kConst, 427, 0, 0},  // n2796 const "giao"
+    {kConst, 432, 0, 0},  // n2797 const "surface.points"
+    {kType, 4, 0, 0},  // n2798 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1605, 2, 0},  // required: atoms, target_angstrom
-    {kProperties, 3622, 2, 0},  // properties: atoms, target_angstrom
-    {kType, 8, 0, 0},  // n2836 type
-    {kItems, 2837, 0, 0},  // items
+    {kRequired, 1599, 2, 0},  // required: points, meta
+    {kProperties, 3558, 9, 0},  // properties: points, meta, areas_angstrom2, atom_index, charge, charge_co...
+    {kPatternProperties, 3576, 1, 0},  // patternProperties
+    {kRef, 239, 0, 0},  // n2799 $ref #/$defs/SurfacePointsPositions
+    {kRef, 15, 0, 0},  // n2800 $ref #/$defs/JsonMember
+    {kRef, 240, 0, 0},  // n2801 $ref #/$defs/SurfacePointScalar
+    {kRef, 241, 0, 0},  // n2802 $ref #/$defs/SurfacePointIndex
+    {kRef, 240, 0, 0},  // n2803 $ref #/$defs/SurfacePointScalar
+    {kRef, 240, 0, 0},  // n2804 $ref #/$defs/SurfacePointScalar
+    {kRef, 240, 0, 0},  // n2805 $ref #/$defs/SurfacePointScalar
+    {kRef, 240, 0, 0},  // n2806 $ref #/$defs/SurfacePointScalar
+    {kRef, 240, 0, 0},  // n2807 $ref #/$defs/SurfacePointScalar
+    {kRef, 240, 0, 0},  // n2808 $ref #/$defs/SurfacePointScalar
+    {kRef, 14, 0, 0},  // n2809 $ref #/$defs/BinaryMember
+    {kProperties, 3582, 2, 0},  // n2810 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n2811 const "float64"
+    {kMinItems, 2, 0, 0},  // n2812 minItems
+    {kMaxItems, 2, 0, 0},  // maxItems
+    {kPrefixItems, 1605, 2, 0},  // prefixItems
+    {kConst, 71, 0, 0},  // n2814 const 3
+    {kRef, 14, 0, 0},  // n2815 $ref #/$defs/BinaryMember
+    {kProperties, 3586, 2, 0},  // n2816 properties: dtype, shape
+    {kConst, 68, 0, 0},  // n2817 const "float64"
+    {kMinItems, 1, 0, 0},  // n2818 minItems
+    {kMaxItems, 1, 0, 0},  // maxItems
+    {kRef, 14, 0, 0},  // n2819 $ref #/$defs/BinaryMember
+    {kProperties, 3590, 2, 0},  // n2820 properties: dtype, shape
+    {kEnum, 1611, 2, 0},  // n2821 enum
+    {kMinItems, 1, 0, 0},  // n2822 minItems
+    {kMaxItems, 1, 0, 0},  // maxItems
+    {kEnum, 1616, 2, 0},  // n2824 enum
+    {kType, 32, 0, 0},  // n2825 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kEnum, 1618, 2, 0},  // n2826 enum
+    {kAnyOf, 1625, 2, 0},  // n2827 anyOf
+    {kEnum, 1620, 5, 0},  // n2828 enum
+    {kType, 32, 0, 0},  // n2829 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kAnyOf, 1634, 2, 0},  // n2830 anyOf
+    {kEnum, 1627, 7, 0},  // n2831 enum
+    {kType, 32, 0, 0},  // n2832 type
+    {kPattern, 9, 0, 0},  // pattern ^x_[A-Za-z0-9_.-]+$
+    {kType, 32, 0, 0},  // n2833 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 16, 0, 0},  // n2834 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kEnum, 1636, 2, 0},  // n2835 enum
+    {kType, 4, 0, 0},  // n2836 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kPatternProperties, 3596, 1, 0},  // patternProperties
+    {kRequired, 1638, 1, 0},  // required: scaled
+    {kProperties, 3598, 3, 0},  // properties: scaled, factor, epsilon_function
+    {kType, 2, 0, 0},  // n2838 type
+    {kType, 16, 0, 0},  // n2839 type
+    {kType, 32, 0, 0},  // n2840 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 8, 0, 0},  // n2841 type
+    {kItems, 2842, 0, 0},  // items
+    {kType, 16, 0, 0},  // n2842 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n2843 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2844 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 16, 0, 0},  // n2845 type
+    {kType, 16, 0, 0},  // n2846 type
+    {kType, 4, 0, 0},  // n2847 type
+    {kPropertyNames, 2848, 0, 0},  // propertyNames
+    {kAdditionalProperties, 2849, 0, 0},  // additionalProperties
+    {kPattern, 12, 0, 0},  // n2848 pattern ^custom\.[A-Za-z0-9_]+$
+    {kRef, 243, 0, 0},  // n2849 $ref #/$defs/SurfacePointsCustomRole
+    {kIf, 2851, 2853, -1},  // n2850 if
+    {kProperties, 3634, 1, 0},  // n2851 properties: purpose
+    {kRequired, 1639, 1, 0},  // required: purpose
+    {kConst, 433, 0, 0},  // n2852 const "solvation_cavity"
+    {kRequired, 1640, 2, 0},  // n2853 required: model, charge_scaling
+    {kIf, 2855, 2857, -1},  // n2854 if
+    {kProperties, 3636, 1, 0},  // n2855 properties: purpose
+    {kRequired, 1642, 1, 0},  // required: purpose
+    {kConst, 91, 0, 0},  // n2856 const "other"
+    {kRequired, 1643, 1, 0},  // n2857 required: description
+    {kType, 32, 0, 0},  // n2859 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kRef, 2, 0, 0},  // n2860 $ref #/$defs/UnitName
+    {kType, 32, 0, 0},  // n2861 type
+    {kPattern, 24, 0, 0},  // pattern ^x_[A-Za-z0-9_]+(\.[A-Za-z0-9_.-]+)?$
+    {kType, 4, 0, 0},  // n2862 type
+    {kAdditionalProperties, 2863, 0, 0},  // additionalProperties
+    {kOneOf, 1647, 3, 0},  // n2863 oneOf
+    {kRef, 15, 0, 0},  // n2864 $ref #/$defs/JsonMember
+    {kRef, 14, 0, 0},  // n2865 $ref #/$defs/BinaryMember
+    {kRef, 138, 0, 0},  // n2866 $ref #/$defs/OpaqueBinaryMember
+    {kType, 32, 0, 0},  // n2868 type
+    {kType, 32, 0, 0},  // n2869 type
+    {kType, 32, 0, 0},  // n2870 type
+    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
+    {kType, 32, 0, 0},  // n2871 type
+    {kPattern, 1, 0, 0},  // pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\.[0-9]+)?Z$
+    {kType, 32, 0, 0},  // n2872 type
+    {kPattern, 25, 0, 0},  // pattern ^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+    {kType, 8, 0, 0},  // n2873 type
+    {kItems, 2874, 0, 0},  // items
+    {kRef, 246, 0, 0},  // n2874 $ref #/$defs/MetadataAuthor
+    {kType, 32, 0, 0},  // n2875 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2876 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 8, 0, 0},  // n2877 type
+    {kItems, 2878, 0, 0},  // items
+    {kType, 32, 0, 0},  // n2878 type
+    {kType, 8, 0, 0},  // n2879 type
+    {kItems, 2880, 0, 0},  // items
+    {kType, 32, 0, 0},  // n2880 type
+    {kType, 8, 0, 0},  // n2881 type
+    {kItems, 2882, 0, 0},  // items
+    {kType, 32, 0, 0},  // n2882 type
+    {kType, 32, 0, 0},  // n2884 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2885 type
+    {kType, 32, 0, 0},  // n2886 type
+    {kType, 32, 0, 0},  // n2887 type
+    {kType, 32, 0, 0},  // n2889 type
+    {kMinLength, 1, 0, 0},  // minLength
+    {kType, 32, 0, 0},  // n2890 type
+    {kType, 32, 0, 0},  // n2891 type
+    {kType, 16, 0, 0},  // n2892 type
+    {kType, 16, 0, 0},  // n2893 type
+    {kType, 16, 0, 0},  // n2894 type
+    {kType, 16, 0, 0},  // n2895 type
+    {kType, 16, 0, 0},  // n2896 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n2897 type
+    {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
+    {kType, 16, 0, 0},  // n2898 type
+    {kRef, 5, 0, 0},  // n2899 $ref #/$defs/Vec3
+    {kOneOf, 1652, 2, 0},  // n2900 oneOf
+    {kType, 32, 0, 0},  // n2901 type
+    {kRef, 5, 0, 0},  // n2902 $ref #/$defs/Vec3
+    {kType, 8, 0, 0},  // n2903 type
+    {kItems, 2904, 0, 0},  // items
+    {kType, 64, 0, 0},  // n2904 type
+    {kMinimum, 0, 0, 0},  // minimum
+    {kType, 8, 0, 0},  // n2905 type
+    {kItems, 2906, 0, 0},  // items
+    {kType, 4, 0, 0},  // n2906 type
+    {kAdditionalProperties, -1, 0, 0},  // additionalProperties
+    {kRequired, 1654, 2, 0},  // required: atoms, target_angstrom
+    {kProperties, 3708, 2, 0},  // properties: atoms, target_angstrom
+    {kType, 8, 0, 0},  // n2907 type
+    {kItems, 2908, 0, 0},  // items
     {kMinItems, 2, 0, 0},  // minItems
     {kMaxItems, 2, 0, 0},  // maxItems
-    {kType, 64, 0, 0},  // n2837 type
+    {kType, 64, 0, 0},  // n2908 type
     {kMinimum, 0, 0, 0},  // minimum
-    {kType, 16, 0, 0},  // n2838 type
+    {kType, 16, 0, 0},  // n2909 type
     {kExclusiveMinimum, 0, 0, 0},  // exclusiveMinimum
-    {kRef, 1, 0, 0},  // n2840 $ref #/$defs/ValueWithUnits
-    {kType, 32, 0, 0},  // n2841 type
+    {kRef, 1, 0, 0},  // n2911 $ref #/$defs/ValueWithUnits
+    {kType, 32, 0, 0},  // n2912 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 246, 0, 0},  // n2842 $ref #/$defs/EnergyComponents
-    {kType, 8, 0, 0},  // n2843 type
-    {kItems, 2844, 0, 0},  // items
-    {kRef, 247, 0, 0},  // n2844 $ref #/$defs/EnergyByMethod
-    {kType, 32, 0, 0},  // n2845 type
-    {kRef, 1, 0, 0},  // n2846 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2847 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2848 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2849 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2850 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2851 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2852 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2853 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2854 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2855 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2856 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2857 $ref #/$defs/ValueWithUnits
-    {kRef, 1, 0, 0},  // n2858 $ref #/$defs/ValueWithUnits
-    {kType, 32, 0, 0},  // n2860 type
+    {kRef, 252, 0, 0},  // n2913 $ref #/$defs/EnergyComponents
+    {kType, 8, 0, 0},  // n2914 type
+    {kItems, 2915, 0, 0},  // items
+    {kRef, 253, 0, 0},  // n2915 $ref #/$defs/EnergyByMethod
+    {kType, 32, 0, 0},  // n2916 type
+    {kRef, 1, 0, 0},  // n2917 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2918 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2919 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2920 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2921 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2922 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2923 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2924 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2925 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2926 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2927 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2928 $ref #/$defs/ValueWithUnits
+    {kRef, 1, 0, 0},  // n2929 $ref #/$defs/ValueWithUnits
+    {kType, 32, 0, 0},  // n2931 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kRef, 1, 0, 0},  // n2861 $ref #/$defs/ValueWithUnits
-    {kRef, 246, 0, 0},  // n2862 $ref #/$defs/EnergyComponents
-    {kType, 4, 0, 0},  // n2863 type
+    {kRef, 1, 0, 0},  // n2932 $ref #/$defs/ValueWithUnits
+    {kRef, 252, 0, 0},  // n2933 $ref #/$defs/EnergyComponents
+    {kType, 4, 0, 0},  // n2934 type
     {kAdditionalProperties, -1, 0, 0},  // additionalProperties
-    {kRequired, 1610, 1, 0},  // required: version
-    {kProperties, 3676, 3, 0},  // properties: version, schema_uri, critical
-    {kType, 32, 0, 0},  // n2864 type
+    {kRequired, 1659, 1, 0},  // required: version
+    {kProperties, 3762, 3, 0},  // properties: version, schema_uri, critical
+    {kType, 32, 0, 0},  // n2935 type
     {kMinLength, 1, 0, 0},  // minLength
-    {kType, 32, 0, 0},  // n2865 type
-    {kType, 2, 0, 0},  // n2866 type
+    {kType, 32, 0, 0},  // n2936 type
+    {kType, 2, 0, 0},  // n2937 type
 };
 
 // The $defs entries by name, in schema order.
-inline constexpr Def kDefs[248] = {
+inline constexpr Def kDefs[254] = {
     {"ValueWithUnits", 1},
     {"UnitName", 2},
     {"LegacyUnitName", 3},
@@ -19617,17 +19927,23 @@ inline constexpr Def kDefs[248] = {
     {"SectionPropertiesMagnetic", 235},
     {"MagneticPropertiesPayload", 236},
     {"Magnetizability", 237},
-    {"SectionVendor", 238},
-    {"Metadata", 239},
-    {"MetadataAuthor", 240},
-    {"ProvenanceSoftware", 241},
-    {"Thermochemistry", 242},
-    {"DipoleMoment", 243},
-    {"Constraints", 244},
-    {"Energies", 245},
-    {"EnergyComponents", 246},
-    {"EnergyByMethod", 247},
-    {"Extensions", 248},
+    {"SectionSurfacePoints", 238},
+    {"SurfacePointsPositions", 239},
+    {"SurfacePointScalar", 240},
+    {"SurfacePointIndex", 241},
+    {"SurfacePointsMetaPayload", 242},
+    {"SurfacePointsCustomRole", 243},
+    {"SectionVendor", 244},
+    {"Metadata", 245},
+    {"MetadataAuthor", 246},
+    {"ProvenanceSoftware", 247},
+    {"Thermochemistry", 248},
+    {"DipoleMoment", 249},
+    {"Constraints", 250},
+    {"Energies", 251},
+    {"EnergyComponents", 252},
+    {"EnergyByMethod", 253},
+    {"Extensions", 254},
 };
 
 // The patterns of the schema (pattern and patternProperties keys) and their
@@ -28909,6 +29225,107 @@ inline std::vector<std::string> site_map_errors(const std::string& sid, const Js
 }
 
 // A properties.* section, checked after every structure has been read.
+// A surface.points section, checked once every structure is known (spec
+// § 5.20): its members, its parsed meta payload, and the bytes of the members
+// whose values are read.
+struct SurfaceSection {
+    size_t index;
+    std::string sid;
+    const Json* section;
+    const Json* members;
+    Json meta;
+    bool have_meta;
+    std::map<std::string, std::vector<uint8_t>> raws;
+};
+
+// The rules of a surface.points section that its definitions cannot express
+// (spec § 5.20), as (role, code, message): per-point members of one dimension
+// and the length of `points`, finite positive areas, atom indices of the
+// structure (n_atoms < 0 when it does not resolve), one atom radius per atom,
+// and a meta.custom entry per custom.<name> member. Mirrors
+// python/qvf/_surface.py.
+struct SurfaceFinding {
+    std::string role;
+    const char* code;
+    std::string message;
+};
+inline std::vector<SurfaceFinding> surface_errors(const SurfaceSection& ss, int64_t n_atoms) {
+    std::vector<SurfaceFinding> errs;
+    if (!ss.members || !ss.members->is_object()) return errs;
+    const std::string sec = "section " + quote_str(ss.sid) + ": ";
+    std::vector<int64_t> pshape;
+    int64_t n = -1;
+    if (shape_of(get(*ss.members, "points"), pshape) && pshape.size() == 2 && pshape[1] == 3)
+        n = pshape[0];
+    static const std::set<std::string> scalar = {"areas_angstrom2", "charge", "charge_corrected",
+                                                 "potential", "switching", "weight", "atom_index"};
+    for (const auto& kv : ss.members->items()) {
+        const std::string& role = kv.first;
+        if (!scalar.count(role) && role.rfind("custom.", 0) != 0) continue;
+        std::vector<int64_t> shape;
+        if (n >= 0 && shape_of(&kv.second, shape) && !(shape.size() == 1 && shape[0] == n))
+            errs.push_back({role, "E_MEMBER_MALFORMED",
+                            sec + role + " has shape " + dims_str(shape) + " but points has " +
+                                std::to_string(n) + " points; a per-point member is [" +
+                                std::to_string(n) + "] (spec § 5.20)"});
+    }
+    auto dtype_of = [&](const char* role) -> std::string {
+        const Json* m = get(*ss.members, role);
+        const Json* d = m ? get(*m, "dtype") : nullptr;
+        return d && d->is_string() ? d->as_string() : std::string();
+    };
+    auto it = ss.raws.find("areas_angstrom2");
+    if (it != ss.raws.end() && dtype_of("areas_angstrom2") == "float64" && it->second.size() % 8 == 0) {
+        for (size_t k = 0; k < it->second.size() / 8; ++k) {
+            uint64_t bits = 0;
+            for (int b = 7; b >= 0; --b) bits = (bits << 8) | it->second[8 * k + static_cast<size_t>(b)];
+            double a;
+            std::memcpy(&a, &bits, sizeof a);
+            if (!(std::isfinite(a) && a > 0)) {
+                errs.push_back({"areas_angstrom2", "E_MEMBER_MALFORMED",
+                                sec + "areas_angstrom2[" + std::to_string(k) + "] is " +
+                                    format_number(a) +
+                                    "; every segment area is finite and positive (spec § 5.20)"});
+                break;
+            }
+        }
+    }
+    it = ss.raws.find("atom_index");
+    const std::string idt = dtype_of("atom_index");
+    const size_t width = idt == "int32" ? 4 : idt == "int64" ? 8 : 0;
+    if (it != ss.raws.end() && width && n_atoms >= 0 && it->second.size() % width == 0) {
+        for (size_t k = 0; k < it->second.size() / width; ++k) {
+            uint64_t bits = 0;
+            for (size_t b = width; b-- > 0;) bits = (bits << 8) | it->second[width * k + b];
+            const int64_t v = width == 4 ? static_cast<int64_t>(static_cast<int32_t>(static_cast<uint32_t>(bits)))
+                                         : static_cast<int64_t>(bits);
+            if (v < 0 || v >= n_atoms) {
+                errs.push_back({"atom_index", "E_MEMBER_MALFORMED",
+                                sec + "atom_index[" + std::to_string(k) + "] is " + std::to_string(v) +
+                                    " but the structure has " + std::to_string(n_atoms) +
+                                    " atoms (spec § 5.20)"});
+                break;
+            }
+        }
+    }
+    const Json* custom = ss.have_meta && ss.meta.is_object() ? get(ss.meta, "custom") : nullptr;
+    for (const auto& kv : ss.members->items()) {
+        if (kv.first.rfind("custom.", 0) != 0) continue;
+        const Json* entry = custom && custom->is_object() ? get(*custom, kv.first) : nullptr;
+        if (!entry || !entry->is_object())
+            errs.push_back({kv.first, "E_MEMBER_MALFORMED",
+                            sec + "member " + quote_str(kv.first) +
+                                " has no entry in meta.custom (spec § 5.20)"});
+    }
+    const Json* radii = ss.have_meta && ss.meta.is_object() ? get(ss.meta, "atom_radii_angstrom") : nullptr;
+    if (radii && radii->is_array() && n_atoms >= 0 && static_cast<int64_t>(radii->size()) != n_atoms)
+        errs.push_back({"meta", "E_PAYLOAD_SCHEMA",
+                        sec + "meta.atom_radii_angstrom has " + std::to_string(radii->size()) +
+                            " entries but the structure has " + std::to_string(n_atoms) +
+                            " atoms (spec § 5.20)"});
+    return errs;
+}
+
 struct PropertySection {
     size_t index;
     std::string sid, kind;
@@ -30198,6 +30615,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
     std::map<std::string, Json> cells;          // structure id -> payload
     std::vector<GridMember> grid_members;       // grid payloads, checked last
     std::vector<PropertySection> property_sections;      // checked last
+    std::vector<SurfaceSection> surface_sections;        // checked last
     std::vector<BlochSection> bloch_sections;            // checked last
     const Json* declared_ext = get(manifest, "extensions");
     if (declared_ext && !declared_ext->is_object()) declared_ext = nullptr;
@@ -30269,6 +30687,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         std::vector<uint8_t> energies_bytes;  // trajectory-family energies member
         bool have_energies_bytes = false;
         std::map<std::string, std::vector<uint8_t>> plane_axis_bytes;  // spectra.2d x, y
+        std::map<std::string, std::vector<uint8_t>> surface_raws;  // surface.points values
         if (members) {
             for (const auto& kv : members->items()) {
                 const std::string& role = kv.first;
@@ -30450,6 +30869,9 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                             overlap_bytes = bytes;
                             have_overlap = true;
                         }
+                        else if (semantics && kind == "surface.points" &&
+                                 (role == "areas_angstrom2" || role == "atom_index"))
+                            surface_raws[role] = bytes;
                     }
                 }
                 if (semantics && is_trajectory_kind(kind) && role == "energies" && fmt == "binary") {
@@ -30688,6 +31110,12 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
             if (it != docs.end())
                 property_sections.push_back(PropertySection{i, sid, kind, &s, it->second});
         }
+        if (kind == "surface.points") {
+            auto mit = docs.find("meta");
+            surface_sections.push_back(SurfaceSection{i, sid, &s, members,
+                                                      mit != docs.end() ? mit->second : Json(),
+                                                      mit != docs.end(), surface_raws});
+        }
         if (kind == "wavefunction.bloch")
             bloch_sections.push_back(BlochSection{i, sid, &s, members, docs});
         if (kind == "atom_properties" && members)
@@ -30851,6 +31279,19 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
         for (const auto& e : property_errors(p.sid, p.kind, *p.section, p.payload, manifest,
                                              n_atoms_of, only_structure))
             f.error(e.code, member_pointer(p.index, "properties"), e.message);
+
+    // surface.points: lengths, areas, atom indices (spec § 5.20); the structure
+    // may come later.
+    for (const auto& ss : surface_sections) {
+        const Json* ref = get(*ss.section, "structure_ref");
+        int64_t n_atoms = -1;
+        if (ref && ref->is_string()) {
+            auto it = n_atoms_of.find(ref->as_string());
+            if (it != n_atoms_of.end()) n_atoms = it->second;
+        }
+        for (const auto& e : surface_errors(ss, n_atoms))
+            f.error(e.code, member_pointer(ss.index, e.role), e.message);
+    }
 
     // wavefunction.bloch: shapes, and a periodic structure, which may come later.
     for (const auto& b : bloch_sections)

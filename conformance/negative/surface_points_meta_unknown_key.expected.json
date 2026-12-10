@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_meta_unknown_key.qvf",
+  "description": "A meta key 'dielectric_energy'; the surface carries no energies, which belong to the root energies block (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

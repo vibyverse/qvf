@@ -56,6 +56,7 @@ from . import _kinds as qvf_kinds
 from . import _pores
 from . import _regions
 from . import _spectra
+from . import _surface
 
 
 def _find_schema() -> str:
@@ -2981,6 +2982,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
     wavefunction_volumes: list[tuple] = []
     grid_members: list[tuple] = []   # grid payloads, checked last (spec § 5.2)
     property_sections: list[tuple] = []     # properties.*, checked last
+    surface_sections: list[tuple] = []      # surface.points, checked last
     periodic_of: dict[str, bool] = {}  # structure id -> any(pbc)
     bloch_sections: list[tuple] = []        # wavefunction.bloch, checked last
     # Energy decompositions (spec § 5.16) and the difference densities that
@@ -3049,6 +3051,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
         overlap_raw: Optional[bytes] = None   # wavefunction.gto overlap bytes
         energies_raw: Optional[bytes] = None   # trajectory-family energies member
         plane_axes_raw: dict[str, bytes] = {}  # spectra.2d x and y members
+        surface_raws: dict[str, bytes] = {}    # surface.points values (spec § 5.20)
         for role, m in members.items():
             mwhere = _pointer("sections", i, "members", role)
             if (not isinstance(m, dict) or "path" not in m
@@ -3169,6 +3172,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                                   f"itemsize*prod(shape) {itemsize * n}")
                     elif kind == "wavefunction.gto" and role == "overlap":
                         overlap_raw = raw
+                    elif (kind == _surface.KIND
+                          and role in _surface.VALUE_ROLES):
+                        surface_raws[role] = raw
             if (kind in _TRAJECTORY_KINDS and role == "energies"
                     and fmt == "binary"):
                 energies_raw = raw
@@ -3353,6 +3359,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             out.error(code, _pointer("sections", i, "members", role), msg)
         if kind in _PROPERTY_KINDS and "properties" in docs:
             property_sections.append((i, sid, kind, s, docs["properties"]))
+        if kind == _surface.KIND:
+            surface_sections.append((i, sid, s, members, docs.get("meta"),
+                                     surface_raws))
         if kind == "wavefunction.bloch":
             bloch_sections.append((i, sid, s, members, docs))
         if kind == "atom_properties":
@@ -3495,6 +3504,15 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                                               n_atoms_of, only_structure):
                 out.error(code, _pointer("sections", i, "members", "properties"),
                           msg)
+
+        # surface.points: lengths, areas, atom indices (spec § 5.20); the
+        # structure may come later.
+        for i, sid, s, members, meta, raws in surface_sections:
+            ref = s.get("structure_ref")
+            n_struct = n_atoms_of.get(ref) if isinstance(ref, str) else None
+            for role, code, msg in _surface.member_errors(sid, members, meta,
+                                                          raws, n_struct):
+                out.error(code, _pointer("sections", i, "members", role), msg)
 
         # wavefunction.bloch: shapes, and a periodic structure, which may come later.
         for i, sid, s, members, docs in bloch_sections:

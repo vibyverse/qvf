@@ -4422,6 +4422,125 @@ for _name, _change, _text, _code in (
                    _text + " (spec § 5.13).", _code)
 
 
+
+# Surfaces sampled at points (spec § 5.20). Each case changes one thing in a
+# valid surface.points section: a cavity of four points around the water
+# structure. The values are synthetic.
+
+def _surface_meta_ok() -> dict:
+    return {"purpose": "solvation_cavity", "model": "cpcm",
+            "charge_scaling": {"scaled": False},
+            "atom_radii_angstrom": [1.824, 1.32, 1.32]}
+
+
+def _surface_case(name: str, description: str, code: str,
+                  edit: Optional[Callable[[dict, dict, dict], Any]] = None) -> None:
+    """Register ``name``: a valid surface.points section after ``edit``,
+    which receives the section, the binary arrays by role as
+    ``(dtype, values, shape)`` and the meta payload."""
+    def build_case():
+        a = base_archive()
+        arrays: dict = {
+            "points": ("float64", [0.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 0.0,
+                                   0.0, -2.0, 0.0], [4, 3]),
+            "areas_angstrom2": ("float64", [12.5, 12.5, 12.5, 12.5], [4]),
+            "atom_index": ("int32", [0, 1, 0, 2], [4]),
+            "charge": ("float64", [0.01, -0.02, 0.0, 0.0105], [4]),
+        }
+        meta = _surface_meta_ok()
+        section = {"id": "cavity", "kind": "surface.points",
+                   "structure_ref": "structure", "members": {}}
+        if edit is not None:
+            edit(section, arrays, meta)
+        if section.pop("_drop_meta", False):
+            meta = None
+        files = {}
+        fmt = {"float64": "d", "int32": "i", "int64": "q"}
+        for role, (dtype, values, shape) in arrays.items():
+            data = struct.pack(f"<{len(values)}{fmt[dtype]}", *values)
+            path = f"cavity/{role}.bin"
+            section["members"][role] = binary_member(path, data, dtype, shape)
+            files[path] = data
+        if meta is not None:
+            data = _json(meta)
+            section["members"]["meta"] = json_member("cavity/meta.json", data)
+            files["cavity/meta.json"] = data
+        a.add_section(section, files)
+        return (a.to_bytes(), description, _err(code), None)
+    CASES[name] = build_case
+
+
+def _set_member(role, value):
+    return lambda s, arr, m: arr.__setitem__(role, value)
+
+
+for _name, _text, _code, _edit in (
+    ("no_structure_ref", "A surface.points section without structure_ref: "
+     "the surface surrounds a structure", "E_SCHEMA",
+     lambda s, arr, m: s.pop("structure_ref")),
+    ("structure_ref_unresolved", "A surface.points section whose "
+     "structure_ref names no section", "E_REF_UNRESOLVED",
+     lambda s, arr, m: s.update(structure_ref="solute")),
+    ("no_points", "A surface.points section without points", "E_SCHEMA",
+     lambda s, arr, m: arr.pop("points")),
+    ("points_shape", "Points of shape [6, 2]; a position has three "
+     "coordinates", "E_SCHEMA",
+     _set_member("points", ("float64", [0.0] * 12, [6, 2]))),
+    ("no_meta", "A surface.points section without its meta member",
+     "E_SCHEMA", lambda s, arr, m: s.update(_drop_meta=True)),
+    ("unknown_role", "A member role 'sigma' outside the role list; a further "
+     "value per point is a custom.<name> role", "E_SCHEMA",
+     _set_member("sigma", ("float64", [0.001] * 4, [4]))),
+    ("atom_index_float", "An atom_index member of dtype float64", "E_SCHEMA",
+     _set_member("atom_index", ("float64", [0.0, 1.0, 0.0, 2.0], [4]))),
+    ("charge_length", "Three charges for four points", "E_MEMBER_MALFORMED",
+     _set_member("charge", ("float64", [0.01, -0.02, 0.0], [3]))),
+    ("areas_length", "Five areas for four points", "E_MEMBER_MALFORMED",
+     _set_member("areas_angstrom2", ("float64", [10.0] * 5, [5]))),
+    ("area_zero", "A segment of area zero; every area is finite and positive",
+     "E_MEMBER_MALFORMED",
+     _set_member("areas_angstrom2", ("float64", [12.5, 0.0, 12.5, 12.5], [4]))),
+    ("area_negative", "A segment of negative area", "E_MEMBER_MALFORMED",
+     _set_member("areas_angstrom2", ("float64", [12.5, 12.5, -1.0, 12.5], [4]))),
+    ("area_nan", "A segment whose area is NaN", "E_MEMBER_MALFORMED",
+     _set_member("areas_angstrom2", ("float64", [12.5, 12.5, 12.5, math.nan], [4]))),
+    ("atom_index_out_of_range", "A point owned by atom 3 of a structure of "
+     "three atoms", "E_MEMBER_MALFORMED",
+     _set_member("atom_index", ("int32", [0, 1, 3, 2], [4]))),
+    ("atom_index_negative", "A point owned by atom -1", "E_MEMBER_MALFORMED",
+     _set_member("atom_index", ("int64", [0, -1, 0, 2], [4]))),
+    ("custom_no_meta_entry", "A custom.sigma member without its meta.custom "
+     "entry", "E_MEMBER_MALFORMED",
+     _set_member("custom.sigma", ("float64", [0.001] * 4, [4]))),
+    ("radii_length", "Two atom radii for a structure of three atoms",
+     "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.update(atom_radii_angstrom=[1.824, 1.32])),
+    ("no_purpose", "A meta payload without purpose", "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.pop("purpose")),
+    ("purpose_unknown", "A purpose 'cavity', not solvation_cavity or other",
+     "E_PAYLOAD_SCHEMA", lambda s, arr, m: m.update(purpose="cavity")),
+    ("other_no_description", "A surface of purpose 'other' without its "
+     "description", "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.update(purpose="other")),
+    ("cavity_no_model", "A solvation cavity without its model",
+     "E_PAYLOAD_SCHEMA", lambda s, arr, m: m.pop("model")),
+    ("cavity_no_charge_scaling", "A solvation cavity that does not say "
+     "whether its charges include f(eps)", "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.pop("charge_scaling")),
+    ("component_unknown", "A component 'reference', not solute or solvent",
+     "E_PAYLOAD_SCHEMA", lambda s, arr, m: m.update(component="reference")),
+    ("epsilon_zero", "A relative permittivity of 0", "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.update(epsilon=0.0)),
+    ("meta_unknown_key", "A meta key 'dielectric_energy'; the surface "
+     "carries no energies, which belong to the root energies block",
+     "E_PAYLOAD_SCHEMA",
+     lambda s, arr, m: m.update(dielectric_energy={"value": -0.0089,
+                                                   "units": "hartree"})),
+):
+    _surface_case(f"surface_points_{_name}", _text + " (spec § 5.20).",
+                  _code, _edit)
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

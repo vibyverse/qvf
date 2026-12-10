@@ -64,6 +64,7 @@ namespace tables {
 inline constexpr const char* kDtypes0[] = {"float32", "float64"};
 inline constexpr const char* kDtypes1[] = {"float64"};
 inline constexpr const char* kDtypes2[] = {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"};
+inline constexpr const char* kDtypes3[] = {"int32", "int64"};
 
 // structure ($defs/SectionStructure)
 inline constexpr RoleInfo kRoles0[] = {
@@ -445,6 +446,19 @@ inline constexpr RoleInfo kRoles67[] = {
 inline constexpr RoleInfo kRoles68[] = {
     {"properties", true, Format::Json, nullptr, 0, -1, -1, "MagneticPropertiesPayload", false},
 };
+// surface.points ($defs/SectionSurfacePoints)
+inline constexpr RoleInfo kRoles69[] = {
+    {"points", true, Format::Binary, kDtypes1, 1, 2, 2, "", false},
+    {"meta", true, Format::Json, nullptr, 0, -1, -1, "SurfacePointsMetaPayload", false},
+    {"areas_angstrom2", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"atom_index", false, Format::Binary, kDtypes3, 2, 1, 1, "", false},
+    {"charge", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"charge_corrected", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"potential", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"switching", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"weight", false, Format::Binary, kDtypes1, 1, 1, 1, "", false},
+    {"^custom\\.[A-Za-z0-9_]+$", false, Format::Binary, kDtypes1, 1, 1, 1, "", true},
+};
 }  // namespace tables
 
 // Every canonical kind, in registry.json order.
@@ -518,8 +532,9 @@ inline constexpr KindInfo kKindInfos[] = {
     {"electrochemistry.impedance", tables::kRoles66, 1, false},
     {"spectra.2d", tables::kRoles67, 4, false},
     {"properties.magnetic", tables::kRoles68, 1, false},
+    {"surface.points", tables::kRoles69, 10, false},
 };
-inline constexpr std::size_t kKindCount = 69;
+inline constexpr std::size_t kKindCount = 70;
 
 // The canonical kind names (registry.json order); a vendor kind x_<...> is
 // not among them.
@@ -538,7 +553,7 @@ inline constexpr std::string_view kCanonicalKinds[] = {
     "spectra.xes", "spectra.mossbauer", "energy_decomposition", "diffraction.powder",
     "diffraction.reflections", "pores.summary", "pores.network", "pores.size_distribution",
     "electrochemistry.series", "electrochemistry.impedance", "spectra.2d",
-    "properties.magnetic",
+    "properties.magnetic", "surface.points",
 };
 
 // The KindInfo of a canonical kind, or nullptr (unknown or vendor kinds).
@@ -636,6 +651,7 @@ inline constexpr PayloadDef kPayloadDefs[] = {
     {"electrochemistry.impedance", "impedance", "ElectrochemistryImpedancePayload"},
     {"spectra.2d", "metadata", "Spectrum2DPayload"},
     {"properties.magnetic", "properties", "MagneticPropertiesPayload"},
+    {"surface.points", "meta", "SurfacePointsMetaPayload"},
     {"volume.transition_density", "grid", "VolumeGridPayload"},
 };
 

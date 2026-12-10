@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_area_negative.qvf",
+  "description": "A segment of negative area (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

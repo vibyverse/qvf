@@ -948,6 +948,7 @@ units as the contract (they may convert for display).
 | `properties.elastic.stiffness`, moduli | GPa; `compliance` in GPa⁻¹; `poisson_ratio` dimensionless (§ 5.13) |
 | `properties.dielectric.electronic` / `.ionic` / `.static` | dimensionless (relative permittivity) (§ 5.13) |
 | `properties.dielectric.born_charges` / `.piezoelectric` | e / C · m⁻² (§ 5.13) |
+| `surface.points` `points` / `areas_angstrom2` / `charge`, `charge_corrected` / `potential` | Å, in the frame of the structure / Å² / e / hartree / e; `switching` and `weight` dimensionless; `meta` radii, area and volume in Å, Å², Å³, fixed by the field names (§ 5.20) |
 | `properties.magnetic.magnetizability` tensors and values | atomic units of magnetizability, e² a₀² / mₑ (`e2_bohr2_per_me`); `origin`, when a vector, in bohr (§ 5.13) |
 
 When adding fields, prefer unit-bearing names (`energy_eh`, `energy_ev`,
@@ -1236,6 +1237,7 @@ subsections give the payload shapes that matter for interoperability.
 | `electrochemistry.impedance` (provisional) | `impedance` (JSON, `$defs/ElectrochemistryImpedancePayload`) (§ 5.19) |
 | `spectra.2d` (provisional) | `metadata` (JSON, `$defs/Spectrum2DPayload`) + `x` + `y` (float64 [n], eV) + `intensities` (float64 [n_x, n_y]); optional section field `component` (§ 5.4) |
 | `properties.magnetic` (provisional) | `properties` (JSON, `$defs/MagneticPropertiesPayload`) (§ 5.13) |
+| `surface.points` (provisional) | `points` (float64 [n_points, 3]) + `meta` (JSON, `$defs/SurfacePointsMetaPayload`); optional per-point members (§ 5.20); the section field `structure_ref` is required |
 | `x_<vendor>.*` | any mix of valid JSON/binary members |
 
 **Payload definitions.** A JSON member whose section kind and role have a
@@ -5798,6 +5800,89 @@ matches the electrodes and the pH, that a fit reproduces its points or that
 its `range` lies inside the axis, that the frequencies are ordered, or that
 a spectrum satisfies the Kramers-Kronig relations.
 
+### 5.20 Surfaces sampled at points
+
+Provisional (§ 7.5). A `surface.points` section holds a surface given as
+points, each with an area and values: the cavity of a continuum solvation
+model (CPCM, COSMO, SMD, COSMO-RS) with its screening charges is the case
+this revision specifies. The section-level `structure_ref` is **required**
+(the schema checks it; § 4.1 resolves it): it names the structure the
+surface surrounds, whose Cartesian frame the positions share and whose atoms
+`atom_index` and `meta.atom_radii_angstrom` follow.
+
+| Member | Format | Required | Meaning | Unit |
+|---|---|:--:|---|---|
+| `points` | float64 [n_points, 3] | **yes** | Position of each point, Cartesian, in the frame of the structure. Its leading dimension is n_points. | Å |
+| `meta` | JSON (`$defs/SurfacePointsMetaPayload`, **strict**) | **yes** | What the surface is, and its totals (below). | — |
+| `areas_angstrom2` | float64 [n_points] | no | Area of the surface segment each point stands for; every value finite and > 0. | Å² |
+| `atom_index` | int32 or int64 [n_points] | no | 0-based index of the atom of the structure that owns the point. | — |
+| `charge` | float64 [n_points] | no | The charge on each segment, as computed; `meta.charge_scaling` says whether it includes f(ε). | e |
+| `charge_corrected` | float64 [n_points] | no | The charge after the producer's outlying-charge correction, in the same scaling. | e |
+| `potential` | float64 [n_points] | no | The electrostatic potential of the solute at the point. | hartree / e |
+| `switching` | float64 [n_points] | no | The value of the model's switching (smoothing) function at the point. | dimensionless |
+| `weight` | float64 [n_points] | no | The quadrature weight of the point (a Lebedev weight, say). | dimensionless |
+| `custom.<name>` | float64 [n_points] | no | Any other value per point, described by an entry of `meta.custom`. | as `meta.custom` says |
+
+The `meta` payload:
+
+| Field | Type | Meaning | Unit |
+|---|---|---|---|
+| `purpose` | string, **required** | `solvation_cavity`, or `other` with `description`. | — |
+| `description` | string | What the surface is; **required** for `other`. | — |
+| `component` | string | `solute` or `solvent`: whose cavity this is, when a calculation has more than one (below). | — |
+| `surface_type` | string | `vdw`, `sas`, `ses`, `isodensity`, `other`, or an `x_` name. | — |
+| `model` | string | `cpcm`, `cosmo`, `smd`, `cosmo_rs`, `iefpcm`, `ddcosmo`, `alpb`, or an `x_` name; **required** for a solvation cavity. | — |
+| `solvent` | string | The solvent, by name. | — |
+| `epsilon` | number > 0 | The relative permittivity used; absent for a conductor reference (ε = ∞). | — |
+| `charge_scheme` | string | `point` or `gaussian`: how a charge is distributed. | — |
+| `charge_scaling` | object | `scaled` (boolean, **required**): whether `charge` and `charge_corrected` include the scaling function f(ε) of the model; `factor` (number): f(ε); `epsilon_function` (string): the function. **Required** for a solvation cavity. | — |
+| `atom_radii_angstrom` | number[] > 0 | Radius of the sphere of each atom of the structure, in its atom order. | Å |
+| `total_area_angstrom2`, `volume_angstrom3` | number ≥ 0 | The total area and enclosed volume the producer reports. | Å², Å³ |
+| `surface_charge_e`, `corrected_surface_charge_e` | number | The total charge and total corrected charge the producer reports. | e |
+| `custom` | object | One entry per `custom.<name>` member, keyed by the role: `description` (**required**) and `units` (a unit name of § 4.3). | — |
+
+**Producer facts.** A producer converts lengths from bohr to Å and areas to
+Å² when it writes, as for every structure-frame position of QVF (§ 4.3).
+For ORCA's `.cpcm` file (identical in layout in ORCA 6.1.1 and 7.0.0, as
+checked on real files for vibyverse/qvf#49) the per-point columns map
+to `points`, `areas_angstrom2`, `potential`, `charge`, `weight` (`w_leb`),
+`switching` (`Switch_F`) and `atom_index`, and the corrected charges of
+`.cpcm_corr` to `charge_corrected`, in the same order. ORCA writes the charges
+**unscaled** by f(ε), so `charge_scaling.scaled` is `false`. On those files
+the sum of `charge` equals the printed surface charge, the sum of the areas
+equals the header area, and the corrected charges sum to 0. The `.smd` file
+is not a surface. A producer **SHOULD** make the sum of `areas_angstrom2`
+agree with `total_area_angstrom2` and the sum of `charge` with
+`surface_charge_e`; validators do not compare them.
+
+**Energies.** The surface carries no energies. The dielectric (solvation)
+energy of the calculation belongs to the root `energies` block, as the
+`solvation` component (§ 3.6); finer terms, such as an outlying-charge
+correction, are `x_` components there.
+
+**Two cavities.** A COSMO-RS job computes a cavity of the solute and one of
+each solvent. Each is its own `surface.points` section with its own
+`structure_ref`, naming its own `structure` section, and `meta.component`
+says which is which; a producer **MAY** tie them together with `group`
+(§ 4.1).
+
+**σ and triangulations.** The screening charge density σ = q / A follows
+from `charge` and `areas_angstrom2` and has no role. Triangulated surfaces
+are not part of this revision: a triangle list over `points` would not
+describe GEPOL tesserae, whose vertices are not the points that carry the
+charges, and a Hirshfeld or isodensity mesh carries values on its vertices
+but no segment areas or charges. Whether such a mesh becomes a `faces`
+member of this kind or a kind of its own is left to a later, additive
+revision; no producer of the solvation case writes triangles.
+
+A validator checks (§ 6) that every per-point member has the leading
+dimension n_points of `points` (one dimension, `E_MEMBER_MALFORMED`), that
+every `areas_angstrom2` value is finite and positive (`E_MEMBER_MALFORMED`),
+that every `atom_index` value names an atom of the section's structure when
+that resolves (`E_MEMBER_MALFORMED`), that `meta.atom_radii_angstrom` has one
+entry per atom of that structure (`E_PAYLOAD_SCHEMA`), and that every
+`custom.<name>` member has its `meta.custom` entry (`E_MEMBER_MALFORMED`).
+
 ---
 
 ## 6. Validation semantics
@@ -6092,6 +6177,15 @@ Members and kind-specific rules:
   `pores.size_distribution` payload's `diameters_angstrom` and `values` have
   the same length: four rules their payload definitions cannot express
   (§ 5.18). A violation is `E_PAYLOAD_SCHEMA`.
+* `surface.points` (§ 5.20): every per-point member (`areas_angstrom2`,
+  `atom_index`, `charge`, `charge_corrected`, `potential`, `switching`,
+  `weight`, `custom.<name>`) has the shape [n_points], with n_points the
+  leading dimension of `points`; every `areas_angstrom2` value is finite and
+  positive; every `atom_index` value names an atom of the section's
+  structure when that resolves; and every `custom.<name>` member has an
+  entry in `meta.custom`. Each violation is `E_MEMBER_MALFORMED`.
+  `meta.atom_radii_angstrom` has one entry per atom of that structure, or
+  the finding is `E_PAYLOAD_SCHEMA`.
 * An `electrochemistry.series` payload's `x`, `y` and, when present,
   `uncertainties` have the same length, and an `electrochemistry.impedance`
   payload's `frequencies_hz`, `z_real` and `z_imaginary` have the same
@@ -6453,6 +6547,13 @@ These are acknowledged limitations of v1, not defects:
    magnetic response tensors, a frequency-dependent magnetizability, and
    both the raw and the symmetrized tensor in one payload are left to later,
    additive revisions.
+17. **Surfaces sampled at points.** `surface.points` (§ 5.20) is
+   provisional, accepted by the maintainer on 2026-12-10, and specifies the
+   cavity of a continuum solvation model. Triangulated surfaces with vertex
+   arrays (GEPOL tesserae, Hirshfeld surfaces), vector values per point, a
+   role for the Gaussian exponent of a charge, the energy of a COSMO-RS
+   solvent cavity, and validator checks of the reported totals are left to
+   later, additive revisions.
 
 ---
 
@@ -6748,14 +6849,14 @@ finding about a member's payload points at the member spec that declares it.
 | `E_RESERVED_ID` | error | § 3.1, § 3.4 | A section `id` is `auto_open`, `bookmarks`, `camera` or `crossfade`. |
 | `E_KIND_UNKNOWN` | error | § 7.3 | A `kind` is neither canonical nor `x_<vendor>.*`. |
 | `E_CRITICAL_UNDECLARED` | error | § 7.4 | A `critical: true` vendor section's namespace is not declared in root `extensions`. |
-| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.4, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; the `intensities` of a `spectra.2d` section are not [n_x, n_y] or its `x` or `y` values are not finite and strictly monotonic; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; a `properties.magnetic` symmetrized magnetizability is not symmetric, its parts do not sum to the tensor, or its `isotropic` is not a third of the trace; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
+| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.4, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16, § 5.20 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; the `intensities` of a `spectra.2d` section are not [n_x, n_y] or its `x` or `y` values are not finite and strictly monotonic; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; a `properties.magnetic` symmetrized magnetizability is not symmetric, its parts do not sum to the tensor, or its `isotropic` is not a third of the trace; a per-point member of a `surface.points` section is not [n_points], an area is not finite and positive, an `atom_index` names no atom of its structure, or a `custom.<name>` member has no `meta.custom` entry; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
 | `E_MEMBER_MISSING` | error | § 4.2 | A declared member `path` is not in the archive. |
 | `E_SHA256_MISMATCH` | error | § 4.2 | A member's bytes do not match its `sha256`. |
 | `E_JSON_INVALID` | error | § 4.2 | A JSON member is not UTF-8 JSON. |
 | `E_DTYPE` | error | § 4.2 | A binary member's `dtype` is not a § 4.2 dtype name. |
 | `E_BINARY_SIZE` | error | § 4.2 | A binary member's byte length differs from `itemsize × ∏(shape)`, or a member's declared `size` (JSON, binary or opaque) differs from the uncompressed size the ZIP central directory records for its entry. |
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
-| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length or a peak's `assignment.modes` repeats a mode (§ 5.4), the `anharmonic` block of a `vibrations` payload has an array of the wrong length, an asymmetric `constants` matrix, a fundamental for an imaginary mode, a mode index out of range or a band that repeats a mode or has fewer than two quanta (§ 5.5), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19), or a one-dimensional spectrum with `sampling` `curve` or `histogram` has x values that are not strictly monotonic, or a histogram's bins differ in width (§ 5.4). |
+| `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length or a peak's `assignment.modes` repeats a mode (§ 5.4), the `anharmonic` block of a `vibrations` payload has an array of the wrong length, an asymmetric `constants` matrix, a fundamental for an imaginary mode, a mode index out of range or a band that repeats a mode or has fewer than two quanta (§ 5.5), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19), or a one-dimensional spectrum with `sampling` `curve` or `histogram` has x values that are not strictly monotonic, or a histogram's bins differ in width (§ 5.4), or a `surface.points` `meta.atom_radii_angstrom` does not have one entry per atom of its structure (§ 5.20). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
 | `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge`, the sum taken over the atoms that are not ghosts (`ghost: true`), is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
 | `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, an orbital pair's `density_ref` a `volume.difference` section, or a fragment's `region` a region of the section's structure; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section; or a spectrum's `cut.plane_ref` does not name a `spectra.2d` section, or a `spectra.2d` `metadata.states_ref` an `excited_states` section. |

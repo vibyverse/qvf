@@ -5448,6 +5448,105 @@ class QvfWriter:
 
     # -- bands / dos ------------------------------------------------------
 
+    def add_surface_points(
+            self, points: Any, *, structure_ref: str,
+            purpose: str = "solvation_cavity",
+            areas_angstrom2: Any = None, atom_index: Any = None,
+            charge: Any = None, charge_corrected: Any = None,
+            potential: Any = None, switching: Any = None, weight: Any = None,
+            custom: Mapping[str, tuple] | None = None,
+            meta: Mapping[str, Any] | None = None,
+            label: str | None = None, group: str | None = None,
+            section_id: str = "surface") -> str:
+        """Add a ``surface.points`` section (spec § 5.20): a surface given as
+        points with values per point, such as the cavity of a continuum
+        solvation model.
+
+        ``points`` is ``[n_points, 3]`` in Å, Cartesian in the frame of the
+        structure ``structure_ref`` (required, already added); convert from
+        bohr first. The per-point arrays, each ``[n_points]``, are optional:
+        ``areas_angstrom2`` (Å², finite and positive), ``atom_index`` (0-based
+        atoms of the structure, written as int32), ``charge`` and
+        ``charge_corrected`` (e), ``potential`` (hartree / e), ``switching``
+        and ``weight`` (dimensionless). ``custom`` maps a name to ``(array,
+        {"description": ..., "units"?: unit name})`` and writes the role
+        ``custom.<name>``. ``meta`` holds the remaining fields of
+        ``$defs/SurfacePointsMetaPayload`` (``model``, ``charge_scaling``,
+        ``component``, ``solvent``, ``epsilon``, ``atom_radii_angstrom``, the
+        totals, ...); ``purpose`` is written into it. ``group`` ties the
+        cavities of one job together (spec § 4.1). Raises ``ValueError``
+        before anything is written when a rule of spec § 5.20 is broken.
+        """
+        from . import _surface
+        self._check_new_id(section_id)
+        what = "surface.points"
+        target = next((s for s in self._sections if s["id"] == structure_ref), None)
+        if target is None or target["kind"] != "structure":
+            raise ValueError(f"{what}: structure_ref {structure_ref!r} names no "
+                             f"structure section added so far")
+        pts = _real_array(points, f"{what} points")
+        if pts.ndim != 2 or pts.shape[1] != 3:
+            raise ValueError(f"{what}: points must be [n_points, 3], got "
+                             f"shape {list(pts.shape)}")
+        if not np.all(np.isfinite(pts)):
+            raise ValueError(f"{what}: points must be finite")
+        n = pts.shape[0]
+        body: dict[str, Any] = {"purpose": purpose}
+        body.update(dict(meta or {}))
+        arrays: dict[str, tuple] = {}
+        for role, value in (("areas_angstrom2", areas_angstrom2),
+                            ("charge", charge),
+                            ("charge_corrected", charge_corrected),
+                            ("potential", potential), ("switching", switching),
+                            ("weight", weight)):
+            if value is not None:
+                arrays[role] = (_real_array(value, f"{what} {role}")
+                                .astype(np.float64), "float64")
+        if atom_index is not None:
+            idx = np.asarray(atom_index)
+            if idx.dtype.kind not in "iu":
+                raise ValueError(f"{what}: atom_index must be integers")
+            arrays["atom_index"] = (idx.astype(np.int32), "int32")
+        if custom:
+            entries = dict(body.get("custom") or {})
+            for name, (value, entry) in custom.items():
+                if not re.fullmatch(r"[A-Za-z0-9_]+", str(name)):
+                    raise ValueError(f"{what}: custom name {name!r} must be "
+                                     f"[A-Za-z0-9_]+")
+                arrays[f"custom.{name}"] = (_real_array(value, f"{what} {name}")
+                                            .astype(np.float64), "float64")
+                entries[f"custom.{name}"] = dict(entry)
+            body["custom"] = entries
+        members_spec = {"points": {"dtype": "float64", "shape": [n, 3]},
+                        "meta": {}}
+        raws: dict[str, bytes] = {}
+        for role, (arr, dtype) in arrays.items():
+            members_spec[role] = {"dtype": dtype, "shape": list(arr.shape)}
+            if role in _surface.VALUE_ROLES:
+                raws[role] = arr.astype("<" + arr.dtype.str[1:]).tobytes()
+        n_atoms = None
+        raw_structure = self._files.get(
+            target.get("members", {}).get("structure", {}).get("path", ""))
+        if raw_structure is not None:
+            atoms = json.loads(raw_structure).get("atoms")
+            n_atoms = len(atoms) if isinstance(atoms, list) else None
+        problems = _surface.member_errors(section_id, members_spec, body, raws,
+                                          n_atoms)
+        if problems:
+            raise ValueError("; ".join(msg for _, _, msg in problems))
+        sid = self._reserve_id(section_id)
+        members: dict[str, Any] = {
+            "points": self._binary_member(f"{sid}/points.bin", pts, "float64")}
+        for role, (arr, dtype) in arrays.items():
+            members[role] = self._binary_member(f"{sid}/{role}.bin", arr, dtype)
+        members["meta"] = self._json_member(f"{sid}/meta.json", body)
+        section: dict[str, Any] = {"id": sid, "kind": what,
+                                   "structure_ref": structure_ref}
+        if group is not None:
+            section["group"] = group
+        section["members"] = members
+        return self._push(section, label=label)
+
     def add_bands(self, kpath: Mapping[str, Any], eigenvalues: np.ndarray, *,
                  projections: np.ndarray | None = None,
                  occupations: np.ndarray | None = None,

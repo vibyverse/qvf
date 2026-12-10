@@ -1,0 +1,10 @@
+{
+  "archive": "surface_points_purpose_unknown.qvf",
+  "description": "A purpose 'cavity', not solvation_cavity or other (spec \u00a7 5.20).",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}
