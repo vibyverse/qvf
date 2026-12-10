@@ -102,8 +102,10 @@ check of an `overlap` member, `E_NORMALIZATION`, a structure's `charge` and
 `multiplicity`, `E_CHARGE_MULTIPLICITY`, the step ids of a `reaction.scheme`, a
 grid `units.data` against the unit spec § 4.3 fixes for its volume kind,
 `E_UNIT_CONTRADICTED`, a `dos.projected` section without a channel, the
-warning `W_DOS_CHANNELS_EMPTY`),
+warning `W_DOS_CHANNELS_EMPTY`, the `regions` of a structure payload and the
+warnings `W_REGION_LINK_BOUNDARY` and `W_REGION_ACTIVE_FROZEN`),
 `references` (operands, `trajectory_ref`, `job_ref`, `files` index, the
+region an `energy_decomposition` fragment names, the
 participants of a `reaction.scheme`, the atom indices of a `bonds` section
 against the structure its `structure_ref` names, the periodic `image` of every
 bond against the `pbc` of its structure, the `atom_sites` site map of a

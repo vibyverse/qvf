@@ -1,0 +1,10 @@
+{
+  "archive": "region_atoms_repeated.qvf",
+  "description": "A region that lists atom 1 twice; region atoms are unique ($defs/StructureRegion). (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

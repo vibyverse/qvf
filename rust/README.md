@@ -353,7 +353,10 @@ and runs all of its checks in the same order, with the same codes:
   grid spans, property kinds, 1-D spectra, reaction schemes and reaction
   energies, declared units (a grid `units.data` against the unit of its
   volume kind, `E_UNIT_CONTRADICTED`), root consistency, a `dos.projected`
-  section without a channel (the warning `W_DOS_CHANNELS_EMPTY`).
+  section without a channel (the warning `W_DOS_CHANNELS_EMPTY`), the
+  `regions` of a structure payload (the warnings `W_REGION_LINK_BOUNDARY`
+  and `W_REGION_ACTIVE_FROZEN`); ghost atoms are left out of the electron
+  count.
 * references: every cross-reference the other validators resolve.
 
 Current results (`cargo test --test conformance -- --nocapture`):

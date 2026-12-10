@@ -1,0 +1,10 @@
+{
+  "archive": "region_boundary_bond_outside_region.qvf",
+  "description": "A cut bond [1, 4] whose second atom, 4, is not an atom of its link region [3]; the second atom is the one a link atom replaces. (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

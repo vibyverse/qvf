@@ -134,7 +134,8 @@ public:
     // (E_CHARGE_MULTIPLICITY) and, with one structure section, against
     // provenance (spec § 5.1), the root energies consistency rule, unit names
     // (W_UNIT_UNKNOWN, spec § 4.3), a dos.projected section without a channel
-    // (W_DOS_CHANNELS_EMPTY, spec § 5.6), and the JSON Schema (E_SCHEMA,
+    // (W_DOS_CHANNELS_EMPTY, spec § 5.6), the regions of a structure payload
+    // (W_REGION_LINK_BOUNDARY, W_REGION_ACTIVE_FROZEN, spec § 5.1), and the JSON Schema (E_SCHEMA,
     // E_PAYLOAD_SCHEMA) unless `options.schema_check` is false (then
     // W_SCHEMA_SKIPPED). The withdrawn qvf_version 2 is checked as 1 and
     // reported as the warning W_VERSION_WITHDRAWN (spec § 3.1).

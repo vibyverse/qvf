@@ -53,6 +53,7 @@ from . import _eda
 from . import _electrochemistry
 from . import _kinds as qvf_kinds
 from . import _pores
+from . import _regions
 
 
 def _find_schema() -> str:
@@ -1484,7 +1485,9 @@ def _transition_density_errors(sid: str, section: dict,
 
 def _eda_errors(sid: str, section: dict, payload: Any,
                 kinds_by_id: dict[str, str], n_atoms_of: dict[str, int],
-                first_structure: Optional[str]) -> list[tuple[str, str, str]]:
+                first_structure: Optional[str],
+                structure_docs: Optional[dict[str, Any]] = None
+                ) -> list[tuple[str, str, str]]:
     """Rules of an ``energy_decomposition`` section that JSON Schema cannot express (spec
     § 5.16): the payload rules of :func:`qvf._eda.payload_errors`, the
     section's ``wavefunction_ref`` and every pair's ``density_ref``. Returns
@@ -1504,6 +1507,11 @@ def _eda_errors(sid: str, section: dict, payload: Any,
     n_atoms = n_atoms_of.get(ref) if isinstance(ref, str) else None
     for code, msg in _eda.payload_errors(payload, n_atoms):
         errors.append((code, "", sec + msg))
+    if isinstance(ref, str) and structure_docs is not None:
+        fragments = payload.get("fragments") if isinstance(payload, dict) else None
+        for code, msg in _regions.fragment_region_findings(fragments,
+                                                           structure_docs.get(ref)):
+            errors.append((code, "", sec + msg))
     pairs = payload.get("orbital_pairs") if isinstance(payload, dict) else None
     if isinstance(pairs, dict) and isinstance(pairs.get("pairs"), list):
         for k, pair in enumerate(pairs["pairs"]):
@@ -3045,13 +3053,17 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                         if isinstance(doc, dict):
                             for msg in _adp_errors(sid, doc, doc.get("pbc")):
                                 out.error("E_MEMBER_MALFORMED", mwhere, msg)
+                            for code, msg in _regions.payload_findings(doc):
+                                (out.warning if code.startswith("W_") else out.error)(
+                                    code, mwhere, f"section {sid!r}: {msg}")
                         if (isinstance(doc, dict)
                                 and isinstance(doc.get("atoms"), list)):
                             n_atoms_of.setdefault(sid, len(doc["atoms"]))
-                            zs = [a.get("atomic_number") if isinstance(a, dict)
-                                  else None for a in doc["atoms"]]
-                            if all(_is_int(z) and z >= 0 for z in zs):
-                                sum_z_of.setdefault(sid, sum(zs))
+                            # Ghost atoms carry no nuclear charge (spec
+                            # § 5.1, *Ghost atoms*).
+                            z_total = _regions.sum_z(doc["atoms"])
+                            if z_total is not None:
+                                sum_z_of.setdefault(sid, z_total)
                         structure_docs.setdefault(sid, doc)
                         if isinstance(doc, dict):
                             cells_of.setdefault(sid, (doc.get("pbc"),
@@ -3290,6 +3302,17 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                     sid, s, sum_z_of.get(sid), manifest.get("provenance"),
                     len(structure_ids) == 1):
                 out.error(code, _pointer("sections", i, field), msg)
+        # Active regions against the root frozen atoms (spec § 3.3, § 5.1):
+        # root blocks name no structure, so only with exactly one.
+        if only_structure is not None:
+            both = _regions.active_frozen(structure_docs.get(only_structure),
+                                          manifest.get("constraints"))
+            if both:
+                out.warning("W_REGION_ACTIVE_FROZEN",
+                            _pointer("constraints", "frozen_atoms"),
+                            f"constraints.frozen_atoms lists atoms {both}, which an "
+                            f"active region of structure {only_structure!r} says "
+                            f"were moved (spec § 3.3, § 5.1)")
 
         # forces / hessian: shapes against the structure, which may come later.
         for i, sid, kind, s, members, meta in derivative_sections:
@@ -3346,7 +3369,8 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
         first_structure = structure_ids[0] if structure_ids else None
         for i, sid, s, payload in eda_sections:
             for code, field, msg in _eda_errors(sid, s, payload, kinds_by_id,
-                                                n_atoms_of, first_structure):
+                                                n_atoms_of, first_structure,
+                                                structure_docs):
                 where = (_pointer("sections", i, field) if field
                          else _pointer("sections", i, "members", "decomposition"))
                 out.error(code, where, msg)

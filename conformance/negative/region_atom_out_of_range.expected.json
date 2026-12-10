@@ -1,0 +1,10 @@
+{
+  "archive": "region_atom_out_of_range.qvf",
+  "description": "A region of a six-atom structure that names atom 6; region indices address the payload's atoms. (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

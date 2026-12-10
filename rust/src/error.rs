@@ -47,6 +47,8 @@ pub enum Code {
     E_UNIT_CONTRADICTED,
     E_SUM_RULE,
     W_DOS_CHANNELS_EMPTY,
+    W_REGION_ACTIVE_FROZEN,
+    W_REGION_LINK_BOUNDARY,
 }
 
 impl Code {
@@ -91,6 +93,8 @@ impl Code {
         Code::E_UNIT_CONTRADICTED,
         Code::E_SUM_RULE,
         Code::W_DOS_CHANNELS_EMPTY,
+        Code::W_REGION_ACTIVE_FROZEN,
+        Code::W_REGION_LINK_BOUNDARY,
     ];
 
     /// The code as Appendix B spells it.
@@ -135,6 +139,8 @@ impl Code {
             Code::E_UNIT_CONTRADICTED => "E_UNIT_CONTRADICTED",
             Code::E_SUM_RULE => "E_SUM_RULE",
             Code::W_DOS_CHANNELS_EMPTY => "W_DOS_CHANNELS_EMPTY",
+            Code::W_REGION_ACTIVE_FROZEN => "W_REGION_ACTIVE_FROZEN",
+            Code::W_REGION_LINK_BOUNDARY => "W_REGION_LINK_BOUNDARY",
         }
     }
 

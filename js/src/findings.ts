@@ -61,6 +61,10 @@ export const FINDING_CODES = {
   E_SUM_RULE: "error",
   // A dos.projected section without a channel (spec § 5.6).
   W_DOS_CHANNELS_EMPTY: "warning",
+  // An atom both in an active region and in constraints.frozen_atoms (spec § 3.3, § 5.1).
+  W_REGION_ACTIVE_FROZEN: "warning",
+  // A cut bond of a link region whose first atom is in no quantum region (spec § 5.1).
+  W_REGION_LINK_BOUNDARY: "warning",
 } as const;
 
 export type Severity = "error" | "warning";

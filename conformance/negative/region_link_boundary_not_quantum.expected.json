@@ -1,0 +1,10 @@
+{
+  "archive": "region_link_boundary_not_quantum.qvf",
+  "description": "A link region whose cut bond [1, 3] starts at atom 1, which is in no qm or qm2 region: the quantum side of the cut is not stated (spec \u00a7 5.1, Named atom regions). A warning only, the archive stays valid.",
+  "expect": [
+    {
+      "code": "W_REGION_LINK_BOUNDARY",
+      "severity": "warning"
+    }
+  ]
+}

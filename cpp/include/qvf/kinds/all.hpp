@@ -202,6 +202,7 @@ struct StructureAtom {
     std::optional<AtomDisplacement> adp{};
     std::optional<std::string> disorder_assembly{};
     std::optional<std::string> disorder_group{};
+    std::optional<bool> ghost{};
     std::map<std::string, Json> extra;
     Json to_json() const {
         Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
@@ -227,6 +228,8 @@ struct StructureAtom {
         if (disorder_assembly) codec::put(out, "disorder_assembly", *disorder_assembly);
         if (out.has("disorder_group")) throw std::invalid_argument("use the typed field, not extra: disorder_group");
         if (disorder_group) codec::put(out, "disorder_group", *disorder_group);
+        if (out.has("ghost")) throw std::invalid_argument("use the typed field, not extra: ghost");
+        if (ghost) codec::put(out, "ghost", *ghost);
         return out;
     }
     static StructureAtom from_json(const Json& j) {
@@ -243,7 +246,50 @@ struct StructureAtom {
         if (j.has("adp")) out.adp.emplace(codec::get<AtomDisplacement>(j, "adp"));
         if (j.has("disorder_assembly")) out.disorder_assembly.emplace(codec::get<std::string>(j, "disorder_assembly"));
         if (j.has("disorder_group")) out.disorder_group.emplace(codec::get<std::string>(j, "disorder_group"));
-        for (const auto& kv : j.items()) if (kv.first != "symbol" && kv.first != "position" && kv.first != "atomic_number" && kv.first != "b_factor" && kv.first != "insertion_code" && kv.first != "alt_loc" && kv.first != "occupancy" && kv.first != "hetero" && kv.first != "adp" && kv.first != "disorder_assembly" && kv.first != "disorder_group") out.extra[kv.first] = kv.second;
+        if (j.has("ghost")) out.ghost.emplace(codec::get<bool>(j, "ghost"));
+        for (const auto& kv : j.items()) if (kv.first != "symbol" && kv.first != "position" && kv.first != "atomic_number" && kv.first != "b_factor" && kv.first != "insertion_code" && kv.first != "alt_loc" && kv.first != "occupancy" && kv.first != "hetero" && kv.first != "adp" && kv.first != "disorder_assembly" && kv.first != "disorder_group" && kv.first != "ghost") out.extra[kv.first] = kv.second;
+        return out;
+    }
+};
+
+struct StructureRegion {
+    std::string name{};
+    std::string role{};
+    std::vector<int64_t> atoms{};
+    std::optional<std::string> label{};
+    std::optional<int64_t> charge{};
+    std::optional<int64_t> multiplicity{};
+    std::optional<std::vector<std::array<int64_t, 2>>> boundary_bonds{};
+    std::map<std::string, Json> extra;
+    Json to_json() const {
+        Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
+        if (out.has("name")) throw std::invalid_argument("use the typed field, not extra: name");
+        codec::put(out, "name", name);
+        if (out.has("role")) throw std::invalid_argument("use the typed field, not extra: role");
+        codec::put(out, "role", role);
+        if (out.has("atoms")) throw std::invalid_argument("use the typed field, not extra: atoms");
+        codec::put(out, "atoms", atoms);
+        if (out.has("label")) throw std::invalid_argument("use the typed field, not extra: label");
+        if (label) codec::put(out, "label", *label);
+        if (out.has("charge")) throw std::invalid_argument("use the typed field, not extra: charge");
+        if (charge) codec::put(out, "charge", *charge);
+        if (out.has("multiplicity")) throw std::invalid_argument("use the typed field, not extra: multiplicity");
+        if (multiplicity) codec::put(out, "multiplicity", *multiplicity);
+        if (out.has("boundary_bonds")) throw std::invalid_argument("use the typed field, not extra: boundary_bonds");
+        if (boundary_bonds) codec::put(out, "boundary_bonds", *boundary_bonds);
+        return out;
+    }
+    static StructureRegion from_json(const Json& j) {
+        codec::require(j.is_object(), "expected typed payload object");
+        StructureRegion out;
+        out.name = codec::get<std::string>(j, "name");
+        out.role = codec::get<std::string>(j, "role");
+        out.atoms = codec::get<std::vector<int64_t>>(j, "atoms");
+        if (j.has("label")) out.label.emplace(codec::get<std::string>(j, "label"));
+        if (j.has("charge")) out.charge.emplace(codec::get<int64_t>(j, "charge"));
+        if (j.has("multiplicity")) out.multiplicity.emplace(codec::get<int64_t>(j, "multiplicity"));
+        if (j.has("boundary_bonds")) out.boundary_bonds.emplace(codec::get<std::vector<std::array<int64_t, 2>>>(j, "boundary_bonds"));
+        for (const auto& kv : j.items()) if (kv.first != "name" && kv.first != "role" && kv.first != "atoms" && kv.first != "label" && kv.first != "charge" && kv.first != "multiplicity" && kv.first != "boundary_bonds") out.extra[kv.first] = kv.second;
         return out;
     }
 };
@@ -253,6 +299,7 @@ struct StructurePayload {
     std::optional<std::array<bool, 3>> pbc{};
     std::optional<std::optional<std::array<std::array<double, 3>, 3>>> lattice_vectors{};
     std::optional<int64_t> dimensionality{};
+    std::optional<std::vector<StructureRegion>> regions{};
     std::map<std::string, Json> extra;
     Json to_json() const {
         Json out = codec::Value<std::map<std::string, Json>>::encode(extra);
@@ -264,6 +311,8 @@ struct StructurePayload {
         if (lattice_vectors) codec::put(out, "lattice_vectors", *lattice_vectors);
         if (out.has("dimensionality")) throw std::invalid_argument("use the typed field, not extra: dimensionality");
         if (dimensionality) codec::put(out, "dimensionality", *dimensionality);
+        if (out.has("regions")) throw std::invalid_argument("use the typed field, not extra: regions");
+        if (regions) codec::put(out, "regions", *regions);
         return out;
     }
     static StructurePayload from_json(const Json& j) {
@@ -273,7 +322,8 @@ struct StructurePayload {
         if (j.has("pbc")) out.pbc.emplace(codec::get<std::array<bool, 3>>(j, "pbc"));
         if (j.has("lattice_vectors")) out.lattice_vectors.emplace(codec::get<std::optional<std::array<std::array<double, 3>, 3>>>(j, "lattice_vectors"));
         if (j.has("dimensionality")) out.dimensionality.emplace(codec::get<int64_t>(j, "dimensionality"));
-        for (const auto& kv : j.items()) if (kv.first != "atoms" && kv.first != "pbc" && kv.first != "lattice_vectors" && kv.first != "dimensionality") out.extra[kv.first] = kv.second;
+        if (j.has("regions")) out.regions.emplace(codec::get<std::vector<StructureRegion>>(j, "regions"));
+        for (const auto& kv : j.items()) if (kv.first != "atoms" && kv.first != "pbc" && kv.first != "lattice_vectors" && kv.first != "dimensionality" && kv.first != "regions") out.extra[kv.first] = kv.second;
         return out;
     }
 };
@@ -4602,6 +4652,7 @@ struct DecompositionFragment {
     std::optional<int64_t> multiplicity{};
     std::optional<bool> spin_flip{};
     std::optional<std::string> basis{};
+    std::optional<std::string> region{};
     std::optional<std::string> state{};
     std::optional<ValueWithUnits> energy{};
     std::map<std::string, Json> extra;
@@ -4621,6 +4672,8 @@ struct DecompositionFragment {
         if (spin_flip) codec::put(out, "spin_flip", *spin_flip);
         if (out.has("basis")) throw std::invalid_argument("use the typed field, not extra: basis");
         if (basis) codec::put(out, "basis", *basis);
+        if (out.has("region")) throw std::invalid_argument("use the typed field, not extra: region");
+        if (region) codec::put(out, "region", *region);
         if (out.has("state")) throw std::invalid_argument("use the typed field, not extra: state");
         if (state) codec::put(out, "state", *state);
         if (out.has("energy")) throw std::invalid_argument("use the typed field, not extra: energy");
@@ -4637,9 +4690,10 @@ struct DecompositionFragment {
         if (j.has("multiplicity")) out.multiplicity.emplace(codec::get<int64_t>(j, "multiplicity"));
         if (j.has("spin_flip")) out.spin_flip.emplace(codec::get<bool>(j, "spin_flip"));
         if (j.has("basis")) out.basis.emplace(codec::get<std::string>(j, "basis"));
+        if (j.has("region")) out.region.emplace(codec::get<std::string>(j, "region"));
         if (j.has("state")) out.state.emplace(codec::get<std::string>(j, "state"));
         if (j.has("energy")) out.energy.emplace(codec::get<ValueWithUnits>(j, "energy"));
-        for (const auto& kv : j.items()) if (kv.first != "label" && kv.first != "atoms" && kv.first != "parent" && kv.first != "charge" && kv.first != "multiplicity" && kv.first != "spin_flip" && kv.first != "basis" && kv.first != "state" && kv.first != "energy") out.extra[kv.first] = kv.second;
+        for (const auto& kv : j.items()) if (kv.first != "label" && kv.first != "atoms" && kv.first != "parent" && kv.first != "charge" && kv.first != "multiplicity" && kv.first != "spin_flip" && kv.first != "basis" && kv.first != "region" && kv.first != "state" && kv.first != "energy") out.extra[kv.first] = kv.second;
         return out;
     }
 };

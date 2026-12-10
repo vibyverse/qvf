@@ -1,0 +1,10 @@
+{
+  "archive": "structure_ghost_charge_exceeds_electrons.qvf",
+  "description": "A hydrogen atom beside a ghost oxygen, declared with charge +2: the real atoms have one proton, so the electron count is -1. Counting the ghost (Z = 9 in all) would wrongly accept it (spec \u00a7 5.1, Ghost atoms).",
+  "expect": [
+    {
+      "code": "E_CHARGE_MULTIPLICITY",
+      "severity": "error"
+    }
+  ]
+}

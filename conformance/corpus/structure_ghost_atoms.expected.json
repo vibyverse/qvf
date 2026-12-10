@@ -1,0 +1,61 @@
+{
+  "archive": "structure_ghost_atoms.qvf",
+  "description": "Ghost atoms (spec \u00a7 5.1): water computed in the basis of a water-hydroxyl complex, whose ghost O and H keep their elements, so the atomic numbers sum to 19 while the neutral singlet has 10 electrons, with an explicit bond between the two ghosts; and Li+ beside a ghost NH3, the shape of an ORCA counterpoise job with atoms N:(2) and H:(2). Each structure names the program's fragments as fragment regions. Synthetic geometries.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "water_ghost_oh",
+      "member": "structure",
+      "json_pointer": [
+        "atoms",
+        3,
+        "ghost"
+      ],
+      "equals": true
+    },
+    {
+      "section": "water_ghost_oh",
+      "member": "structure",
+      "json_pointer": [
+        "atoms",
+        3,
+        "atomic_number"
+      ],
+      "equals": 8
+    },
+    {
+      "section": "water_ghost_oh",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        1,
+        "atoms",
+        0
+      ],
+      "equals": 3
+    },
+    {
+      "section": "li_ghost_nh3",
+      "member": "structure",
+      "json_pointer": [
+        "atoms",
+        1,
+        "ghost"
+      ],
+      "equals": true
+    },
+    {
+      "section": "li_ghost_nh3",
+      "member": "structure",
+      "json_pointer": [
+        "atoms",
+        1,
+        "symbol"
+      ],
+      "equals": "N"
+    }
+  ]
+}

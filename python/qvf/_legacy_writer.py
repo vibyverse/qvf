@@ -488,11 +488,11 @@ _GEOMETRY_COORDINATES = ("cartesian", "internal", "redundant")
 # occupancy and hetero complete the PDB/mmCIF atom-site identity; adp,
 # disorder_assembly and disorder_group carry a crystal-structure site's
 # displacement parameters and disorder grouping (spec § 5.1, *Crystallographic
-# atom sites*).
+# atom sites*); ghost marks a ghost atom (spec § 5.1, *Ghost atoms*).
 _ATOM_BIOMOLECULE_FIELDS = (
     "atom_name", "residue_name", "residue_seq", "chain_id", "b_factor",
     "insertion_code", "alt_loc", "occupancy", "hetero",
-    "adp", "disorder_assembly", "disorder_group",
+    "adp", "disorder_assembly", "disorder_group", "ghost",
 )
 
 # The atom_properties member roles, in schema order ($defs/SectionAtomProperties,
@@ -2249,6 +2249,7 @@ class QvfWriter:
                       smiles: str | None = None,
                       inchi: str | None = None,
                       inchikey: str | None = None,
+                      regions: Sequence[Mapping[str, Any]] | None = None,
                       label: str | None = None,
                       section_id: str = "structure") -> str:
         """Add a ``structure`` section. ``atoms`` positions are in Ångström.
@@ -2265,7 +2266,15 @@ class QvfWriter:
         ``b_factor`` / ``insertion_code`` / ``alt_loc`` / ``occupancy`` /
         ``hetero`` and the crystallographic ``adp`` / ``disorder_assembly`` /
         ``disorder_group`` (spec § 5.1, *Crystallographic atom sites*) are
-        passed through from each atom mapping when present.
+        passed through from each atom mapping when present, and so is
+        ``ghost`` (spec § 5.1, *Ghost atoms*): a ghost atom keeps its element
+        and counts for nothing in the charge and multiplicity check.
+        ``regions`` (spec § 5.1, *Named atom regions*) is a list of
+        ``{name, role, atoms, label?, charge?, multiplicity?,
+        boundary_bonds?}`` written as the payload's ``regions``; an index
+        outside the atoms, a repeated name, an atom in two of the layers
+        ``qm``, ``qm2`` and ``mm``, or a malformed cut bond raises
+        ``ValueError``.
         A ``residues`` entry whose ``insertion_code`` disagrees with that of
         one of its atoms raises ``ValueError`` (spec § 5.1, *Biomolecular
         atom identity*).
@@ -2339,8 +2348,15 @@ class QvfWriter:
             "pbc": flags,
             "lattice_vectors": lattice,
         }
+        if regions is not None:
+            from . import _regions
+            struct["regions"] = [dict(r) for r in regions]
+            problems = [msg for code, msg in _regions.payload_findings(struct)
+                        if code.startswith("E_")]
+            if problems:
+                raise ValueError(f"structure {section_id!r}: " + "; ".join(problems))
         problem = _charge_multiplicity_problem(
-            sum(a["atomic_number"] for a in norm_atoms),
+            sum(a["atomic_number"] for a in norm_atoms if a.get("ghost") is not True),
             identity.get("charge"), identity.get("multiplicity"))
         if problem:
             raise ValueError(f"structure {section_id!r}: {problem} (spec § 5.1)")

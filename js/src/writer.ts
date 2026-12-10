@@ -17,6 +17,7 @@
 import { QvfError } from "./errors.js";
 import { edaPayloadErrors } from "./eda.js";
 import { CANONICAL_KINDS } from "./kinds.js";
+import { regionFindings, sumNuclearZ } from "./regions.js";
 import { type DType, type MemberSpec, type Section, type Source } from "./model.js";
 import { checkDefinition, checkManifest, payloadDefinition, type SchemaError } from "./schemaCheck.js";
 import { sha256Hex } from "./sha256.js";
@@ -136,6 +137,8 @@ const ATOM_EXTRA_FIELDS = [
   "adp",
   "disorder_assembly",
   "disorder_group",
+  // A ghost atom: basis functions without nucleus or electrons (spec § 5.1).
+  "ghost",
 ];
 
 export interface StructureOptions {
@@ -149,6 +152,8 @@ export interface StructureOptions {
   bonds?: readonly Obj[];
   /** `chains`, `residues`, `secondary_structure`, `b_factors` peer fields. */
   biomolecule?: Obj;
+  /** Named atom regions (spec § 5.1), written as the payload's `regions`. */
+  regions?: readonly Obj[];
   charge?: number;
   multiplicity?: number;
   name?: string;
@@ -747,6 +752,14 @@ export class Writer {
     }
     const payload: Obj = { atoms: outAtoms, pbc: flags, lattice_vectors: lattice };
     if (options.dimensionality !== undefined) payload.dimensionality = options.dimensionality;
+    if (options.regions !== undefined) {
+      if (!Array.isArray(options.regions)) throw new TypeError("regions must be an array");
+      payload.regions = options.regions.map((r) => ({ ...r }));
+      const problems = regionFindings(payload).filter(([code]) => code === "E_MEMBER_MALFORMED");
+      if (problems.length > 0) {
+        throw new QvfError("E_MEMBER_MALFORMED", `structure ${JSON.stringify(sid)}: ${problems.map(([, m]) => m).join("; ")}`);
+      }
+    }
 
     const identity: Obj = {};
     if (options.charge !== undefined) identity.charge = integer(options.charge, "charge");
@@ -759,7 +772,8 @@ export class Writer {
       }
     }
     if (identity.charge !== undefined) {
-      const sumZ = outAtoms.reduce((n, a) => n + (a.atomic_number as number), 0);
+      // Ghost atoms carry no nuclear charge (spec § 5.1, *Ghost atoms*).
+      const sumZ = sumNuclearZ({ atoms: outAtoms }) ?? 0;
       const electrons = sumZ - (identity.charge as number);
       const m = identity.multiplicity as number | undefined;
       if (electrons < 0 || (m !== undefined && (m - 1 > electrons || (electrons - (m - 1)) % 2 !== 0))) {

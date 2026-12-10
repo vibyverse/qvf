@@ -1,0 +1,10 @@
+{
+  "archive": "region_active_frozen.qvf",
+  "description": "Atom 3 is in the active region of the archive's only structure and in the root constraints.frozen_atoms: it is said to have been both moved and held fixed (spec \u00a7 3.3, \u00a7 5.1). A warning only, the archive stays valid.",
+  "expect": [
+    {
+      "code": "W_REGION_ACTIVE_FROZEN",
+      "severity": "warning"
+    }
+  ]
+}

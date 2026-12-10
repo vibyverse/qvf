@@ -1,0 +1,10 @@
+{
+  "archive": "region_boundary_bond_out_of_range.qvf",
+  "description": "A cut bond [1, 7] of a link region in a six-atom structure. (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

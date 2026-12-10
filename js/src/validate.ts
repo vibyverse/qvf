@@ -17,6 +17,7 @@ import { Findings, type Finding } from "./findings.js";
 import { decodeUtf8, jsonDepth, isValidUtf8, parseJsonBytes } from "./json.js";
 import { CANONICAL_KINDS } from "./kinds.js";
 import { resolveLimits, type Limits } from "./limits.js";
+import { activeFrozen, fragmentRegionFindings, regionFindings, sumNuclearZ } from "./regions.js";
 import { DTYPE_ITEMSIZE } from "./model.js";
 import { sha256Hex } from "./sha256.js";
 import { BOHR_PER_ANGSTROM, canonicalUnit, isUnitName } from "./units.js";
@@ -953,6 +954,7 @@ function edaErrors(
   kindsById: ReadonlyMap<string, string> | null,
   nAtomsOf: ReadonlyMap<string, number>,
   firstStructure: string | null,
+  structureDocs: ReadonlyMap<string, Obj>,
 ): Array<[EdaCode | "E_REF_UNRESOLVED", string, string]> {
   const sec = `section ${quote(sid)}: `;
   const errors: Array<[EdaCode | "E_REF_UNRESOLVED", string, string]> = [];
@@ -967,6 +969,14 @@ function edaErrors(
   const ref = has(section, "structure_ref") ? section.structure_ref : firstStructure;
   const nAtoms = typeof ref === "string" ? nAtomsOf.get(ref) ?? null : null;
   for (const [code, msg] of edaPayloadErrors(payload, nAtoms)) errors.push([code, "", sec + msg]);
+  // Fragments that name a region of the structure (spec § 5.16); an unresolved
+  // name is a reference finding.
+  if (typeof ref === "string" && isObject(payload)) {
+    for (const [code, msg] of fragmentRegionFindings(payload.fragments, structureDocs.get(ref))) {
+      if (code === "E_REF_UNRESOLVED" && !kindsById) continue;
+      errors.push([code, "", sec + msg]);
+    }
+  }
   if (kindsById && isObject(payload) && isObject(payload.orbital_pairs) && Array.isArray(payload.orbital_pairs.pairs)) {
     payload.orbital_pairs.pairs.forEach((p, k) => {
       if (!isObject(p) || !has(p, "density_ref")) return;
@@ -2106,22 +2116,6 @@ function adpErrors(sid: string, payload: unknown): string[] {
   return errors;
 }
 
-/**
- * The sum of the `atomic_number` values of a `structure` payload's atoms, or
- * null when the payload has no `atoms` array or an atomic number is missing or
- * not a non-negative integer (spec § 5.1, Chemical identity).
- */
-function sumAtomicNumbers(payload: unknown): number | null {
-  if (!isObject(payload) || !Array.isArray(payload.atoms)) return null;
-  let sum = 0;
-  for (const atom of payload.atoms) {
-    const z = isObject(atom) ? atom.atomic_number : undefined;
-    if (!isInt(z) || z < 0) return null;
-    sum += z;
-  }
-  return sum;
-}
-
 type IdentityCode = "E_CHARGE_MULTIPLICITY" | "E_ROOT_INCONSISTENT";
 
 /**
@@ -2782,7 +2776,8 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       const doc = docs.get("structure");
       if (isObject(doc) && Array.isArray(doc.atoms) && !nAtomsOf.has(sid)) nAtomsOf.set(sid, doc.atoms.length);
       if (!sumZOf.has(sid)) {
-        const sumZ = sumAtomicNumbers(doc);
+        // Ghost atoms carry no nuclear charge (spec § 5.1, *Ghost atoms*).
+        const sumZ = sumNuclearZ(doc);
         if (sumZ !== null) sumZOf.set(sid, sumZ);
       }
       if (isObject(doc) && !cellsOf.has(sid)) cellsOf.set(sid, doc);
@@ -2973,6 +2968,16 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
       out.error(code, `${sectionPointer(d.i)}/${field}`, msg);
     }
   }
+  // Active regions against the root frozen atoms (spec § 3.3, § 5.1): root
+  // blocks name no structure, so only in an archive with exactly one.
+  if (rank >= AT_SEMANTICS && structureIds.length === 1) {
+    const only = structureIds[0] as string;
+    const both = activeFrozen(cellsOf.get(only), manifest.constraints);
+    if (both.length > 0) {
+      out.warning("W_REGION_ACTIVE_FROZEN", "/constraints/frozen_atoms",
+        `constraints.frozen_atoms lists atoms [${both.join(", ")}], which an active region of structure ${quote(only)} says were moved (spec § 3.3, § 5.1)`);
+    }
+  }
 
   // forces / hessian: shapes against the structure, which may come later.
   const structures: StructureIndex | null =
@@ -3036,7 +3041,7 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
   // Energy decompositions and their difference densities (spec § 5.2, § 5.16).
   for (const d of edaSections) {
     for (const [code, field, msg] of edaErrors(d.sid, d.s, d.payload, rank >= AT_REFERENCES ? kindsById : null,
-      nAtomsOf, structureIds.length > 0 ? (structureIds[0] as string) : null)) {
+      nAtomsOf, structureIds.length > 0 ? (structureIds[0] as string) : null, cellsOf)) {
       out.error(code, field ? `${sectionPointer(d.i)}/${field}` : memberPointer(d.i, "decomposition"), msg);
     }
   }
@@ -3153,6 +3158,11 @@ async function checkPayload(c: PayloadContext): Promise<void> {
       if (rank >= AT_SEMANTICS && kind === "structure" && role === "structure") {
         for (const msg of structurePayloadErrors(sid, doc)) out.error("E_STRUCTURE_PERIODICITY", mwhere, msg);
         for (const msg of adpErrors(sid, doc)) out.error("E_MEMBER_MALFORMED", mwhere, msg);
+        for (const [code, msg] of regionFindings(doc)) {
+          const text = `section ${quote(sid)}: ${msg}`;
+          if (code === "W_REGION_LINK_BOUNDARY") out.warning(code, mwhere, text);
+          else out.error(code, mwhere, text);
+        }
       }
       // The member's payload definition (spec § 5, § 6).
       const def = payloadDefinition(kind, role);

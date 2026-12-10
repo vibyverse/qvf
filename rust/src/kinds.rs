@@ -131,6 +131,26 @@ pub struct StructureAtom {
     pub disorder_assembly: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disorder_group: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ghost: Option<bool>,
+    /// Fields the schema leaves open, kept for the round trip.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StructureRegion {
+    pub name: String,
+    pub role: String,
+    pub atoms: Vec<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charge: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multiplicity: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary_bonds: Option<Vec<[i64; 2]>>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -145,6 +165,8 @@ pub struct StructurePayload {
     pub lattice_vectors: Option<Option<[[f64; 3]; 3]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dimensionality: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regions: Option<Vec<StructureRegion>>,
     /// Fields the schema leaves open, kept for the round trip.
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
@@ -3313,6 +3335,8 @@ pub struct DecompositionFragment {
     pub spin_flip: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basis: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

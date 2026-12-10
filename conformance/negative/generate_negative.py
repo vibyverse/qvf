@@ -3707,6 +3707,222 @@ for _name, _change, _text in (
                 _text + " (spec § 5.19)")
 
 
+# Ghost atoms and named atom regions of a structure (spec § 5.1, vibyverse/qvf#43,
+# #46). The region cases use a water dimer: the first molecule is the quantum
+# region, the second the classical one.
+
+def _ghost_water_oh(**section_extra: Any) -> Archive:
+    """Water in the basis of a water-hydroxyl complex: the O and H of the
+    hydroxyl are ghosts, so the atomic numbers of all atoms sum to 19 but the
+    species has 10 electrons."""
+    payload = json.loads(json.dumps(WATER))
+    payload["atoms"] += [
+        {"symbol": "O", "position": [0.0, 0.0, 2.9], "atomic_number": 8, "ghost": True},
+        {"symbol": "H", "position": [0.0, 0.0, 3.87], "atomic_number": 1, "ghost": True},
+    ]
+    a = Archive("ghost-atoms")
+    section = a.add_structure(payload=payload)
+    section.update(section_extra)
+    return a
+
+
+@case("structure_ghost_not_boolean")
+def _():
+    payload = json.loads(json.dumps(WATER))
+    payload["atoms"].append({"symbol": "O", "position": [0.0, 0.0, 2.9],
+                             "atomic_number": 8, "ghost": "yes"})
+    a = Archive("ghost-atoms")
+    a.add_structure(payload=payload)
+    return (a.to_bytes(),
+            "A structure atom whose ghost flag is the string 'yes'; ghost is a "
+            "boolean ($defs/StructureAtom, spec § 5.1, Ghost atoms).",
+            _err("E_PAYLOAD_SCHEMA"), None)
+
+
+@case("structure_ghost_multiplicity_parity")
+def _():
+    return (_ghost_water_oh(charge=0, multiplicity=2).to_bytes(),
+            "Water with a ghost hydroxyl declared a neutral doublet. The ghosts "
+            "carry no electrons, so the species has 10 and cannot be a doublet; "
+            "counting the ghosts' atomic numbers (19 electrons) would wrongly "
+            "accept it (spec § 5.1, Ghost atoms, Chemical identity).",
+            _err("E_CHARGE_MULTIPLICITY"), None)
+
+
+@case("structure_ghost_charge_exceeds_electrons")
+def _():
+    payload = {"atoms": [
+        {"symbol": "H", "position": [0.0, 0.0, 0.0], "atomic_number": 1},
+        {"symbol": "O", "position": [0.0, 0.0, 1.5], "atomic_number": 8, "ghost": True},
+    ]}
+    a = Archive("ghost-atoms")
+    section = a.add_structure(payload=payload)
+    section["charge"] = 2
+    return (a.to_bytes(),
+            "A hydrogen atom beside a ghost oxygen, declared with charge +2: the "
+            "real atoms have one proton, so the electron count is -1. Counting "
+            "the ghost (Z = 9 in all) would wrongly accept it (spec § 5.1, "
+            "Ghost atoms).",
+            _err("E_CHARGE_MULTIPLICITY"), None)
+
+
+def _region_dimer(regions: Any, constraints: Any = None) -> Archive:
+    """A water dimer whose payload carries ``regions``; ``constraints`` is
+    written as the root block when given."""
+    payload = {"atoms": [
+        {"symbol": "O", "position": [0.0, 0.0, 0.0], "atomic_number": 8},
+        {"symbol": "H", "position": [0.0, 0.0, 0.96], "atomic_number": 1},
+        {"symbol": "H", "position": [0.0, 0.929, -0.24], "atomic_number": 1},
+        {"symbol": "O", "position": [0.0, 0.0, 2.95], "atomic_number": 8},
+        {"symbol": "H", "position": [0.0, 0.759, 3.538], "atomic_number": 1},
+        {"symbol": "H", "position": [0.0, -0.759, 3.538], "atomic_number": 1},
+    ], "regions": regions}
+    a = Archive("regions")
+    a.add_structure(payload=payload)
+    if constraints is not None:
+        a.manifest["constraints"] = constraints
+    return a
+
+
+_QM = {"name": "QM", "role": "qm", "atoms": [0, 1, 2]}
+_MM = {"name": "MM", "role": "mm", "atoms": [3, 4, 5]}
+
+
+def _link(**fields: Any) -> dict:
+    out = {"name": "link", "role": "link", "atoms": [3],
+           "boundary_bonds": [[1, 3]]}
+    out.update(fields)
+    return out
+
+
+for _name, _regions, _text, _code in (
+    ("region_atom_out_of_range",
+     [_QM, {"name": "MM", "role": "mm", "atoms": [3, 4, 5, 6]}],
+     "A region of a six-atom structure that names atom 6; region indices "
+     "address the payload's atoms.", "E_MEMBER_MALFORMED"),
+    ("region_name_repeated",
+     [_QM, {"name": "QM", "role": "mm", "atoms": [3, 4, 5]}],
+     "Two regions named 'QM'; region names are unique within a structure.",
+     "E_MEMBER_MALFORMED"),
+    ("region_layers_overlap",
+     [_QM, {"name": "MM", "role": "mm", "atoms": [2, 3, 4, 5]}],
+     "Atom 2 is in the qm region and in the mm region; an atom is in one "
+     "layer of qm, qm2 and mm.", "E_MEMBER_MALFORMED"),
+    ("region_boundary_bond_out_of_range",
+     [_QM, _MM, _link(boundary_bonds=[[1, 7]], atoms=[3])],
+     "A cut bond [1, 7] of a link region in a six-atom structure.",
+     "E_MEMBER_MALFORMED"),
+    ("region_boundary_bond_self",
+     [_QM, _MM, _link(boundary_bonds=[[3, 3]])],
+     "A cut bond [3, 3] that joins an atom to itself.", "E_MEMBER_MALFORMED"),
+    ("region_boundary_bond_outside_region",
+     [_QM, _MM, _link(boundary_bonds=[[1, 4]])],
+     "A cut bond [1, 4] whose second atom, 4, is not an atom of its link "
+     "region [3]; the second atom is the one a link atom replaces.",
+     "E_MEMBER_MALFORMED"),
+    ("region_boundary_bonds_not_link",
+     [{"name": "QM", "role": "qm", "atoms": [0, 1, 2],
+       "boundary_bonds": [[1, 3]]}, _MM],
+     "A qm region that carries boundary_bonds; only a link region does "
+     "($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_role_unknown",
+     [{"name": "QM", "role": "quantum", "atoms": [0, 1, 2]}],
+     "A region role 'quantum'; the role is one of the listed names or an x_ "
+     "name ($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_atoms_empty",
+     [{"name": "QM", "role": "qm", "atoms": []}],
+     "A region without atoms; a region has at least one "
+     "($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_atoms_repeated",
+     [{"name": "QM", "role": "qm", "atoms": [0, 1, 1]}],
+     "A region that lists atom 1 twice; region atoms are unique "
+     "($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_no_name",
+     [{"role": "qm", "atoms": [0, 1, 2]}],
+     "A region without a name ($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_unknown_key",
+     [{"name": "QM", "role": "qm", "atoms": [0, 1, 2], "method": "pbe"}],
+     "A region with the key 'method'; the strict row allows its listed keys "
+     "and x_ names ($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("region_multiplicity_zero",
+     [{"name": "QM", "role": "qm", "atoms": [0, 1, 2], "multiplicity": 0}],
+     "A region with multiplicity 0; a multiplicity is at least 1 "
+     "($defs/StructureRegion).", "E_PAYLOAD_SCHEMA"),
+    ("regions_empty", [],
+     "A structure payload whose regions is an empty array; a payload without "
+     "regions omits the key ($defs/StructurePayload).", "E_PAYLOAD_SCHEMA"),
+):
+    def _make(regions=_regions, text=_text, code=_code):
+        return (_region_dimer(regions).to_bytes(),
+                text + " (spec § 5.1, Named atom regions)", _err(code), None)
+    case(_name)(_make)
+
+
+@case("region_link_boundary_not_quantum")
+def _():
+    return (_region_dimer([{"name": "active", "role": "active", "atoms": [0, 1, 2]},
+                           _MM, _link()]).to_bytes(),
+            "A link region whose cut bond [1, 3] starts at atom 1, which is in no "
+            "qm or qm2 region: the quantum side of the cut is not stated "
+            "(spec § 5.1, Named atom regions). A warning only, the archive "
+            "stays valid.",
+            [{"code": "W_REGION_LINK_BOUNDARY", "severity": "warning"}], None)
+
+
+@case("region_active_frozen")
+def _():
+    return (_region_dimer([_QM, _MM,
+                           {"name": "active", "role": "active", "atoms": [0, 1, 2, 3]}],
+                          {"frozen_atoms": [3, 4, 5]}).to_bytes(),
+            "Atom 3 is in the active region of the archive's only structure and "
+            "in the root constraints.frozen_atoms: it is said to have been both "
+            "moved and held fixed (spec § 3.3, § 5.1). A warning only, the "
+            "archive stays valid.",
+            [{"code": "W_REGION_ACTIVE_FROZEN", "severity": "warning"}], None)
+
+
+def _eda_region_case(fragment_edit) -> Archive:
+    """The energy_decomposition negative base, whose water structure names
+    the regions 'O' [0] and 'H2' [1, 2]; ``fragment_edit`` changes the
+    payload's fragments."""
+    a = Archive("negative-base")
+    payload = json.loads(json.dumps(WATER))
+    payload["regions"] = [{"name": "O", "role": "fragment", "atoms": [0]},
+                          {"name": "H2", "role": "fragment", "atoms": [1, 2]}]
+    a.add_structure(payload=payload)
+    eda = _eda_ok()
+    eda["fragments"][0]["region"] = "O"
+    eda["fragments"][1]["region"] = "H2"
+    fragment_edit(eda["fragments"])
+    path = "energy_decomposition/decomposition.json"
+    data = _json(eda)
+    a.add_section({"id": "energy_decomposition", "kind": "energy_decomposition",
+                   "members": {"decomposition": json_member(path, data)}}, {path: data})
+    return a
+
+
+@case("energy_decomposition_fragment_region_unknown")
+def _():
+    def edit(frags):
+        frags[1]["region"] = "hydrogens"
+    return (_eda_region_case(edit).to_bytes(),
+            "An energy_decomposition fragment that names the region 'hydrogens', "
+            "which its structure does not have (spec § 5.16).",
+            _err("E_REF_UNRESOLVED"), None)
+
+
+@case("energy_decomposition_fragment_region_atoms_differ")
+def _():
+    def edit(frags):
+        frags[0]["region"] = "H2"
+        frags[1]["region"] = "O"
+    return (_eda_region_case(edit).to_bytes(),
+            "Two energy_decomposition fragments whose atoms are not those of the "
+            "regions they name: fragment 'O' [0] names region 'H2' [1, 2] "
+            "(spec § 5.16).",
+            _err("E_MEMBER_MALFORMED"), None)
+
+
 def build(out_dir: str = OUT) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     written = []

@@ -282,6 +282,168 @@ inline std::vector<std::string> adp_errors(const std::string& sid, const Json& p
     return errs;
 }
 
+// --- ghost atoms and named atom regions (spec § 5.1) ---------------------------
+// Mirrors python/qvf/_regions.py.
+
+// A ghost atom (`ghost: true`), which carries no nuclear charge.
+inline bool is_ghost_atom(const Json& atom) {
+    const Json* g = atom.is_object() ? get(atom, "ghost") : nullptr;
+    return g && g->is_bool() && g->as_bool();
+}
+
+// The integer entries of a region's `atoms`.
+inline std::set<int64_t> region_atoms(const Json& region) {
+    std::set<int64_t> out;
+    const Json* atoms = region.is_object() ? get(region, "atoms") : nullptr;
+    if (atoms && atoms->is_array())
+        for (const Json& a : atoms->elements())
+            if (a.type() == Json::Type::Int) out.insert(a.as_int());
+    return out;
+}
+
+inline std::string region_set_str(const std::set<int64_t>& s) {
+    std::string out = "[";
+    bool first = true;
+    for (int64_t a : s) {
+        out += (first ? "" : ", ") + std::to_string(a);
+        first = false;
+    }
+    return out + "]";
+}
+
+struct RegionFinding {
+    const char* code;
+    std::string message;
+};
+
+// The `regions` of a `structure` payload (spec § 5.1, *Named atom regions*),
+// beyond the schema: indices address the payload's atoms, names are unique, no
+// atom is in two layers (qm, qm2, mm), and a cut bond of a link region joins
+// two atoms, its second one of the region's (E_MEMBER_MALFORMED); a cut bond
+// whose first atom is in no quantum region is the warning
+// W_REGION_LINK_BOUNDARY. Malformed rows are the schema check's finding.
+inline std::vector<RegionFinding> region_findings(const std::string& sid, const Json& payload) {
+    std::vector<RegionFinding> out;
+    if (!payload.is_object()) return out;
+    const Json* regions = get(payload, "regions");
+    if (!regions || !regions->is_array()) return out;
+    const Json* atoms = get(payload, "atoms");
+    const bool have_n = atoms && atoms->is_array();
+    const int64_t n_atoms = have_n ? static_cast<int64_t>(atoms->size()) : 0;
+    const std::string sec = "section " + quote_str(sid) + ": ";
+    const std::string tail = " (spec § 5.1)";
+    auto bad = [&](const std::string& msg) {
+        out.push_back({"E_MEMBER_MALFORMED", sec + msg + tail});
+    };
+    auto role_of = [](const Json& r) -> std::string {
+        const Json* role = get(r, "role");
+        return role && role->is_string() ? role->as_string() : "";
+    };
+    std::map<std::string, size_t> seen;
+    std::set<int64_t> quantum;
+    struct Layer {
+        size_t k;
+        std::string role;
+        std::set<int64_t> members;
+    };
+    std::vector<Layer> layers;
+    for (size_t k = 0; k < regions->size(); ++k) {
+        const Json& r = regions->at(k);
+        if (!r.is_object()) continue;
+        const std::string ks = std::to_string(k);
+        const Json* name = get(r, "name");
+        if (name && name->is_string()) {
+            auto it = seen.find(name->as_string());
+            if (it != seen.end())
+                bad("regions[" + ks + "].name " + quote_str(name->as_string()) +
+                    " repeats the name of regions[" + std::to_string(it->second) +
+                    "]; region names are unique within a structure");
+            else
+                seen.emplace(name->as_string(), k);
+        }
+        const std::set<int64_t> members = region_atoms(r);
+        if (have_n)
+            for (int64_t a : members)
+                if (a < 0 || a >= n_atoms)
+                    bad("regions[" + ks + "].atoms names atom " + std::to_string(a) +
+                        ", but the structure has " + std::to_string(n_atoms) + " atoms");
+        const std::string role = role_of(r);
+        if (role == "qm" || role == "qm2") quantum.insert(members.begin(), members.end());
+        if (role == "qm" || role == "qm2" || role == "mm") {
+            for (const Layer& l : layers) {
+                std::set<int64_t> shared;
+                for (int64_t a : members)
+                    if (l.members.count(a)) shared.insert(a);
+                if (l.role != role && !shared.empty())
+                    bad("regions[" + std::to_string(l.k) + "] (" + l.role + ") and regions[" + ks +
+                        "] (" + role + ") share atoms " + region_set_str(shared) +
+                        "; an atom is in one layer of qm, qm2 and mm");
+            }
+            layers.push_back({k, role, members});
+        }
+    }
+    for (size_t k = 0; k < regions->size(); ++k) {
+        const Json& r = regions->at(k);
+        // boundary_bonds on another role is the schema check's finding.
+        if (!r.is_object() || role_of(r) != "link") continue;
+        const Json* pairs = get(r, "boundary_bonds");
+        if (!pairs || !pairs->is_array()) continue;
+        const std::set<int64_t> members = region_atoms(r);
+        for (size_t q = 0; q < pairs->size(); ++q) {
+            const Json& pair = pairs->at(q);
+            if (!pair.is_array() || pair.size() != 2 || pair.at(0).type() != Json::Type::Int ||
+                pair.at(1).type() != Json::Type::Int)
+                continue;
+            const int64_t i = pair.at(0).as_int(), j = pair.at(1).as_int();
+            const std::string where = "regions[" + std::to_string(k) + "].boundary_bonds[" +
+                                      std::to_string(q) + "] [" + std::to_string(i) + ", " +
+                                      std::to_string(j) + "]";
+            bool outside = false;
+            for (int64_t x : {i, j})
+                if (!outside && have_n && (x < 0 || x >= n_atoms)) {
+                    bad(where + " names atom " + std::to_string(x) + ", but the structure has " +
+                        std::to_string(n_atoms) + " atoms");
+                    outside = true;
+                }
+            if (outside) continue;
+            if (i == j) {
+                bad(where + " joins an atom to itself; a cut bond joins two atoms");
+                continue;
+            }
+            if (!members.count(j))
+                bad(where + ": its second atom " + std::to_string(j) +
+                    " is not one of the region's atoms, the atoms the link atoms replace");
+            if (!quantum.count(i))
+                out.push_back({"W_REGION_LINK_BOUNDARY",
+                               sec + where + ": its first atom " + std::to_string(i) +
+                                   " is in no qm or qm2 region, so the quantum side of the cut "
+                                   "bond is not stated" + tail});
+        }
+    }
+    return out;
+}
+
+// The atoms of a structure payload's `active` regions that the root
+// `constraints.frozen_atoms` also lists (spec § 3.3, § 5.1).
+inline std::set<int64_t> region_active_frozen(const Json& payload, const Json* constraints) {
+    std::set<int64_t> both;
+    const Json* regions = payload.is_object() ? get(payload, "regions") : nullptr;
+    const Json* frozen = constraints && constraints->is_object() ? get(*constraints, "frozen_atoms")
+                                                                 : nullptr;
+    if (!regions || !regions->is_array() || !frozen || !frozen->is_array()) return both;
+    std::set<int64_t> active;
+    for (const Json& r : regions->elements()) {
+        const Json* role = r.is_object() ? get(r, "role") : nullptr;
+        if (role && role->is_string() && role->as_string() == "active") {
+            const std::set<int64_t> m = region_atoms(r);
+            active.insert(m.begin(), m.end());
+        }
+    }
+    for (const Json& a : frozen->elements())
+        if (a.type() == Json::Type::Int && active.count(a.as_int())) both.insert(a.as_int());
+    return both;
+}
+
 // Every declared unit of a member payload (spec § 4.3, "Declared units"),
 // as (location inside the payload, value): each value of its `units` object,
 // for a one-dimensional spectrum x_units, y_units and broadening.units, the
@@ -1584,7 +1746,8 @@ inline std::string eda_join(const std::vector<int64_t>& v) {
 inline std::vector<FieldFinding> eda_errors(
     const std::string& sid, const Json& section, const Json* payload,
     const std::map<std::string, std::string>& kinds_by_id,
-    const std::map<std::string, int64_t>& n_atoms_of, const std::string* first_structure) {
+    const std::map<std::string, int64_t>& n_atoms_of, const std::string* first_structure,
+    const std::map<std::string, Json>& structure_docs) {
     std::vector<FieldFinding> errs;
     const std::string sec = "section " + quote_str(sid) + ": ";
     const std::string tail = " (spec § 5.16)";
@@ -1607,6 +1770,7 @@ inline std::vector<FieldFinding> eda_errors(
     const Json& p = *payload;
     bool have_atoms = false;
     int64_t n_atoms = 0;
+    const Json* structure_doc = nullptr;
     {
         const Json* sref = get(section, "structure_ref");
         const std::string* structure =
@@ -1617,6 +1781,39 @@ inline std::vector<FieldFinding> eda_errors(
                 have_atoms = true;
                 n_atoms = it->second;
             }
+            auto doc = structure_docs.find(*structure);
+            if (doc != structure_docs.end()) structure_doc = &doc->second;
+        }
+    }
+    // Fragments that name a region of the structure (spec § 5.16): the region
+    // exists (E_REF_UNRESOLVED) and has the fragment's atoms. Mirrors
+    // fragment_region_findings() in python/qvf/_regions.py.
+    if (structure_doc && structure_doc->is_object()) {
+        std::map<std::string, const Json*> regions;
+        for (const Json& r : eda_list(get(*structure_doc, "regions"))) {
+            const Json* name = r.is_object() ? get(r, "name") : nullptr;
+            if (name && name->is_string()) regions.emplace(name->as_string(), &r);
+        }
+        const auto& frags = eda_list(get(p, "fragments"));
+        for (size_t k = 0; k < frags.size(); ++k) {
+            const Json* name = frags[k].is_object() ? get(frags[k], "region") : nullptr;
+            if (!name || !name->is_string()) continue;
+            const std::string ks = std::to_string(k);
+            auto it = regions.find(name->as_string());
+            if (it == regions.end()) {
+                errs.push_back({"E_REF_UNRESOLVED", "",
+                                sec + "fragments[" + ks + "].region " + quote_str(name->as_string()) +
+                                    " names no region of the section's structure" + tail});
+                continue;
+            }
+            const Json* atoms = get(frags[k], "atoms");
+            if (!atoms || !atoms->is_array()) continue;
+            const std::set<int64_t> mine = region_atoms(frags[k]);
+            const std::set<int64_t> theirs = region_atoms(*it->second);
+            if (mine != theirs)
+                bad("fragments[" + ks + "].atoms " + region_set_str(mine) + " differ from the atoms " +
+                    region_set_str(theirs) + " of region " + quote_str(name->as_string()) +
+                    ", which it names");
         }
     }
 
@@ -3740,11 +3937,18 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                 f.error("E_STRUCTURE_PERIODICITY", mwhere, msg);
                             for (const auto& msg : adp_errors(sid, doc))
                                 f.error("E_MEMBER_MALFORMED", mwhere, msg);
+                            for (const auto& e : region_findings(sid, doc)) {
+                                if (std::string(e.code) == "W_REGION_LINK_BOUNDARY")
+                                    f.warning(e.code, mwhere, e.message);
+                                else
+                                    f.error(e.code, mwhere, e.message);
+                            }
                             const Json* atoms = get(doc, "atoms");
                             if (atoms && atoms->is_array()) {
                                 n_atoms_of.emplace(sid,
                                                    static_cast<int64_t>(atoms->size()));
-                                // Σ Z, when every atomic_number is a
+                                // Σ Z over the atoms that are not ghosts,
+                                // when every atomic_number is a
                                 // non-negative integer (spec § 5.1).
                                 int64_t sum_z = 0;
                                 bool known = true;
@@ -3755,7 +3959,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                         known = false;
                                         break;
                                     }
-                                    sum_z += z->as_int();
+                                    if (!is_ghost_atom(a)) sum_z += z->as_int();
                                 }
                                 if (known) sum_z_of.emplace(sid, sum_z);
                             }
@@ -4076,6 +4280,20 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                                              structure_ids.size() == 1))
             f.error(e.code, section_pointer(d.index) + "/" + e.field, e.message);
     }
+    // Active regions against the root frozen atoms (spec § 3.3, § 5.1): root
+    // blocks name no structure, so only in an archive with exactly one.
+    if (only_structure) {
+        auto it = cells.find(*only_structure);
+        if (it != cells.end()) {
+            const std::set<int64_t> both =
+                region_active_frozen(it->second, get(manifest, "constraints"));
+            if (!both.empty())
+                f.warning("W_REGION_ACTIVE_FROZEN", "/constraints/frozen_atoms",
+                          "constraints.frozen_atoms lists atoms " + region_set_str(both) +
+                              ", which an active region of structure " +
+                              quote_str(*only_structure) + " says were moved (spec § 3.3, § 5.1)");
+        }
+    }
 
     // forces / hessian: shapes against the structure, which may come later.
     for (const auto& d : derivative_sections)
@@ -4132,7 +4350,8 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
     // Energy decompositions and their difference densities (spec § 5.2, § 5.16).
     for (const auto& d : eda_sections)
         for (const auto& e : eda_errors(d.sid, *d.section, d.has_doc ? &d.doc : nullptr, kinds_by_id,
-                                        n_atoms_of, structure_ids.empty() ? nullptr : &structure_ids[0]))
+                                        n_atoms_of, structure_ids.empty() ? nullptr : &structure_ids[0],
+                                        cells))
             f.error(e.code,
                     e.field.empty() ? member_pointer(d.index, "decomposition")
                                     : section_pointer(d.index) + "/" + e.field,

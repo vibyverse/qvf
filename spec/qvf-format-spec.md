@@ -435,7 +435,9 @@ the manifest root rather than as sections.
   section (§ 5.13) may restate it beside the higher multipoles, and the two
   statements **MUST** then agree.
 * **`constraints`** — `frozen_atoms` (0-based indices), `distance_constraints`
-  (each `{atoms: [i, j], target_angstrom}`).
+  (each `{atoms: [i, j], target_angstrom}`). An `active` region of a
+  structure (§ 5.1, *Named atom regions*) states the complement; a validator
+  warns when the two overlap (`W_REGION_ACTIVE_FROZEN`).
 * **`energies`** — the energies of the calculation, specified in § 3.6.
 
 ### 3.4 `viewer_defaults`
@@ -1641,7 +1643,8 @@ viewer shows for the species, such as its compound number (`"1"`, `"3a"`);
 `name` is its chemical name.
 
 The fields describe the species whose atoms the `structure` payload holds:
-all of them, hydrogens included, with the stated charge. The line notations
+all of them, hydrogens included, with the stated charge, except ghost atoms
+(*Ghost atoms*, below), which are no part of the species. The line notations
 name the species as a whole and imply no atom order, so a consumer
 **MUST NOT** map a SMILES atom to a payload atom by position. A producer
 writes only identifiers that it derived from these atoms or knows to describe
@@ -1660,8 +1663,8 @@ Two rules relate the fields to the rest of the archive, and a validator checks
 both (§ 6):
 
 * **Electron count.** When `charge` is present the species has
-  N = Σ Z − `charge` electrons, Σ Z being the sum of the payload's
-  `atomic_number` values: N **MUST NOT** be negative, and when `multiplicity`
+  N = Σ Z − `charge` electrons, Σ Z being the sum of the `atomic_number`
+  values of the payload's atoms that are not ghosts: N **MUST NOT** be negative, and when `multiplicity`
   is present too, the unpaired electrons, `multiplicity` − 1, **MUST NOT**
   exceed N and **MUST** have the parity of N. A violation is
   `E_CHARGE_MULTIPLICITY`.
@@ -1688,6 +1691,193 @@ archive that holds several molecules, such as the species of a reaction
 scheme (§ 5.14), gives each its own `structure` section and identity, and
 every reader then knows which molecule is which and what its charge and spin
 are.
+
+#### Ghost atoms
+
+A **ghost atom** is a centre that carries the basis functions of an element
+at a position, but no nuclear charge and no electrons. Programs place ghost
+atoms for counterpoise (BSSE) corrections and for fragment calculations in a
+supersystem basis: ORCA writes them as `N:` (or `N:(2)` with a fragment
+number) and `orca_2json` as a per-geometry `ghostAtoms` array (the atomic
+number of a ghost, 0 for a real atom); Gaussian writes `Bq` or `-Bq`, Psi4
+`@He` or `Gh(He)`, Q-Chem `@`.
+
+The **OPTIONAL** typed per-atom field `ghost` (`$defs/StructureAtom`)
+marks one:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `ghost` | boolean | True for a ghost atom. Absent or false: a real atom. |
+
+A ghost atom:
+
+* **keeps its element.** `symbol` and `atomic_number` are those of the
+  element whose basis functions sit on it, because they select its basis
+  (and a `wavefunction.gto` basis names its centre by atom index, § 5.3). A
+  producer writes the element's `atomic_number`, not the nuclear charge 0
+  that some programs print for a ghost (ORCA's ZA);
+* **contributes no nuclear charge and no electrons.** It is excluded from Σ Z
+  of the electron-count rule (*Chemical identity*, above), from the nuclear
+  repulsion, and from the chemical formula and the chemical identity of the
+  structure: `charge`, `multiplicity`, `name`, `smiles`, `inchi` and
+  `inchikey` describe the real atoms only;
+* **is not bonded by inference.** A consumer that infers bonds
+  (*Connectivity*) infers none to or from a ghost. Explicit `bonds` pairs
+  that name a ghost are the producer's statement and stay valid, so that a
+  ghost molecule can be drawn as one;
+* **stays an atom of the structure** for every index: bonds, regions,
+  `atom_properties`, the rows of `forces` and `hessian`, the centres of a
+  basis, and the atoms of a trajectory whose section names this structure
+  with `structure_ref`. A producer **MUST NOT** drop a ghost to hide it,
+  because that moves the basis centres the wavefunction refers to.
+
+A consumer draws ghost atoms distinctly from real atoms or hides them; it
+does not draw them as real atoms. A consumer that does not understand the
+field reads a real atom, as before the field existed, and a structure
+without ghosts is read exactly as before. The ghosts of a counterpoise
+fragment calculation and the fragment's `basis: supersystem` in an
+`energy_decomposition` (§ 5.16) describe the same calculation; a fragment
+numbering such as ORCA's `:(2)` is a `fragment` region (*Named atom regions*,
+below), not a property of the ghost.
+
+```json
+{"atoms": [
+  {"symbol": "O", "atomic_number": 8, "position": [0.000, 0.000, 0.117]},
+  {"symbol": "H", "atomic_number": 1, "position": [0.000, 0.757, -0.469]},
+  {"symbol": "H", "atomic_number": 1, "position": [0.000, -0.757, -0.469]},
+  {"symbol": "O", "atomic_number": 8, "position": [0.000, 0.000, 2.900], "ghost": true},
+  {"symbol": "H", "atomic_number": 1, "position": [0.000, 0.000, 3.870], "ghost": true}
+]}
+```
+
+This water molecule computed in the basis of a water–hydroxyl complex has
+ten electrons whatever its ghosts: with `charge` 0 its `multiplicity` is 1,
+although the atomic numbers of all five atoms sum to 19.
+
+`ghost` is a per-atom field rather than an index list or a parallel array of
+the payload, for the reason given for `b_factor`: it cannot fall out of step
+with its atom when a writer reorders, adds or removes atoms, it needs no
+length or index rule, and it sits beside the other per-atom properties. It
+was added under **v1**, the additive case, and is **provisional**: accepted
+by the maintainer on 2026-12-10 (`GOVERNANCE.md`), it may still be revised
+additively.
+
+#### Named atom regions
+
+The **OPTIONAL** payload key `regions` (`$defs/StructurePayload`) names sets
+of the structure's atoms and says what each is: the layers of a QM/MM or
+ONIOM model, the atoms an optimization moved, the atoms at a cut bond, a
+fragment as a program numbers it, or the parts of an interface model. Each
+row is a `$defs/StructureRegion` (strict; keys beginning `x_` are allowed):
+
+| Field | Type | Required | Meaning |
+|---|---|:--:|---|
+| `name` | string, non-empty | **yes** | Name of the region, unique within the structure. Other data name the region by it, and a consumer matches the regions of two structures by it. |
+| `role` | string | **yes** | What the region is (below), or an `x_` name. |
+| `atoms` | integer[] | **yes** | 0-based indices into `atoms` of the same payload, at least one, unique. Their order carries no meaning. |
+| `label` | string, non-empty | no | Display label. |
+| `charge` | integer | no | Net charge of the region as its calculation used it, in units of e. |
+| `multiplicity` | integer ≥ 1 | no | Spin multiplicity 2S + 1 of the region as its calculation used it. |
+| `boundary_bonds` | integer[2][] | no, `link` only | The cut bonds of a structure that does not hold the link atoms (below). |
+
+| Role | The region's atoms |
+|---|---|
+| `qm` | treated by the quantum method; in a multilayer model, the highest layer (ONIOM high layer). |
+| `qm2` | treated by a second, lower quantum method (ONIOM medium layer, ORCA QM2). |
+| `mm` | treated by molecular mechanics (ONIOM low layer). |
+| `active` | whose positions an optimization or a dynamics run changed. |
+| `link` | at a cut bond between layers (below). |
+| `fragment` | a fragment as the producer numbers it, e.g. ORCA `N:(2)` or `%geom Fragments`. |
+| `interface`, `site`, `adsorbate`, `lead` | the interface, an adsorption or active site, an adsorbate, an electrode lead of an interface or transport model. |
+| `other` | another set; `label` says which. |
+
+Regions **MAY** overlap: an atom can be in a `qm` and an `active` region.
+The layers can not: no atom is in regions of two of the roles `qm`, `qm2`
+and `mm`. Several regions may have one role, for example two `fragment`
+regions; the layer rule then holds across all of them. An atom in no layer
+region is not assigned to a layer.
+
+**Link atoms.** A QM/MM program cuts the bonds that cross from a quantum
+layer to a lower layer and caps the quantum side with link atoms (usually
+hydrogen) that exist only in the quantum calculation. They are described in
+the structure that holds them:
+
+* In a structure that **holds** the link atoms, such as the QM subsystem
+  that ORCA writes as `<base>_QM.xyz`, a `link` region lists the link atoms
+  themselves. They are real atoms of that structure. Its `boundary_bonds` is
+  absent.
+* In a structure that **does not hold** them, the whole system, a `link`
+  region lists the atoms of the lower layer that the link atoms replace, and
+  `boundary_bonds` lists the cut bonds as pairs `[i, j]` of this structure's
+  atoms: `i` on the quantum side (an atom of a `qm` or `qm2` region) and `j`
+  one of the region's `atoms`. Every atom of such a region is the `j` of a
+  pair. A pair is a bond of the whole system that the calculation cuts, not
+  a bond to a link atom.
+
+A whole system whose link-atom positions are needed is written with the QM
+subsystem as a second `structure` section: this revision does not store
+link-atom positions in the whole system.
+
+**Relation to other data.**
+
+* *`constraints.frozen_atoms`* (§ 3.3) says which atoms an optimization held
+  fixed; an `active` region says which it moved. In ORCA QM/MM the two are
+  complements. Both may be present. An atom in both is contradictory, and a
+  validator reports it as the warning `W_REGION_ACTIVE_FROZEN` (§ 6), only
+  where the reference is unambiguous: in an archive with exactly one
+  `structure` section, since root blocks name no structure (§ 4.1).
+* *`energy_decomposition` fragments* (§ 5.16) carry what an analysis needs
+  (charge, multiplicity, basis, spin flip); a region names an atom set of a
+  structure. A fragment **MAY** name a region with `region`; its `atoms`
+  then equal the region's.
+* *Ghost atoms* are a per-atom property (`ghost`, above), not a region. A
+  region may contain ghosts, such as a `fragment` region of a counterpoise
+  calculation.
+* *A trajectory or an edited structure.* A trajectory whose section names a
+  structure with `structure_ref` has that structure's atoms in every frame,
+  and so its regions. A writer that changes the atoms of a structure (their
+  number or order) rewrites `regions` or drops them, as for the site map of
+  `structure.symmetry` (§ 5.7).
+
+`charge` and `multiplicity` of a region are informational: a validator does
+not compare them with the region's atoms, because the calculation of a
+quantum region usually includes link atoms that the whole system does not
+hold.
+
+A validator checks (§ 6), with `E_MEMBER_MALFORMED`, that every index of
+`atoms` and of `boundary_bonds` is an atom of the payload, that names are
+unique, that no atom is in two layers, that a pair joins two different
+atoms and that its `j` is an atom of its region; and, as the warning
+`W_REGION_LINK_BOUNDARY`, a pair whose `i` is in no `qm` or `qm2` region.
+The schema restricts `boundary_bonds` to a `link` region.
+
+A QM/MM water dimer, the first molecule quantum, everything active except
+one hydrogen, and an ORCA fragment numbering:
+
+```json
+"regions": [
+  {"name": "QM", "role": "qm", "atoms": [0, 1, 2], "charge": 0, "multiplicity": 1},
+  {"name": "MM", "role": "mm", "atoms": [3, 4, 5]},
+  {"name": "active", "role": "active", "atoms": [0, 1, 2, 3, 4]},
+  {"name": "fragment 1", "role": "fragment", "atoms": [0, 1, 2]},
+  {"name": "fragment 2", "role": "fragment", "atoms": [3, 4, 5]}
+]
+```
+
+A protein QM/MM model whose quantum side ends at a Cα–Cβ bond adds, in the
+whole system,
+
+```json
+{"name": "link", "role": "link", "atoms": [118], "boundary_bonds": [[121, 118]]}
+```
+
+and, in the QM subsystem written beside it, a `link` region with the
+index of the capping hydrogen there.
+
+`regions` was added under **v1**, the additive case, and is
+**provisional**, like `ghost`: accepted by the maintainer on 2026-12-10
+(`GOVERNANCE.md`), it may still be revised additively. A consumer that does
+not understand it ignores it.
 
 ### 5.2 `volume.*`
 
@@ -4283,6 +4473,7 @@ interacting fragments, such as the functional groups of an F-SAPT analysis.
 | `multiplicity` | integer ≥ 1 | no | Spin multiplicity 2S + 1. |
 | `spin_flip` | boolean | no | True when the fragment enters the decomposition with the spins of its unpaired electrons reversed, as for one radical of an electron-sharing bond. |
 | `basis` | string | no | `own` (the fragment's own functions), `supersystem` (the functions of the complete system on ghost atoms: counterpoise), or an `x_` name. |
+| `region` | string | no | `name` of a region of the section's structure (§ 5.1, *Named atom regions*) that this fragment is. `atoms` stays required and **MUST** equal the region's `atoms` as a set. |
 | `state` | string | no | Free-text description of the fragment state used, e.g. a prepared occupation. |
 | `energy` | `{value, units}` | no | Energy of the fragment in the state the decomposition starts from. |
 
@@ -5294,7 +5485,8 @@ A validator treats every archive as untrusted input. A conforming validator
 performs the checks below and reports each problem as a **finding** with a
 severity: an **error** makes the archive invalid; a **warning** does not.
 Every check is an error except the orphan rule, the unit-name rule, the
-empty-channel rule of a projected DOS and the
+empty-channel rule of a projected DOS, the two region rules marked as
+warnings below and the
 withdrawn version `2`, which are warnings. The JSON Schema check is structural; the other checks are
 semantic rules that a validator performs whether or not it can run a JSON
 Schema engine.
@@ -5365,6 +5557,20 @@ Members and kind-specific rules:
   atoms of its payload (§ 5.1, *Chemical identity*): with `charge`, the
   electron count N = Σ `atomic_number` − `charge` is not negative, and with
   `multiplicity` too, `multiplicity` − 1 is at most N and has the parity of N.
+  Σ `atomic_number` excludes ghost atoms (`ghost: true`, § 5.1, *Ghost
+  atoms*).
+* A `structure` payload's `regions` (§ 5.1, *Named atom regions*): every
+  index of a region's `atoms` and `boundary_bonds` is an atom of the
+  payload, from 0 to its atom count − 1; region names are unique; no atom is
+  in regions of two of the roles `qm`, `qm2` and `mm`; a `boundary_bonds`
+  pair joins two different atoms, and its second atom is one of its
+  region's `atoms`. A violation is `E_MEMBER_MALFORMED`; it needs no JSON
+  Schema engine.
+* **Warning:** every `boundary_bonds` pair's first atom is in a `qm` or
+  `qm2` region of the same payload (`W_REGION_LINK_BOUNDARY`). In an archive
+  with exactly one `structure` section, no atom of its `active` regions is
+  in the root `constraints.frozen_atoms` (`W_REGION_ACTIVE_FROZEN`). Neither
+  needs a JSON Schema engine.
 * `volume.difference.operand_a`/`operand_b` resolve when present.
 * `reaction.waypoints.trajectory_ref` resolves to a `trajectory` section.
 * A section's `structure_ref`, when present, resolves to a `structure`
@@ -5545,7 +5751,10 @@ Members and kind-specific rules:
 * `energy_decomposition` (§ 5.16): there are at least two interacting fragments (no
   `parent`), their atom sets are disjoint, every atom index addresses an atom
   of the section's structure when that resolves (the section-level
-  `structure_ref`, else the first structure), and a sub-fragment's `parent`
+  `structure_ref`, else the first structure), a fragment's `region`, when
+  present and that structure's payload was read, names one of its
+  `regions` (else `E_REF_UNRESOLVED`) whose `atoms` equal the fragment's as
+  a set, and a sub-fragment's `parent`
   is an interacting fragment whose atoms include the sub-fragment's. Every
   term's `fragments` and `parent` index is in range, no term is its own
   ancestor, and the key of § 5.16 (`name`, `fragments`, `spin`, `parent`) is
@@ -5857,13 +6066,23 @@ These are acknowledged limitations of v1, not defects:
    `electrochemistry.impedance` (§ 5.19) are provisional, accepted by the
    maintainer on 2026-12-10. They carry series as JSON. Canonical transport
    kinds (transmission and current-voltage curves, today the vendor kinds
-   of one producer), named atom regions on a `structure`, a reference from
+   of one producer), a reference from
    a calculated potential to the reaction step it comes from, a typed
    vocabulary for equivalent circuits and fit parameters, capacitance or
    admittance against the frequency, per-point uncertainties of an
    impedance, series with two varying conditions, binary members for long
    transients, and a shared source definition for measured data of every
    kind are left to later, additive revisions.
+
+14. **Ghost atoms and named regions.** The per-atom `ghost` field and the
+   `regions` of a `structure` payload (§ 5.1) are provisional, accepted by
+   the maintainer on 2026-12-10. Link-atom positions stored in the whole
+   system (without the QM subsystem as a second structure), roles for the
+   layers of an embedded-cluster model (point charges, capped ECPs; `x_`
+   names meanwhile), regions that change along a trajectory, a check of a
+   region's `charge` and `multiplicity` against its atoms, and ghost flags
+   on the atoms of a trajectory's own `metadata` are left to later, additive
+   revisions.
 
 ---
 
@@ -6159,7 +6378,7 @@ finding about a member's payload points at the member spec that declares it.
 | `E_RESERVED_ID` | error | § 3.1, § 3.4 | A section `id` is `auto_open`, `bookmarks`, `camera` or `crossfade`. |
 | `E_KIND_UNKNOWN` | error | § 7.3 | A `kind` is neither canonical nor `x_<vendor>.*`. |
 | `E_CRITICAL_UNDECLARED` | error | § 7.4 | A `critical: true` vendor section's namespace is not declared in root `extensions`. |
-| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
+| `E_MEMBER_MALFORMED` | error | § 4.2, § 5.1, § 5.2, § 5.3, § 5.3.1, § 5.5, § 5.6, § 5.7, § 5.10, § 5.11, § 5.12, § 5.13, § 5.14, § 5.15, § 5.16 | A member spec is not an object or has no string `path`; a binary member's `shape` is not a list of non-negative integers; a pair of a standalone `bonds` section names an atom index `i` or `j` that is not an atom of the structure its `structure_ref` names; a `structure` payload's region names an atom index (in `atoms` or `boundary_bonds`) that is not an atom of the payload, repeats a region name, puts an atom in regions of two of the roles `qm`, `qm2` and `mm`, or has a `boundary_bonds` pair that joins an atom to itself or whose second atom is not one of the region's `atoms`; a `bonds` or `bond_orders` pair's `image` is on a structure without a periodic axis or nonzero along an axis that is not periodic, a self-bond has a zero image, or two imaged pairs are the same bond; a `structure.symmetry` `atom_sites` comes without `sites` or `operations`, differs in length from the structure's atoms, names a site or operation that does not exist, translates along an axis that is not periodic, or generates a position farther than `site_tolerance` from its atom; a `wavefunction.gto` coefficient member's rank disagrees with `complex`, a `symmetry_labels` array differs in length from its `energies`, an `overlap` or density member is not `[n_ao, n_ao]` or does not pair with the coefficient members, or `basis.n_electrons` differs from the sum of the occupations; a per-frame member of a `trajectory` or `reaction.path` disagrees in shape with its `coords`, its `coords` are float32 without `metadata.precision` `"float32"` (or `precision` names the other dtype), its binary `energies` disagree with `metadata.energies`, or a trajectory carries `lattice` without `metadata.pbc` or a `true` `pbc` entry without `lattice`; the `projections` or `occupations` of a `bands` section disagree in shape with its `eigenvalues`; a `custom.<name>` member of an `atom_properties` section has no entry in the section's `meta` member; a `forces` `gradient` or `stress`, a `hessian` `matrix` or its `meta.atom_masses_amu` has the wrong shape or disagrees with the atom count of the section's structure; the `states` of an `excited_states` section repeat an `index` or list it out of order, disagree in number with `meta.n_states`, or have a contribution whose `from_mo` or `to_mo` is not a row of the reference wavefunction; the `data` of a `volume.laplacian`, `volume.vector`, `volume.complex` or `volume.series` section has the wrong rank or trailing axis, or a `volume.series` `axis` has not one `values` (or `labels`) entry per slab; a periodic grid axis is aperiodic in the grid's structure or does not span its lattice vector; a `properties.elastic` `stiffness` or `compliance` is not symmetric; a `properties.dielectric` `static` is not `electronic` + `ionic`, or its `born_charges` do not number the atoms of the section's structure; the members of a `wavefunction.bloch` section disagree in shape, its k-point weights do not sum to 1, or its structure has no periodic axis; two steps of a `reaction.scheme` share an `id`, or a `structure_ref` occurs twice within one role of a step; a `preview` member does not begin with the signature of its raster `media_type`, or an `image/svg+xml` member has no `<svg` element; an `energy_decomposition` payload has fewer than two interacting fragments, overlapping interacting fragments, an atom index outside its structure, a sub-fragment that is not a subset of its parent, a fragment whose `atoms` differ from those of the region it names, a term or sum-rule index out of range, a cyclic or repeated term, not exactly one interaction term, repeated pair indices within a spin, a `nocv` table without `eigenvalue_convention`, or a per-k array without one entry per k-point; or a member's `size` is not a non-negative integer. |
 | `E_MEMBER_MISSING` | error | § 4.2 | A declared member `path` is not in the archive. |
 | `E_SHA256_MISMATCH` | error | § 4.2 | A member's bytes do not match its `sha256`. |
 | `E_JSON_INVALID` | error | § 4.2 | A JSON member is not UTF-8 JSON. |
@@ -6168,8 +6387,8 @@ finding about a member's payload points at the member spec that declares it.
 | `E_UTF8` | error | § 5.8, § 5.15 | A `run.record` `input` or `log` member, or a `preview` member of `media_type` `image/svg+xml`, does not decode as UTF-8. |
 | `E_PAYLOAD_SCHEMA` | error | § 6 | A JSON member violates the payload definition (§ 5) of its section kind and role (one finding per schema error), a one-dimensional spectrum's arrays differ in length (§ 5.4), a powder pattern's arrays differ in length or a reflection row does not have one angle per radiation line (§ 5.17), or a pore network's edge or node names a node or system that does not exist, an edge joins a node to itself inside the cell, a pore size distribution's arrays differ in length (§ 5.18), or the arrays of an electrochemical series or of an impedance spectrum differ in length (§ 5.19). |
 | `E_STRUCTURE_PERIODICITY` | error | § 5.1 | A `structure` payload breaks the periodicity contract, or is not a JSON object. |
-| `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge` is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
-| `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, or an orbital pair's `density_ref` a `volume.difference` section; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |
+| `E_CHARGE_MULTIPLICITY` | error | § 5.1 | A `structure` section's `charge` and `multiplicity` are impossible for the atoms of its payload: the electron count Σ `atomic_number` − `charge`, the sum taken over the atoms that are not ghosts (`ghost: true`), is negative, or `multiplicity` − 1 exceeds it or differs from it in parity. |
+| `E_REF_UNRESOLVED` | error | § 4.1, § 5.2, § 5.3.1, § 5.4, § 5.5, § 5.8, § 5.9, § 5.10, § 5.11, § 5.12, § 5.14, § 5.16 | A `volume.difference` operand does not name a section in the archive; a `reaction.waypoints` `trajectory_ref` does not name a `trajectory` section; a section's `structure_ref` or `run_ref` does not name a section of kind `structure` or `run.record` respectively; a `job.spec` payload's `structure_ref` or a `forces` or `hessian` `meta.structure_ref` does not name a `structure` section; a `wavefunction.bloch` `basis.structure_ref`, in a section without a section-level `structure_ref`, does not name a `structure` section; a `vibrations` `hessian_ref` does not name a `hessian` section; an `excited_states` `wavefunction_ref` or `nto_ref` does not name a `wavefunction.gto` section, or a `density_ref` a `volume.transition_density` or `volume.difference` section; a grid `structure_ref` does not name a `structure` section; a `volume.series` axis `trajectory_ref` does not name a `trajectory` or `reaction.path` section; or a spectrum's `states_ref` or a `volume.transition_density` `excited_states_ref` does not name an `excited_states` section, or a `state_index` it qualifies names no state of that section; a `volume.density`, `volume.spin` or `volume.orbital` `wavefunction_ref` does not name a `wavefunction.gto` section, or a `volume.orbital` has a `mo_index` that names no row of the coefficient member it selects, a `spin` although the referenced section has no α and β coefficients, or a `mo_index` without the `spin` that α and β coefficients need; a `reaction.scheme` participant's `structure_ref` does not name a `structure` section; a `run.record` `job_ref` does not name a `job.spec` section; an `energy_decomposition` `wavefunction_ref` does not name a `wavefunction.gto` or `wavefunction.bloch` section, an orbital pair's `density_ref` a `volume.difference` section, or a fragment's `region` a region of the section's structure; or a `volume.difference` `decomposition_ref` does not name an `energy_decomposition` section, or its `pair_index` and `pair_spin` (or their absence for `decomposition_role` `orbital_pair`) name no orbital pair of that section. |
 | `E_FILES_INDEX` | error | § 5.8 | A `run.record` `files` index names a role with no member in the section. |
 | `W_UNIT_UNKNOWN` | warning | § 4.3 | A declared unit is not a unit name: a value of a payload's `units` object (of an `excited_states` payload's `meta.units`), a one-dimensional spectrum's `x_units`, `y_units` or `broadening.units`, the `units` of a `volume.series` `axis`, or the `units` of a `{value, units}` object in `provenance` that is not a legacy spelling either. A validator with a JSON Schema engine also reports `E_SCHEMA` or `E_PAYLOAD_SCHEMA` for it. |
 | `E_ROOT_INCONSISTENT` | error | § 3.6, § 5.1, § 5.3, § 5.13 | Two statements of the same quantity differ: an energy of `energies` stated for the method `provenance.method` names differs from `provenance.scf_energy`, or `energies.components.zpve` from `thermochemistry.zpve_eh`, by more than 1e-8 hartree; a `wavefunction.gto` `basis.n_electrons` differs from `provenance.n_electrons`; the `dipole` of a `properties.electric` section differs from the root `dipole_moment` by more than 1e-6 debye; or, in an archive with one `structure` section, its `charge` or `multiplicity` differs from `provenance.charge` or `provenance.multiplicity`. |
@@ -6177,3 +6396,5 @@ finding about a member's payload points at the member spec that declares it.
 | `E_UNIT_CONTRADICTED` | error | § 4.3, § 5.2, § 5.16 | A grid `units.data` is a unit name other than the one § 4.3 fixes for the section's volume kind: `e_per_bohr3` for `volume.density` and `volume.transition_density`, `hartree_per_e` for `volume.potential`, `dimensionless` for `volume.rdg`, `e_per_bohr5` for `volume.laplacian`; or an energy of an `energy_decomposition` payload is not in an energy unit (`hartree`, `ev`, `kcal_per_mol`, `kj_per_mol`). The schema cannot fix this per kind, so the finding does not depend on the JSON Schema check. |
 | `E_SUM_RULE` | error | § 5.16 | A sum rule of an `energy_decomposition` payload does not hold: the energies of its `parts`, converted to hartree, differ from the energy of its `total` by more than its `tolerance` (default 1e-6 hartree). |
 | `W_DOS_CHANNELS_EMPTY` | warning | § 5.6 | A `dos.projected` section has no channel: its `channels` is an empty array, or the channel axis of its `projections` (`[n_channels, n_points]` or `[n_spin, n_channels, n_points]`) has length 0. The archive stays valid. The finding does not depend on the JSON Schema check. |
+| `W_REGION_ACTIVE_FROZEN` | warning | § 3.3, § 5.1 | In an archive with exactly one `structure` section, an atom of one of its `active` regions is also in the root `constraints.frozen_atoms`: the optimization is said to have moved and held the same atom. The archive stays valid. The finding does not depend on the JSON Schema check. |
+| `W_REGION_LINK_BOUNDARY` | warning | § 5.1 | A `boundary_bonds` pair of a `structure` payload's `link` region has a first atom that is in no `qm` or `qm2` region of that payload, so the quantum side of the cut bond is not stated. The archive stays valid. The finding does not depend on the JSON Schema check. |

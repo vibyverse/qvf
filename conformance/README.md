@@ -249,6 +249,30 @@ The negative corpus holds one archive per rule of that section:
 `electric_dipole_inconsistent.qvf` (`E_ROOT_INCONSISTENT`). Every validator,
 with or without a JSON Schema engine, rejects all four.
 
+Ghost atoms and named atom regions of a structure (spec § 5.1, provisional,
+#43 and #46) have three archives with synthetic geometries:
+
+| Archive | Kinds | What its checks touch |
+|---|---|---|
+| `structure_ghost_atoms.qvf` | `structure` | water in the basis of a water–hydroxyl complex, whose ghost O and H keep their elements (Z sums to 19, the neutral singlet has 10 electrons), with an explicit bond between the ghosts; and Li⁺ beside a ghost NH₃, the shape of an ORCA counterpoise job; each with `fragment` regions |
+| `structure_qmmm_regions.qvf` | `structure` | ethanol and a water as the whole system, with `qm`, `mm`, `active` and `link` regions and the cut C–C bond in `boundary_bonds`; the QM subsystem as a second structure whose `link` region is its capping hydrogen |
+| `energy_decomposition_regions.qvf` | `structure`, `energy_decomposition` | fragments that name the `fragment` regions of their structure; an `active` region and the root `constraints.frozen_atoms` as complements |
+
+Their negative counterparts: `structure_ghost_multiplicity_parity.qvf` and
+`structure_ghost_charge_exceeds_electrons.qvf` (`E_CHARGE_MULTIPLICITY`, an
+identity that only counting the ghosts would accept);
+`region_atom_out_of_range.qvf`, `region_name_repeated.qvf`,
+`region_layers_overlap.qvf`, `region_boundary_bond_out_of_range.qvf`,
+`region_boundary_bond_self.qvf`, `region_boundary_bond_outside_region.qvf`
+and `energy_decomposition_fragment_region_atoms_differ.qvf`
+(`E_MEMBER_MALFORMED`, with or without a schema engine);
+`energy_decomposition_fragment_region_unknown.qvf` (`E_REF_UNRESOLVED`);
+`structure_ghost_not_boolean.qvf`, `region_boundary_bonds_not_link.qvf`,
+`region_role_unknown.qvf`, `region_atoms_empty.qvf`,
+`region_atoms_repeated.qvf`, `region_no_name.qvf`, `region_unknown_key.qvf`,
+`region_multiplicity_zero.qvf` and `regions_empty.qvf` (`E_PAYLOAD_SCHEMA`);
+and two warning-only archives (below).
+
 ## Edge cases
 
 Archives that exist because a consumer can pass every other archive and fail
@@ -367,6 +391,11 @@ the stable finding code (spec Appendix B) its `expected.json` names:
   array beside two rows of `projections`,
   `dos_projected_no_channel_rows.qvf` a `projections` of shape `[0, 3]`, and
   `dos_projected_spin_no_channel_rows.qvf` one of shape `[2, 0, 3]`.
+  Two region archives are warning-only too (spec § 5.1):
+  `region_link_boundary_not_quantum.qvf` has a cut bond whose first atom is
+  in no `qm` or `qm2` region (`W_REGION_LINK_BOUNDARY`), and
+  `region_active_frozen.qvf` an atom both in an `active` region and in
+  `constraints.frozen_atoms` (`W_REGION_ACTIVE_FROZEN`).
   `member_size_mismatch.qvf` declares a member `size` that disagrees with its
   ZIP entry (`E_BINARY_SIZE`); `byte_order_big.qvf` declares `byte_order`
   `"big"`, which only the JSON Schema rejects (`E_SCHEMA`), so a validator

@@ -892,6 +892,7 @@ def _every_option_writer() -> QvfWriter:
                           charge=0, multiplicity=1, name="water", smiles="O",
                           inchi="InChI=1S/H2O/h1H2",
                           inchikey="XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+                          regions=[{"name": "QM", "role": "qm", "atoms": [0, 1, 2]}],
                           label="structure", section_id="slab")
     w.add_bonds([{"i": 0, "j": 2, "order": 1.0}], structure_ref=sid, label="bonds",
                 section_id="bonds_extra")

@@ -1,0 +1,66 @@
+{
+  "archive": "structure_qmmm_regions.qvf",
+  "description": "Named atom regions with QM/MM roles (spec \u00a7 5.1): ethanol and a water, the CH2OH end quantum, the methyl group and the water classical, the ethanol atoms active, and the cut C-C bond as a link region of the whole system (the methyl carbon replaced, boundary_bonds [[0, 5]]); the QM subsystem is a second structure whose link region is its capping hydrogen. Synthetic geometry.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "system",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        0,
+        "role"
+      ],
+      "equals": "qm"
+    },
+    {
+      "section": "system",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        3,
+        "boundary_bonds",
+        0,
+        1
+      ],
+      "equals": 5
+    },
+    {
+      "section": "system",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        2,
+        "atoms",
+        8
+      ],
+      "equals": 8
+    },
+    {
+      "section": "qm_subsystem",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        1,
+        "atoms",
+        0
+      ],
+      "equals": 5
+    },
+    {
+      "section": "qm_subsystem",
+      "member": "structure",
+      "json_pointer": [
+        "atoms",
+        5,
+        "position",
+        1
+      ],
+      "equals": -1.0275,
+      "tol": 1e-12
+    }
+  ]
+}

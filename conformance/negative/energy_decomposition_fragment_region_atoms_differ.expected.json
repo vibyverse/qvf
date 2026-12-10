@@ -1,0 +1,10 @@
+{
+  "archive": "energy_decomposition_fragment_region_atoms_differ.qvf",
+  "description": "Two energy_decomposition fragments whose atoms are not those of the regions they name: fragment 'O' [0] names region 'H2' [1, 2] (spec \u00a7 5.16).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

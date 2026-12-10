@@ -772,6 +772,8 @@ inline constexpr FindingCode kFindingCodes[] = {
     {"E_UNIT_CONTRADICTED", true},
     {"E_SUM_RULE", true},
     {"W_DOS_CHANNELS_EMPTY", false},
+    {"W_REGION_ACTIVE_FROZEN", false},
+    {"W_REGION_LINK_BOUNDARY", false},
 };
 
 // The entry of a finding code, or nullptr.

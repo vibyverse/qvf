@@ -1,0 +1,10 @@
+{
+  "archive": "region_boundary_bond_self.qvf",
+  "description": "A cut bond [3, 3] that joins an atom to itself. (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

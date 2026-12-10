@@ -1,0 +1,10 @@
+{
+  "archive": "region_role_unknown.qvf",
+  "description": "A region role 'quantum'; the role is one of the listed names or an x_ name ($defs/StructureRegion). (spec \u00a7 5.1, Named atom regions)",
+  "expect": [
+    {
+      "code": "E_PAYLOAD_SCHEMA",
+      "severity": "error"
+    }
+  ]
+}

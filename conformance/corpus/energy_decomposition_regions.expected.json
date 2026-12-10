@@ -1,0 +1,41 @@
+{
+  "archive": "energy_decomposition_regions.qvf",
+  "description": "An energy decomposition of the water dimer whose fragments name the fragment regions of the structure, with equal atoms (spec \u00a7 5.1, \u00a7 5.16); the structure's active region and the root constraints.frozen_atoms are complements, as in an ORCA QM/MM optimisation. Synthetic energies with a sum rule that holds.",
+  "source_program": "qvf-conformance",
+  "kinds": [
+    "energy_decomposition",
+    "structure"
+  ],
+  "checks": [
+    {
+      "section": "energy_decomposition",
+      "member": "decomposition",
+      "json_pointer": [
+        "fragments",
+        1,
+        "region"
+      ],
+      "equals": "acceptor"
+    },
+    {
+      "section": "structure",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        1,
+        "name"
+      ],
+      "equals": "acceptor"
+    },
+    {
+      "section": "structure",
+      "member": "structure",
+      "json_pointer": [
+        "regions",
+        2,
+        "role"
+      ],
+      "equals": "active"
+    }
+  ]
+}

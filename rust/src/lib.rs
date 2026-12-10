@@ -43,6 +43,7 @@ pub mod limits;
 pub mod operations;
 pub mod reader;
 pub mod regex;
+pub mod regions;
 pub mod schema_check;
 pub mod sections;
 pub mod typed;

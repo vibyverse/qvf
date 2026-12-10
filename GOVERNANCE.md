@@ -92,6 +92,190 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-10: Ghost atoms and named atom regions on `structure` (#43, #46)
+
+**Status.** Accepted as provisional by the maintainer on 2026-12-10 under
+"Change process" (vibyverse/qvf#43 and #46). Asked "may I implement
+qvf#43–#49 and record them as accepted provisional kinds for a following
+qvf release?", the maintainer answered: "Yes, accept and implement". Both
+requests extend the released `structure` payload with optional fields, so
+they were done together. The fields are accepted as the text, schema,
+corpus and implementation of this change describe them, for a qvf release
+after 0.9.2; they are provisional, so a later revision may still change
+them additively. The open questions of the requests were settled by the
+proposer, conservatively and additively, as recorded below; they stay open
+for the provisional period.
+
+**Decision.**
+
+1. **Ghost atoms** (spec § 5.1, *Ghost atoms*; #43). `$defs/StructureAtom`
+   gains the optional boolean `ghost`. A ghost atom keeps its `symbol` and
+   `atomic_number` (they select its basis), contributes no nuclear charge
+   and no electrons, and is left out of the electron count of
+   `E_CHARGE_MULTIPLICITY`, the nuclear repulsion, the formula and the
+   chemical identity (`charge`, `multiplicity`, `name`, the line
+   notations). A consumer infers no bond to a ghost; explicit `bonds` to a
+   ghost stay valid. A ghost stays an atom for every index (bonds, regions,
+   per-atom properties, forces, basis centres).
+2. **Named atom regions** (spec § 5.1, *Named atom regions*; #46, after the
+   sketch of #33 item 6 in the 2026-12-09 electrochemistry record).
+   `$defs/StructurePayload` gains the optional `regions`, at least one row
+   of the new strict `$defs/StructureRegion` (keys beginning `x_` allowed):
+   `name` (required, unique in the structure), `role` (required: `qm`,
+   `qm2`, `mm`, `active`, `link`, `fragment`, the #33 roles `interface`,
+   `site`, `adsorbate`, `lead`, `other`, or an `x_` name), `atoms`
+   (required, at least one, unique 0-based indices), and the optional
+   `label`, `charge`, `multiplicity` and `boundary_bonds` (pairs `[i, j]`,
+   only on a `link` region, enforced by the schema). Regions may overlap;
+   no atom is in two of the layers `qm`, `qm2` and `mm`.
+3. **Energy-decomposition fragments** (spec § 5.16).
+   `$defs/DecompositionFragment` gains the optional `region`, the name of a
+   region of the section's structure; the fragment's `atoms` stay required
+   and must equal the region's as a set.
+4. **Validation.** Beyond the schema, the Python, C++, JavaScript and Rust
+   validators check: the sum of atomic numbers without ghosts
+   (`E_CHARGE_MULTIPLICITY`); region indices in `atoms` and
+   `boundary_bonds` address atoms of the payload, names are unique, no atom
+   is in two layers, a cut bond joins two different atoms and its second
+   atom is one of its region's (`E_MEMBER_MALFORMED`); a fragment's
+   `region` names a region (`E_REF_UNRESOLVED`, references level) whose
+   atoms equal the fragment's (`E_MEMBER_MALFORMED`). Two new **warnings**
+   (Appendix B, appended after `W_DOS_CHANNELS_EMPTY`):
+   `W_REGION_LINK_BOUNDARY`, a cut bond whose first atom is in no `qm` or
+   `qm2` region, and `W_REGION_ACTIVE_FROZEN`, an atom of an `active`
+   region that the root `constraints.frozen_atoms` also lists, checked only
+   in an archive with exactly one `structure` section. **No `qvf_version`
+   bump.**
+
+**Why a per-atom boolean, not an index list (#43).** The request offered a
+per-atom boolean array or an integer index list `ghost_atoms`. The format
+carries it as a per-atom field, `ghost` on each atom, which is that
+boolean array stored with its atoms:
+
+* it cannot fall out of step with its atom. A writer that reorders, adds or
+  removes atoms, and does not know the field, keeps it on the right atom;
+  an index list (or a parallel array) beside `atoms` would silently point
+  at other atoms. The schema already makes this argument for `b_factor`
+  against the section-level `b_factors`;
+* it needs no length or index rule and so no further finding;
+* the other per-atom properties (`hetero`, `occupancy`, `adp`,
+  `disorder_group`) are atom fields, and #46 keeps ghosts a per-atom
+  property rather than a region;
+* ORCA's `ghostAtoms` is already per atom, so the mapping is direct; and a
+  consumer that does not know the field reads a real atom, as before.
+
+**The open questions of #46, settled by the proposer.**
+
+1. *In the payload or beside `bonds`; trajectories and edits.* In the
+   payload, as the #33 sketch has it: the indices address the payload's
+   atoms and travel with them, and a writer that rewrites the atoms has the
+   regions in front of it. A trajectory whose section names a structure
+   with `structure_ref` has that structure's regions in every frame;
+   regions that change along a trajectory are not provided. A writer that
+   changes the number or order of atoms rewrites or drops `regions`, as for
+   the site map of `structure.symmetry`.
+2. *Link atoms.* Both descriptions, each in the structure where the atoms
+   are: in a structure that holds the link atoms (ORCA's QM subsystem,
+   `<base>_QM.xyz`) a `link` region lists them; in the whole system a
+   `link` region lists the replaced atoms of the lower layer, and
+   `boundary_bonds` the cut bonds, first atom on the quantum side. Link-atom
+   positions are not stored in the whole system: they belong to the QM
+   subsystem, written as a second structure. This is the smaller addition,
+   and storing them later is additive.
+3. *A fragment naming a region.* Yes, optionally, with `atoms` still
+   required and equal to the region's, so that a reader that ignores
+   `region` loses nothing and the two can never disagree.
+4. *Layers of an embedded-cluster model* (IONIC-CRYSTAL-QMMM: point
+   charges, capped ECPs). `x_` names for now, for example
+   `x_orca.point_charges`; no role is added until a second producer shows
+   the vocabulary.
+
+**Other decisions made in the proposal, and why.**
+
+* *Errors and warnings.* The fields are new, so their rules can be errors
+  without rejecting any archive that validates today. The two warnings are
+  the two rules the request asked to be warnings: an `active` atom that is
+  also frozen, and a cut bond whose first atom is not quantum. The second
+  accepts a `qm2` atom as well as a `qm` one, because a three-layer model
+  also cuts bonds between `qm2` and `mm`.
+* *Frozen atoms only with one structure.* Root blocks name no structure
+  (§ 4.1, *The first structure*: the rule chooses what to show and changes
+  no reference), so `constraints.frozen_atoms` is compared with the
+  `active` regions only where its structure is unambiguous.
+* *The layer rule across all regions.* Several regions may have one role
+  (two `qm` islands, several `fragment` regions); the disjointness of
+  layers holds between regions of different layer roles.
+* *Charge and multiplicity of a region are informational.* A QM region's
+  calculation usually includes link atoms that the whole system does not
+  hold, so its electron count cannot be checked against the region's atoms
+  without false errors.
+* *Strict rows, at least one region, at least one atom.* An empty
+  `regions` states nothing and is refused rather than allowed; relaxing it
+  later is additive, tightening it would not be.
+* *Cut-bond checks on `link` regions only.* `boundary_bonds` on another role
+  is the schema's finding, so a validator without a schema engine does not
+  report a second, derived defect.
+* *An unresolved fragment `region` is `E_REF_UNRESOLVED`*, as the other
+  names that point into another section's payload (`state_index`,
+  `pair_index`) are.
+* *No registry change.* This extends a canonical kind with optional fields
+  (Change process: no `qvf_version` bump) and adds no kind; the registry
+  lists kinds. The fields are marked provisional in the spec instead.
+
+**Evidence and what is unconfirmed.** The facts about ORCA are those the
+requests state and were not checked against an ORCA 7.0.0 output or manual
+for this record: ghost atoms written `N:` or `N:(2)`, `orca_2json`'s
+per-geometry `ghostAtoms` array, ZA 0 and mass 0 in the printed
+coordinates; the `%qmmm` keywords `QMAtoms`, `QM2Atoms`, `ActiveAtoms`,
+`OptRegion_FixedAtoms`, the PDB occupancy (1 QM, 0 MM, 2 QM2) and B-factor
+(1 active) columns, the `<base>.pdb` and `<base>_QM.xyz` files, and the
+IONIC-CRYSTAL-QMMM occupancy layers. The real ORCA 7.0.0 ghost files that
+#43 names (in vibe-viewer's test data) were not read. #46 states that an
+ORCA 7.0.0 QM/MM job is still needed to confirm the printed region lists
+(numbered from 0), the stored `<base>.pdb` columns and the link atoms of
+`<base>_QM.xyz`; that remains unconfirmed, and no file layout is defined
+here. The corpus geometries are synthetic: water with a ghost hydroxyl and
+Li⁺ beside a ghost NH₃ (the shape of the #43 job, not its coordinates),
+ethanol with a water as a QM/MM system and its QM subsystem, and a water
+dimer whose decomposition fragments name its regions.
+
+**Compatibility.** Additive: every archive that was valid stays valid with
+the same meaning, and every frozen positive, negative and legacy archive
+keeps its verdict. Because the atom and payload objects are open, an
+archive could already carry a `ghost` key on an atom or a `regions` key in
+the payload with another meaning; such an archive would now be checked
+against the new definitions. None is known to the proposer: the
+reference writers and converters of this repository write neither key, and
+#43 states that vibe-viewer imports ghosts as ordinary atoms and adds no
+private field. Producers: the Python `add_structure` passes `ghost` through,
+leaves ghosts out of its charge check and takes `regions=`, refusing the
+error rules; the JavaScript `addStructure` does the same with the option
+`regions`; the generated C++ and Rust typed models gain
+`StructureAtom::ghost`, `StructureRegion`, `StructurePayload::regions` and
+`DecompositionFragment::region`. Consumers: draw ghosts distinctly or hide
+them; a consumer that ignores the fields reads real atoms and no regions.
+Validator authors: `W_REGION_ACTIVE_FROZEN` and `W_REGION_LINK_BOUNDARY`
+are appended after `W_DOS_CHANNELS_EMPTY`. The corpus gains
+`structure_ghost_atoms.qvf`, `structure_qmmm_regions.qvf` and
+`energy_decomposition_regions.qvf`, and 21 negative archives
+(`structure_ghost_*`, `region_*`, `regions_empty`,
+`energy_decomposition_fragment_region_*`), two of them warning-only.
+
+**Registry.** No entry changes. The change enters `CHANGELOG.md` through
+its `changelog.d` fragment.
+
+**Questions for the maintainer** (open for the provisional period).
+(a) The per-atom `ghost` field rather than an index list. (b) The role
+vocabulary, and whether `other` should require a `label`. (c) Both
+link-atom descriptions, and no link-atom positions in the whole system.
+(d) Whether a region's `charge` and `multiplicity` should be checked
+against its atoms where no link atoms are involved. (e) Whether
+`W_REGION_ACTIVE_FROZEN` should also apply to the first structure of an
+archive with several, and whether either warning should become an error.
+(f) Whether `regions` and `ghost` should also exist on the atoms of a
+trajectory's own `metadata`. (g) Whether `qm`, `qm2` and `mm` should, when
+present, cover every atom.
+
 ### 2026-12-09: A `dos.projected` section without a channel (#42)
 
 **Status.** Accepted by the maintainer on 2026-12-10 under "Change process"

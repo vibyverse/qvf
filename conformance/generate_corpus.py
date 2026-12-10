@@ -6775,6 +6775,160 @@ def build_electrochemistry():
        "electrochemistry.impedance).")
 
 
+def build_ghosts_and_regions():
+    """structure_ghost_atoms, structure_qmmm_regions,
+    energy_decomposition_regions: ghost atoms and named atom regions of a
+    structure (spec § 5.1, vibyverse/qvf#43, #46). Synthetic geometries."""
+    def atom(symbol, z, position, **extra):
+        out = {"symbol": symbol, "atomic_number": z, "position": position}
+        out.update(extra)
+        return out
+
+    # 1) Ghost atoms. Water in the basis of a water-hydroxyl complex: the
+    # hydroxyl's O and H are ghosts, so Z sums to 19 over all atoms but the
+    # neutral singlet has 10 electrons. And Li+ beside a ghost NH3, the shape
+    # of the ORCA 7.0.0 single point of vibe-view#474 (atoms N:(2), H:(2)):
+    # 2 electrons, ghost fragment 2.
+    w = QvfWriter(_PROGRAM, _VERSION, "counterpoise fragments with ghost atoms")
+    w.add_structure([
+        atom("O", 8, [0.0, 0.0, 0.117]),
+        atom("H", 1, [0.0, 0.757, -0.469]),
+        atom("H", 1, [0.0, -0.757, -0.469]),
+        atom("O", 8, [0.0, 0.0, 2.9], ghost=True),
+        atom("H", 1, [0.0, 0.0, 3.87], ghost=True),
+    ], bonds=[{"i": 0, "j": 1, "order": 1.0}, {"i": 0, "j": 2, "order": 1.0},
+              {"i": 3, "j": 4, "order": 1.0}],
+        regions=[{"name": "fragment 1", "role": "fragment", "atoms": [0, 1, 2]},
+                 {"name": "fragment 2", "role": "fragment", "atoms": [3, 4],
+                  "label": "ghost hydroxyl"}],
+        charge=0, multiplicity=1, name="water", section_id="water_ghost_oh",
+        label="H2O in the H2O...OH basis")
+    w.add_structure([
+        atom("Li", 3, [0.0, 0.0, 0.0]),
+        atom("N", 7, [0.0, 0.0, 2.05], ghost=True),
+        atom("H", 1, [0.0, 0.94, 2.40], ghost=True),
+        atom("H", 1, [0.814, -0.47, 2.40], ghost=True),
+        atom("H", 1, [-0.814, -0.47, 2.40], ghost=True),
+    ], regions=[{"name": "fragment 1", "role": "fragment", "atoms": [0]},
+                {"name": "fragment 2", "role": "fragment", "atoms": [1, 2, 3, 4]}],
+        charge=1, multiplicity=1, section_id="li_ghost_nh3",
+        label="Li+ in the Li+...NH3 basis")
+    _write("structure_ghost_atoms", w, [
+        {"section": "water_ghost_oh", "member": "structure",
+         "json_pointer": ["atoms", 3, "ghost"], "equals": True},
+        {"section": "water_ghost_oh", "member": "structure",
+         "json_pointer": ["atoms", 3, "atomic_number"], "equals": 8},
+        {"section": "water_ghost_oh", "member": "structure",
+         "json_pointer": ["regions", 1, "atoms", 0], "equals": 3},
+        {"section": "li_ghost_nh3", "member": "structure",
+         "json_pointer": ["atoms", 1, "ghost"], "equals": True},
+        {"section": "li_ghost_nh3", "member": "structure",
+         "json_pointer": ["atoms", 1, "symbol"], "equals": "N"},
+    ], "Ghost atoms (spec § 5.1): water computed in the basis of a "
+       "water-hydroxyl complex, whose ghost O and H keep their elements, so "
+       "the atomic numbers sum to 19 while the neutral singlet has 10 "
+       "electrons, with an explicit bond between the two ghosts; and Li+ "
+       "beside a ghost NH3, the shape of an ORCA counterpoise job with atoms "
+       "N:(2) and H:(2). Each structure names the program's fragments as "
+       "fragment regions. Synthetic geometries.")
+
+    # 2) QM/MM regions. Ethanol and one water; the CH2OH end of ethanol is the
+    # quantum region, cut from the methyl group at the C-C bond; the methyl
+    # group and the water are classical; the ethanol atoms are active. The
+    # QM subsystem, with its link hydrogen, is the second structure.
+    system = [
+        atom("C", 6, [0.0, 0.0, 0.0]),
+        atom("O", 8, [1.42, 0.0, 0.0]),
+        atom("H", 1, [1.74, 0.9, 0.0]),
+        atom("H", 1, [-0.39, 0.51, 0.89]),
+        atom("H", 1, [-0.39, 0.51, -0.89]),
+        atom("C", 6, [-0.51, -1.44, 0.0]),
+        atom("H", 1, [-1.6, -1.45, 0.0]),
+        atom("H", 1, [-0.15, -1.96, 0.89]),
+        atom("H", 1, [-0.15, -1.96, -0.89]),
+        atom("O", 8, [3.9, 1.0, 0.0]),
+        atom("H", 1, [4.3, 1.5, 0.75]),
+        atom("H", 1, [4.3, 1.5, -0.75]),
+    ]
+    # The link hydrogen on the cut C-C bond, 1.09 A from the quantum carbon.
+    cc = [-0.51, -1.44, 0.0]
+    norm = math.sqrt(sum(x * x for x in cc))
+    link_h = [round(1.09 * x / norm, 4) + 0.0 for x in cc]
+    w = QvfWriter(_PROGRAM, _VERSION, "QM/MM regions of ethanol in water")
+    w.add_structure(system, regions=[
+        {"name": "QM", "role": "qm", "atoms": [0, 1, 2, 3, 4], "charge": 0,
+         "multiplicity": 1, "label": "CH2OH with one link atom"},
+        {"name": "MM", "role": "mm", "atoms": [5, 6, 7, 8, 9, 10, 11]},
+        {"name": "active", "role": "active", "atoms": [0, 1, 2, 3, 4, 5, 6, 7, 8]},
+        {"name": "link", "role": "link", "atoms": [5], "boundary_bonds": [[0, 5]]},
+    ], charge=0, multiplicity=1, section_id="system", label="whole system")
+    w.add_structure(system[:5] + [atom("H", 1, link_h)], regions=[
+        {"name": "QM", "role": "qm", "atoms": [0, 1, 2, 3, 4, 5]},
+        {"name": "link", "role": "link", "atoms": [5]},
+    ], charge=0, multiplicity=1, section_id="qm_subsystem",
+        label="QM subsystem with its link atom")
+    _write("structure_qmmm_regions", w, [
+        {"section": "system", "member": "structure",
+         "json_pointer": ["regions", 0, "role"], "equals": "qm"},
+        {"section": "system", "member": "structure",
+         "json_pointer": ["regions", 3, "boundary_bonds", 0, 1], "equals": 5},
+        {"section": "system", "member": "structure",
+         "json_pointer": ["regions", 2, "atoms", 8], "equals": 8},
+        {"section": "qm_subsystem", "member": "structure",
+         "json_pointer": ["regions", 1, "atoms", 0], "equals": 5},
+        {"section": "qm_subsystem", "member": "structure",
+         "json_pointer": ["atoms", 5, "position", 1], "equals": link_h[1],
+         "tol": 1e-12},
+    ], "Named atom regions with QM/MM roles (spec § 5.1): ethanol and a water, "
+       "the CH2OH end quantum, the methyl group and the water classical, the "
+       "ethanol atoms active, and the cut C-C bond as a link region of the "
+       "whole system (the methyl carbon replaced, boundary_bonds [[0, 5]]); "
+       "the QM subsystem is a second structure whose link region is its "
+       "capping hydrogen. Synthetic geometry.")
+
+    # 3) Fragments that name regions, and an active region beside the root
+    # frozen atoms, its complement, in an archive with one structure.
+    kcal = 1.0 / 627.5094740631
+    E = lambda x: {"value": round(x * kcal, 10), "units": "hartree"}  # noqa: E731
+    dimer = [
+        atom("O", 8, [0.0, 0.0, 0.0]), atom("H", 1, [0.0, 0.0, 0.96]),
+        atom("H", 1, [0.0, 0.929, -0.24]), atom("O", 8, [0.0, 0.0, 2.95]),
+        atom("H", 1, [0.0, 0.759, 3.538]), atom("H", 1, [0.0, -0.759, 3.538])]
+    w = QvfWriter(_PROGRAM, _VERSION, "water dimer EDA on named regions")
+    w.add_structure(dimer, regions=[
+        {"name": "donor", "role": "fragment", "atoms": [0, 1, 2]},
+        {"name": "acceptor", "role": "fragment", "atoms": [3, 4, 5]},
+        {"name": "active", "role": "active", "atoms": [0, 1, 2, 3, 4]},
+    ], charge=0, multiplicity=1)
+    w.set_constraints(frozen_atoms=[5])
+    w.add_energy_decomposition({
+        "scheme": "ziegler-rauk",
+        "fragments": [
+            {"label": "H2O donor", "atoms": [0, 1, 2], "region": "donor",
+             "charge": 0, "multiplicity": 1},
+            {"label": "H2O acceptor", "atoms": [3, 4, 5], "region": "acceptor",
+             "charge": 0, "multiplicity": 1}],
+        "terms": [{"name": "interaction", "energy": E(-5.05)},
+                  {"name": "electrostatic", "energy": E(-7.87)},
+                  {"name": "pauli", "energy": E(8.28)},
+                  {"name": "orbital", "energy": E(-4.61)},
+                  {"name": "dispersion", "energy": E(-0.85)}],
+        "sum_rules": [{"total": 0, "parts": [1, 2, 3, 4]}],
+    })
+    _write("energy_decomposition_regions", w, [
+        {"section": "energy_decomposition", "member": "decomposition",
+         "json_pointer": ["fragments", 1, "region"], "equals": "acceptor"},
+        {"section": "structure", "member": "structure",
+         "json_pointer": ["regions", 1, "name"], "equals": "acceptor"},
+        {"section": "structure", "member": "structure",
+         "json_pointer": ["regions", 2, "role"], "equals": "active"},
+    ], "An energy decomposition of the water dimer whose fragments name the "
+       "fragment regions of the structure, with equal atoms (spec § 5.1, "
+       "§ 5.16); the structure's active region and the root "
+       "constraints.frozen_atoms are complements, as in an ORCA QM/MM "
+       "optimisation. Synthetic energies with a sum rule that holds.")
+
+
 if __name__ == "__main__":
     build()
     build_zero_spin()
@@ -6792,3 +6946,4 @@ if __name__ == "__main__":
     build_diffraction()
     build_pores()
     build_electrochemistry()
+    build_ghosts_and_regions()

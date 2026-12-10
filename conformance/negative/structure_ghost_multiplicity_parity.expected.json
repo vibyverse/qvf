@@ -1,0 +1,10 @@
+{
+  "archive": "structure_ghost_multiplicity_parity.qvf",
+  "description": "Water with a ghost hydroxyl declared a neutral doublet. The ghosts carry no electrons, so the species has 10 and cannot be a doublet; counting the ghosts' atomic numbers (19 electrons) would wrongly accept it (spec \u00a7 5.1, Ghost atoms, Chemical identity).",
+  "expect": [
+    {
+      "code": "E_CHARGE_MULTIPLICITY",
+      "severity": "error"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ use crate::json::{
 };
 use crate::limits::Limits;
 use crate::reader::{declared_size_problem, sha256_hex, DType};
+use crate::regions;
 use crate::schema_check::{check_definition, check_manifest, payload_definition};
 use crate::zip::{path_problem, ratio_exceeded, ZipArchive, ZipEntry};
 
@@ -1193,6 +1194,7 @@ fn eda_errors(
     kinds_by_id: Option<&HashMap<String, String>>,
     n_atoms_of: &HashMap<String, f64>,
     first_structure: Option<&str>,
+    structure_doc: Option<&Value>,
 ) -> Vec<(Code, String, String)> {
     let s = sec(sid);
     let mut errors = Vec::new();
@@ -1216,6 +1218,16 @@ fn eda_errors(
     let n_atoms = structure.and_then(|x| n_atoms_of.get(x)).map(|n| *n as usize);
     for (code, msg) in eda::payload_errors(payload, n_atoms) {
         errors.push((code, String::new(), format!("{s}{msg}")));
+    }
+    // Fragments that name a region of the structure (spec § 5.16); an
+    // unresolved name is a reference finding.
+    if structure.is_some() {
+        for (code, msg) in regions::fragment_region_findings(as_obj(payload).and_then(|p| p.get("fragments")), structure_doc) {
+            if code == Code::E_REF_UNRESOLVED && kinds_by_id.is_none() {
+                continue;
+            }
+            errors.push((code, String::new(), format!("{s}{msg}")));
+        }
     }
     if let (Some(kinds), Some(pairs)) = (
         kinds_by_id,
@@ -2602,19 +2614,6 @@ fn adp_errors(sid: &str, payload: &Value) -> Vec<String> {
     errors
 }
 
-fn sum_atomic_numbers(payload: Option<&Value>) -> Option<f64> {
-    let atoms = as_obj(payload)?.get("atoms")?.as_array()?;
-    let mut sum = 0.0;
-    for atom in atoms {
-        let z = int_of(as_obj(Some(atom)).and_then(|a| a.get("atomic_number")))?;
-        if z < 0.0 {
-            return None;
-        }
-        sum += z;
-    }
-    Some(sum)
-}
-
 fn identity_errors(
     sid: &str,
     section: &Obj,
@@ -3319,7 +3318,8 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
                 n_atoms_of.entry(sid.to_string()).or_insert(atoms.len() as f64);
             }
             if !sum_z_of.contains_key(sid) {
-                if let Some(z) = sum_atomic_numbers(doc) {
+                // Ghost atoms carry no nuclear charge (spec § 5.1, *Ghost atoms*).
+                if let Some(z) = regions::sum_nuclear_z(doc) {
                     sum_z_of.insert(sid.to_string(), z);
                 }
             }
@@ -3448,6 +3448,23 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
             out.push(code, format!("{}/{field}", section_pointer(d.i)), msg);
         }
     }
+    // Active regions against the root frozen atoms (spec § 3.3, § 5.1): root
+    // blocks name no structure, so only in an archive with exactly one.
+    if let (true, Some(only)) = (level >= Level::Semantics, only_structure) {
+        let doc = structure_doc_of.get(only).and_then(|&k| all_docs[k].get("structure"));
+        let both = regions::active_frozen(doc, manifest.get("constraints"));
+        if !both.is_empty() {
+            out.push(
+                Code::W_REGION_ACTIVE_FROZEN,
+                "/constraints/frozen_atoms".to_string(),
+                format!(
+                    "constraints.frozen_atoms lists atoms [{}], which an active region of structure {} says were moved (spec § 3.3, § 5.1)",
+                    both.iter().map(i64::to_string).collect::<Vec<_>>().join(", "),
+                    quote(only)
+                ),
+            );
+        }
+    }
 
     let structures = StructureIndex { kinds_by_id: &kinds_by_id, n_atoms_of: &n_atoms_of, only_structure };
     let structures_opt = if level >= Level::References { Some(&structures) } else { None };
@@ -3523,7 +3540,11 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
     let first_structure = structure_ids.first().copied();
     for d in &eda_sections {
         let refs = if level >= Level::References { Some(&kinds_by_id) } else { None };
-        for (code, field, msg) in eda_errors(d.sid, d.s, all_docs[d.i].get("decomposition"), refs, &n_atoms_of, first_structure) {
+        let structure = if d.s.contains_key("structure_ref") { str_of(d.s.get("structure_ref")) } else { first_structure };
+        let structure_doc = structure.and_then(|r| structure_doc_of.get(r)).and_then(|&k| all_docs[k].get("structure"));
+        for (code, field, msg) in
+            eda_errors(d.sid, d.s, all_docs[d.i].get("decomposition"), refs, &n_atoms_of, first_structure, structure_doc)
+        {
             let w =
                 if field.is_empty() { member_pointer(d.i, "decomposition") } else { format!("{}/{field}", section_pointer(d.i)) };
             out.push(code, w, msg);
@@ -3774,6 +3795,9 @@ fn check_payload(c: &PayloadContext, docs: &mut Docs, binaries: &mut HashMap<Str
                     }
                     for msg in adp_errors(c.sid, &doc) {
                         out.push(Code::E_MEMBER_MALFORMED, mwhere, msg);
+                    }
+                    for (code, msg) in regions::payload_findings(&doc) {
+                        out.push(code, mwhere, format!("{}{msg}", sec(c.sid)));
                     }
                 }
                 if c.schema_check {
