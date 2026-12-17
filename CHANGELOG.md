@@ -9,6 +9,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
 ### Added
 
 - The JavaScript reader of the suite manifest (#52): `js/vibyverse_suite.cjs`,
