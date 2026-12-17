@@ -632,12 +632,19 @@ well-formed installation for another platform, absolute POSIX, drive-letter
 and UNC paths, paths that leave the root, `.` and empty segments and
 backslashes, a missing component and an absent `components`, malformed and
 unknown members, paths that do not exist or are directories, and text that is
-not a JSON object. `run_conformance.py` runs `suite/` beside the corpus
+not a JSON object, and nesting at the limit of 64 levels (read, then refused
+for its unknown member) and one level past it (`not-json`).
+`run_conformance.py` runs `suite/` beside the corpus
 directory after the other corpora (`--suite DIR` points it elsewhere,
 `--no-suite` skips it) with the reference reader
 [`python/vibyverse_suite.py`](../python/vibyverse_suite.py), checks each
 well-formed case against the JSON Schema when `jsonschema` is installed, and
-reports `suite manifest conformance: N/M cases judged as expected`. Cases that
+reports `suite manifest conformance: N/M cases judged as expected`. The
+JavaScript runner judges the same cases with
+[`js/vibyverse_suite.cjs`](../js/vibyverse_suite.cjs)
+(`node js/scripts/conformance.mjs --suite conformance/suite`; `npm test`
+includes it), and `python/tests/test_vibyverse_suite_js_parity.py` requires
+both readers to give the same code, pointer and paths on every case. Cases that
 need symbolic links (a link leaving the root, a dangling link) are in the
 reader's unit tests, `python/tests/test_vibyverse_suite.py`, because a link is
 not portable in a checkout.

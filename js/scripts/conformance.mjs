@@ -6,7 +6,7 @@
 // the legacy corpus.
 //
 //   node scripts/conformance.mjs [CORPUS_DIR] [--negative DIR] [--legacy DIR] [--exact]
-//                                [--no-schema-check]
+//                                [--no-schema-check] [--suite DIR]
 //
 //   CORPUS_DIR     positive corpus (default: ../conformance/corpus)
 //   --negative DIR also run the negative corpus in DIR
@@ -27,14 +27,17 @@
 // Exits 0 when every archive passes, 1 on any failure, 2 on a usage error.
 // Run `npm run build` first (the `npm run conformance` script does).
 
-import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { QvfReader, validate } from "../dist/index.js";
+import suiteReader from "../vibyverse_suite.cjs";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 export const DEFAULT_CORPUS = join(HERE, "..", "..", "conformance", "corpus");
+export const DEFAULT_SUITE = join(HERE, "..", "..", "conformance", "suite");
 
 /** The JSON Schema finding codes; only a validator that runs the schema reports the errors. */
 const SCHEMA_ONLY_CODES = new Set(["E_SCHEMA", "E_PAYLOAD_SCHEMA", "W_SCHEMA_SKIPPED"]);
@@ -305,6 +308,100 @@ export function runNegative(dir, { exact = false, log = console.log, schemaCheck
   return runDirectory(dir, log, true, exact, schemaCheck);
 }
 
+/**
+ * @typedef {{ description?: string, host_platform: string, schema_valid: boolean | null,
+ *   expect: string, manifest?: any, manifest_text?: string }} SuiteCase
+ */
+
+/**
+ * Judge one suite manifest case: lay it out over a copy of `tree` as
+ * `vibyverse-suite.json`, read it with the JavaScript reader as on its
+ * `host_platform`, and compare with `expect` (and, for a valid case, every
+ * value and path against the manifest).
+ * @param {SuiteCase} kase
+ * @param {string} tree
+ * @returns {string[]} the failures (empty: pass)
+ */
+export function runSuiteOne(kase, tree) {
+  const fails = [];
+  const text = kase.manifest_text ?? `${JSON.stringify(kase.manifest, null, 2)}\n`;
+  const tmp = mkdtempSync(join(tmpdir(), "qvf-suite-"));
+  try {
+    const root = join(tmp, "Vibyverse");
+    cpSync(tree, root, { recursive: true });
+    writeFileSync(join(root, suiteReader.MANIFEST_NAME), text, "utf8");
+    let suite;
+    try {
+      suite = suiteReader.load(root, { platform: kase.host_platform });
+    } catch (error) {
+      if (!(error instanceof suiteReader.SuiteError)) throw error;
+      if (kase.expect !== error.code) fails.push(`refused with ${error.code} (${error.message}); expected ${kase.expect}`);
+      return fails;
+    }
+    if (kase.expect !== "valid") {
+      fails.push(`accepted; expected the refusal ${kase.expect}`);
+      return fails;
+    }
+    const doc = kase.manifest;
+    const where = (/** @type {string} */ rel) => join(suite.root, ...rel.split("/"));
+    if (suite.suiteVersion !== doc.suite_version || suite.platform !== doc.platform
+      || suite.pythonVersion !== doc.runtime.version) {
+      fails.push("suite_version, platform or runtime version differ");
+    }
+    if (suite.python !== where(doc.runtime.python)) fails.push(`runtime python is ${suite.python}`);
+    const names = Object.keys(suite.components).sort();
+    if (JSON.stringify(names) !== JSON.stringify(Object.keys(doc.components).sort())) {
+      fails.push(`components are ${names.join(", ")}`);
+    }
+    for (const [name, entry] of Object.entries(/** @type {Record<string, any>} */ (doc.components))) {
+      const got = suite.components[name];
+      if (got === undefined) continue;
+      if (got.version !== entry.version) fails.push(`${name} version is ${got.version}`);
+      const want = Object.fromEntries(Object.entries(entry.commands ?? {}).map(([k, v]) => [k, where(String(v))]));
+      if (JSON.stringify({ ...got.commands }) !== JSON.stringify(want)) {
+        fails.push(`${name} commands are ${JSON.stringify(got.commands)}`);
+      }
+      if (got.app !== (entry.app !== undefined ? where(entry.app) : null)) fails.push(`${name} app is ${got.app}`);
+    }
+    const config = doc.scheduler?.config;
+    if (suite.schedulerConfig !== (config ? where(config) : null)) {
+      fails.push(`scheduler config is ${suite.schedulerConfig}`);
+    }
+    return fails;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Run the suite manifest cases of `dir` (`valid/`, `invalid/` and the
+ * placeholder `tree/`) with the JavaScript reader.
+ * @param {string} dir
+ * @param {(line: string) => void} [log]
+ * @returns {{ total: number, failed: number }}
+ */
+export function runSuite(dir, log = console.log) {
+  const tree = join(dir, "tree");
+  const cases = ["valid", "invalid"].flatMap((sub) => {
+    const d = join(dir, sub);
+    return existsSync(d) ? readdirSync(d).filter((n) => n.endsWith(".json")).sort().map((n) => join(sub, n)) : [];
+  });
+  if (cases.length === 0 || !existsSync(tree)) throw new Error(`no suite cases (valid/, invalid/, tree/) in ${dir}`);
+  let failed = 0;
+  for (const label of cases) {
+    const kase = JSON.parse(readFileSync(join(dir, label), "utf8"));
+    const fails = runSuiteOne(kase, tree);
+    if (fails.length > 0) {
+      failed++;
+      log(`FAIL ${label}`);
+      for (const f of fails) log(`     - ${f}`);
+    } else {
+      log(`PASS ${label}  (${kase.expect})`);
+    }
+  }
+  return { total: cases.length, failed };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   /** @type {string | undefined} */
@@ -313,23 +410,26 @@ async function main() {
   let negative;
   /** @type {string | undefined} */
   let legacy;
+  /** @type {string | undefined} */
+  let suite;
   let exact = false;
   let schemaCheck = true;
   for (let i = 0; i < args.length; i++) {
     const a = /** @type {string} */ (args[i]);
     if (a === "--negative") negative = args[++i];
+    else if (a === "--suite") suite = args[++i];
     else if (a === "--legacy") legacy = args[++i];
     else if (a === "--exact") exact = true;
     else if (a === "--no-schema-check") schemaCheck = false;
     else if (a.startsWith("-") || corpus !== undefined) {
       console.error(
-        "usage: node scripts/conformance.mjs [CORPUS_DIR] [--negative DIR] [--legacy DIR] [--exact] [--no-schema-check]",
+        "usage: node scripts/conformance.mjs [CORPUS_DIR] [--negative DIR] [--legacy DIR] [--exact] [--no-schema-check] [--suite DIR]",
       );
       return 2;
     } else corpus = a;
   }
-  for (const flag of ["--negative", "--legacy"]) {
-    if (args.includes(flag) && !(flag === "--negative" ? negative : legacy)) {
+  for (const [flag, value] of /** @type {const} */ ([["--negative", negative], ["--legacy", legacy], ["--suite", suite]])) {
+    if (args.includes(flag) && !value) {
       console.error(`${flag} needs a directory`);
       return 2;
     }
@@ -365,6 +465,17 @@ async function main() {
     const leg = await runNegative(legacy, { exact, schemaCheck });
     console.log(`\nlegacy conformance: ${leg.total - leg.failed}/${leg.total} archives passed`);
     failed += leg.failed;
+  }
+
+  if (suite) {
+    if (!existsSync(join(suite, "tree"))) {
+      console.error(`no suite cases (valid/, invalid/, tree/) in ${suite}`);
+      return 2;
+    }
+    console.log("");
+    const result = runSuite(suite);
+    console.log(`\nsuite manifest conformance: ${result.total - result.failed}/${result.total} cases judged as expected`);
+    failed += result.failed;
   }
   return failed > 0 ? 1 : 0;
 }

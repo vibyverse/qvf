@@ -272,6 +272,7 @@ npm run conformance           # the positive corpus only, with a per-archive rep
 npm run conformance -- --negative ../conformance/negative --exact
 npm run conformance -- --legacy ../conformance/legacy --exact
 npm run conformance -- --negative ../conformance/negative --exact --no-schema-check
+npm run conformance -- --suite ../conformance/suite      # the suite manifest cases
 npm run typecheck             # sources, scripts and tests
 npm run gen-kinds             # regenerate src/kinds.ts from ../registry.json
 ```
@@ -301,6 +302,27 @@ root). `QVF_PYTHON` names another interpreter.
 
 `node scripts/validate-cli.mjs [--json] FILE.qvf ...` validates files from the
 command line.
+
+## Finding a Vibyverse installation (Node only)
+
+`vibyverse_suite.cjs` is the JavaScript reference reader of the Vibyverse
+suite manifest (`vibyverse.suite/1`, `../spec/vibyverse-suite-spec.md`), the
+twin of `../python/vibyverse_suite.py`. It is not part of the browser build:
+it reads files with Node's `fs`, so it stays outside `dist/` and `src/`, in
+one dependency-free CommonJS file that `require()` and `import` both load.
+The desktop programs vendor that file byte-identically from the QVF tag they
+pin; the package also exports it as `@qvf/core/vibyverse_suite`.
+
+```js
+const { find, load, search, SuiteError } = require("@qvf/core/vibyverse_suite");
+const suite = find({ connected: storedPath });   // null when none is valid
+```
+
+`test/vibyverseSuite.test.mjs` checks it, `npm test` runs the suite manifest
+cases of `../conformance/suite` with it, and
+`scripts/suite-check.mjs` serves the parity test against the Python reader
+(`python/tests/test_vibyverse_suite_js_parity.py`). The guide is
+`../docs/vibyverse_suite.md`.
 
 ## License
 

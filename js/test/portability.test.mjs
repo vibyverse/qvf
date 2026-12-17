@@ -35,6 +35,14 @@ test("dist imports only sibling modules and fflate", () => {
   }
 });
 
+test("the Node-only suite reader stays outside the browser build, as a subpath of its own", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.exports["./vibyverse_suite"], "./vibyverse_suite.cjs");
+  for (const { name, text } of [...filesIn(dist, /\.js$/), ...filesIn(src, /\.ts$/)]) {
+    assert.doesNotMatch(text, /vibyverse_suite/, name);
+  }
+});
+
 test("src does not import Node built-ins", () => {
   for (const { name, text } of filesIn(src, /\.ts$/)) {
     assert.doesNotMatch(text, /from\s*["'](?:node:)?(?:fs|path|crypto|zlib|buffer|os|url|stream|util)["']/, name);
@@ -52,7 +60,7 @@ test("the only runtime dependency is fflate", () => {
 
 test("a packed tarball ships the build and the repository license files", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  assert.deepEqual(pkg.files, ["dist", "src", "LICENSE", "NOTICE", "README.md"]);
+  assert.deepEqual(pkg.files, ["dist", "src", "vibyverse_suite.cjs", "LICENSE", "NOTICE", "README.md"]);
   assert.equal(pkg.scripts.prepack, "npm run clean && npm run build");
   for (const name of ["LICENSE", "NOTICE"]) {
     assert.equal(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"),

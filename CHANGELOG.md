@@ -9,6 +9,37 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Added
+
+- The JavaScript reader of the suite manifest (#52): `js/vibyverse_suite.cjs`,
+  one dependency-free CommonJS file for Node 20 or later that `require()` and
+  `import` both load, for the Electron main processes of vibe-viewer and
+  vibe-sketcher, which vendor it byte-identically from the QVF tag they pin
+  (`docs/vibyverse_suite.md`, with the test they use). It has the Python
+  reader's checks, order, refusal codes, JSON Pointers and discovery order,
+  with camelCase names (`load`, `search`, `find`, `checkManifest`,
+  `hostPlatform`, `standardLocations`, `SuiteError`), a strict JSON parser
+  (duplicate members, `NaN`, nesting) and the same command line
+  (`node vibyverse_suite.cjs [PATH]`). It requires only `node:fs`,
+  `node:path` and `node:os` and never requires or runs anything from an
+  installation. `@qvf/core` exports it as `@qvf/core/vibyverse_suite`,
+  outside the browser build. `node js/scripts/conformance.mjs --suite DIR`
+  runs the suite cases with it (`npm test` includes them), and
+  `python/tests/test_vibyverse_suite_js_parity.py` requires both readers to
+  give the same result on every case and on several hundred generated
+  manifests, texts, link layouts and searches.
+
+### Fixed
+
+- The suite manifest's nesting (#52): `vibyverse.suite/1` now states that
+  arrays and objects nest at most 64 levels (a valid manifest needs four),
+  and deeper text is refused as `not-json`. The Python reader let a
+  `RecursionError` escape `load()` and `search()` for text nested a few
+  thousand levels deep (from about 2000 levels on Python 3.9 and 100000 on
+  3.14), so the verdict depended on the interpreter. Two conformance cases
+  pin the limit (`invalid/nested_64_levels.json`, read and then refused for
+  its unknown member, and `invalid/nested_65_levels.json`).
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

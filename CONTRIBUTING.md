@@ -37,7 +37,10 @@ Candidate CI checks:
   archives; there is no duplicate standalone conformance job. The 3.14 job
   installs PySCF 2.14.0 to exercise the optional
   adapter tests, with OpenMP and BLAS limited to one thread. The 3.9 job
-  checks the package without PySCF.
+  checks the package without PySCF. The suite manifest parity test
+  (`python/tests/test_vibyverse_suite_js_parity.py`) drives the JavaScript
+  reader `js/vibyverse_suite.cjs` with the `node` on `PATH` (or `QVF_NODE`);
+  it needs no JavaScript build and is skipped only when there is no Node.
 - **JavaScript tests** on Node 20 and 24 on GitHub.
   `npm test` builds and checks the source once; CI separately checks the script
   and test TypeScript project.

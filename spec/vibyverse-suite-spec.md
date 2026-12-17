@@ -1,7 +1,8 @@
 # Vibyverse suite manifest, `vibyverse.suite/1`
 
 **Status:** version 1. **Schema:** [`vibyverse_suite.schema.json`](vibyverse_suite.schema.json).
-**Reference reader:** [`python/vibyverse_suite.py`](../python/vibyverse_suite.py)
+**Reference readers:** [`python/vibyverse_suite.py`](../python/vibyverse_suite.py) and
+[`js/vibyverse_suite.cjs`](../js/vibyverse_suite.cjs)
 ([guide](../docs/vibyverse_suite.md)). **Conformance cases:**
 [`conformance/suite/`](../conformance/suite/).
 
@@ -24,7 +25,9 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   the installation. The directory holding it is the **installation root**.
 - It is one JSON object (RFC 8259) in UTF-8 without a byte-order mark, at most
   1 MiB. An object MUST NOT name a member twice; `NaN` and `Infinity` are not
-  JSON.
+  JSON. Arrays and objects nest at most 64 levels deep (the document object is
+  the first level; a valid manifest needs four): RFC 8259 § 9 lets a parser
+  limit nesting, and this limit makes every reader judge deeper text alike.
 - The document is **closed**: every member is listed below, and a member not
   listed makes the manifest invalid.
 
@@ -108,7 +111,7 @@ defect with its code:
 |---|---|
 | `not-found` | No manifest file at the path. |
 | `unreadable` | The path is not a regular file, is larger than 1 MiB, is not UTF-8, or cannot be read. |
-| `not-json` | Not RFC 8259 JSON (syntax, a duplicate member, `NaN` or `Infinity`), or not a JSON object. |
+| `not-json` | Not RFC 8259 JSON (syntax, a duplicate member, `NaN` or `Infinity`), nested more than 64 levels deep, or not a JSON object. |
 | `unknown-schema` | `schema` is absent or not a `vibyverse.suite/<major>` identifier. |
 | `unsupported-major` | `schema` names a major version other than 1. |
 | `invalid` | A member is missing, of the wrong type or form, or unknown (§ 1–3). |
@@ -187,8 +190,10 @@ must judge alike:
 
 To run a case, copy `tree/` to a new directory, write the manifest there as
 `vibyverse-suite.json` and read it as on `host_platform`. The reference
-runner does this for every case and also checks the schema's verdict:
+runners do this for every case; the Python one also checks the schema's
+verdict:
 
 ```sh
 python conformance/run_conformance.py   # the QVF corpora, then the suite cases
+node js/scripts/conformance.mjs --suite conformance/suite   # after npm ci && npm run build in js/
 ```
