@@ -236,3 +236,23 @@ def test_suite_cases_pass_and_a_wrong_expectation_fails(tmp_path, capsys):
         assert runner.run_suite(str(copy_dir)) == 1, change
     out = capsys.readouterr().out
     assert "suite manifest conformance: " in out
+
+
+def test_installed_command_selects_and_skips_the_suite_cases(tmp_path, capsys):
+    """`qvf conformance` runs the suite/ sibling, --no-suite skips it and
+    --suite names another directory."""
+    if not os.path.isdir(_SUITE):
+        pytest.skip("suite cases not present (standalone checkout)")
+    from qvf.cli import main
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    source = sorted(glob.glob(os.path.join(_CONF, "corpus", "*.expected.json")))[0]
+    for path in (source, source.replace(".expected.json", ".qvf")):
+        shutil.copy(path, corpus)
+    assert main(["conformance", str(corpus), "--suite", _SUITE]) == 0
+    assert "suite manifest conformance: " in capsys.readouterr().out
+    shutil.copytree(_SUITE, tmp_path / "suite")
+    assert main(["conformance", str(corpus)]) == 0
+    assert "suite manifest conformance: " in capsys.readouterr().out
+    assert main(["conformance", str(corpus), "--no-suite"]) == 0
+    assert "suite manifest conformance: " not in capsys.readouterr().out

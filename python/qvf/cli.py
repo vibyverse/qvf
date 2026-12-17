@@ -72,6 +72,8 @@ def _parser():
     command.add_argument("--no-negative", action="store_true")
     command.add_argument("--legacy", metavar="DIR")
     command.add_argument("--no-legacy", action="store_true")
+    command.add_argument("--suite", metavar="DIR", help="suite manifest cases (default: a suite/ sibling)")
+    command.add_argument("--no-suite", action="store_true", help="skip the suite manifest cases")
     command = commands.add_parser("convert", help="convert structure, grid and orbital files through QVF")
     command.add_argument("input", nargs="+",
                          help="input file; cp2k-pdos import takes every .pdos file of one run")
@@ -362,7 +364,8 @@ def _execute(args):
     elif args.command == "conformance":
         from .conformance import run
         return run(args.corpus, args.negative, negative=not args.no_negative,
-                   legacy_dir=args.legacy, legacy=False if args.no_legacy else (True if args.legacy else None))
+                   legacy_dir=args.legacy, legacy=False if args.no_legacy else (True if args.legacy else None),
+                   suite_dir=args.suite, suite=not args.no_suite)
     return 0
 
 

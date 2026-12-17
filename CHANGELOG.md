@@ -20,8 +20,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   specification is `spec/vibyverse-suite-spec.md`, its JSON Schema
   `spec/vibyverse_suite.schema.json`, and `conformance/suite/` holds 5 valid
   and 33 invalid cases over a placeholder installation, which
-  `run_conformance.py` runs after the QVF corpora (`--suite DIR`,
-  `--no-suite`). The reference reader `python/vibyverse_suite.py` (standard
+  `run_conformance.py` and `qvf conformance` run after the QVF corpora
+  (`--suite DIR`, `--no-suite`). The reference reader `python/vibyverse_suite.py` (standard
   library only, Python 3.9 or later, also installed by `qvf-writer` as the
   top-level module `vibyverse_suite`) finds an installation through
   `VIBYVERSE_SUITE`, beside the running program, in the platform's standard

@@ -235,10 +235,12 @@ This command does not alter the repository's publication-scanner policy.
 ## Run a corpus
 
 `qvf conformance DIRECTORY` runs the positive `*.expected.json` cases there,
-then `negative/` and `legacy/` siblings if present. `--negative DIRECTORY`
-and `--legacy DIRECTORY` select explicit alternatives. `--no-negative` runs
-only positives (also skipping automatic legacy cases); `--no-legacy` skips
-just legacy. Corpus archives must resolve within their selected directory.
+then `negative/`, `legacy/` and `suite/` siblings if present. `--negative
+DIRECTORY`, `--legacy DIRECTORY` and `--suite DIRECTORY` select explicit
+alternatives. `--no-negative` skips the negative and the automatic legacy
+cases, `--no-legacy` just legacy, and `--no-suite` the [suite manifest
+cases](vibyverse_suite.md). The Rust command runs the QVF corpora only and
+has no suite options. Corpus archives must resolve within their selected directory.
 The corpus comes from the QVF source release and is not bundled into the
 Python wheel. The installed command and `conformance/run_conformance.py`
 share one runner and the same expected findings; neither needs NumPy.

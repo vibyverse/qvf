@@ -453,7 +453,11 @@ fn conformance_matches_python() {
         vec!["conformance".into(), "--no-negative".into(), dir("negative")],
         vec!["conformance".into(), empty.to_string_lossy().into_owned()],
     ];
-    let Some(expected) = python(&commands) else {
+    // Python's runner also judges the suite manifests in `suite/` beside the corpus
+    // (vibyverse.suite/1). This crate reads QVF archives only, so both sides run the QVF corpora.
+    let python_commands: Vec<Vec<String>> =
+        commands.iter().map(|c| c.iter().cloned().chain(["--no-suite".to_owned()]).collect()).collect();
+    let Some(expected) = python(&python_commands) else {
         println!("SKIP: Python or the qvf package is unavailable");
         return;
     };
