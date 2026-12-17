@@ -36,6 +36,8 @@ EXTENSIONS = (".md", ".json", ".py", ".hpp", ".h", ".cpp", ".cff", ".sh")
 NOT_REPOSITORY_FILES = {
     "dist/": "build output directory created by scripts/make_archive.sh",
     "manifest.json": "the manifest member inside every .qvf archive",
+    "vibyverse-suite.json": "the manifest at the root of a Vibyverse installation "
+                            "(spec/vibyverse-suite-spec.md)",
 }
 
 _FENCED_BLOCK = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)

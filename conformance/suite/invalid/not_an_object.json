@@ -1,0 +1,7 @@
+{
+  "description": "A JSON array instead of an object.",
+  "host_platform": "linux-x64",
+  "schema_valid": null,
+  "expect": "not-json",
+  "manifest_text": "[]\n"
+}

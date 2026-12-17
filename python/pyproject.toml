@@ -47,7 +47,7 @@ qvf = "qvf.cli:main"
 qvf-validate = "qvf.validate:_main_entrypoint"
 
 [tool.setuptools]
-py-modules = ["qvf_writer", "qvf_reader", "qvf_units", "qvf_kinds", "qvf_model"]
+py-modules = ["qvf_writer", "qvf_reader", "qvf_units", "qvf_kinds", "qvf_model", "vibyverse_suite"]
 
 [tool.setuptools.packages.find]
 where = ["."]

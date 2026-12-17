@@ -52,6 +52,7 @@ nav:
       - Kind catalogue: kinds.md
       - Media type registration draft: iana-media-type-registration.md
       - Conformance: conformance.md
+      - Vibyverse suite manifest: spec/vibyverse-suite-spec.md
   - Guides:
       - Getting started: getting_started.md
       - Library guide: library_guide.md
@@ -64,6 +65,7 @@ nav:
       - C ABI: c_api.md
       - Fortran binding: fortran.md
       - Family workflow: family_workflow.md
+      - Finding a Vibyverse installation: vibyverse_suite.md
       - Reaction workflow interchange: reaction_workflow.md
       - ORCA integration: orca_integration.md
       - Energy decompositions from common programs: energy_decomposition_producers.md

@@ -1,0 +1,7 @@
+{
+  "description": "A manifest that is not JSON.",
+  "host_platform": "linux-x64",
+  "schema_valid": null,
+  "expect": "not-json",
+  "manifest_text": "{\"schema\": \"vibyverse.suite/1\",\n"
+}

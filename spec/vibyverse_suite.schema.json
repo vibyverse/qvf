@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vibe-qc.org/spec/vibyverse-suite/1/vibyverse-suite.schema.json",
+  "title": "Vibyverse suite manifest",
+  "description": "JSON Schema of vibyverse-suite.json, schema vibyverse.suite/1: the manifest at the root of a combined Vibyverse installation (vibe-qc, vibe-scheduler, vibe-viewer and vibe-sketcher with one shared runtime). Specification: spec/vibyverse-suite-spec.md. Every path is relative to the directory holding the manifest and uses / as its separator. The schema checks the document; a reader also checks the platform against the computer and that every path exists inside the installation root (spec § 5), which no JSON Schema can express. The document is closed: an unknown member is invalid, and an addition needs a new major version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "suite_version", "platform", "runtime", "components"],
+  "properties": {
+    "schema": {
+      "description": "The schema identifier, vibyverse.suite/<major>. This schema is major version 1.",
+      "const": "vibyverse.suite/1"
+    },
+    "suite_version": {
+      "description": "The suite's calendar version YEAR.MONTH.N, such as 2026.12.0.",
+      "type": "string",
+      "pattern": "^[0-9]{4}\\.(0?[1-9]|1[0-2])\\.(0|[1-9][0-9]*)$",
+      "not": {"$ref": "#/$defs/ControlCharacter"}
+    },
+    "platform": {
+      "description": "The platform the installation runs on.",
+      "enum": ["macos-arm64", "linux-x64", "windows-x64"]
+    },
+    "runtime": {
+      "description": "The shared Python runtime of the installation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "version"],
+      "properties": {
+        "python": {
+          "description": "The runtime's Python interpreter (a file).",
+          "$ref": "#/$defs/RelativePath"
+        },
+        "version": {
+          "description": "The interpreter's version, such as 3.14.8.",
+          "$ref": "#/$defs/Version"
+        }
+      }
+    },
+    "components": {
+      "description": "The programs of the installation by name. The four programs of the suite are required; another component follows the same form.",
+      "type": "object",
+      "required": ["vibe-qc", "vibe-scheduler", "vibe-viewer", "vibe-sketcher"],
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+        "not": {"$ref": "#/$defs/ControlCharacter"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/Component"}
+    },
+    "scheduler": {
+      "description": "Settings of the installation's vibe-scheduler.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["config"],
+      "properties": {
+        "config": {
+          "description": "The scheduler configuration the installation ships (a file).",
+          "$ref": "#/$defs/RelativePath"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Component": {
+      "description": "One program: its version and at least one of its commands or its application.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version"],
+      "anyOf": [
+        {"required": ["commands"]},
+        {"required": ["app"]}
+      ],
+      "properties": {
+        "version": {"$ref": "#/$defs/Version"},
+        "commands": {
+          "description": "Command name -> the command's file.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$",
+            "not": {"$ref": "#/$defs/ControlCharacter"}
+          },
+          "additionalProperties": {"$ref": "#/$defs/RelativePath"}
+        },
+        "app": {
+          "description": "The program's application: a bundle directory (macOS) or a file.",
+          "$ref": "#/$defs/RelativePath"
+        }
+      }
+    },
+    "Version": {
+      "description": "A program version, such as 0.19.10, 1.0.25 or 0.20.0rc1.",
+      "type": "string",
+      "pattern": "^[0-9][0-9A-Za-z.+!-]{0,63}$",
+      "not": {"$ref": "#/$defs/ControlCharacter"}
+    },
+    "RelativePath": {
+      "description": "A path relative to the manifest's directory: segments joined by /, none of them empty, . or ..; no leading /, no backslash, no colon (so no drive letter), no control character.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^/\\\\:\\x00-\\x1f\\x7f]+(/[^/\\\\:\\x00-\\x1f\\x7f]+)*$",
+      "not": {"pattern": "(^|/)\\.{1,2}(/|$)|[\\x00-\\x1f\\x7f]"}
+    },
+    "ControlCharacter": {
+      "description": "A string holding a control character (so that ^…$ patterns behave the same in every regular-expression dialect).",
+      "type": "string",
+      "pattern": "[\\x00-\\x1f\\x7f]"
+    }
+  }
+}

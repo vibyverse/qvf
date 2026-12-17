@@ -21,6 +21,16 @@ negative rules: the ``expected.json`` names the findings a validator reports,
 today the warning ``W_VERSION_WITHDRAWN`` alone, so the archive is valid. It
 is run and reported separately from ``negative/``.
 
+Suite manifest cases (``suite/`` beside the corpus directory, or ``--suite
+DIR``): the ``vibyverse.suite/1`` manifests of a combined Vibyverse
+installation (``spec/vibyverse-suite-spec.md``). Each case of ``valid/`` and
+``invalid/`` is laid out over the placeholder installation ``tree/`` and read
+with the reference module ``vibyverse_suite`` as on its ``host_platform``; it
+must be accepted, or refused with the code it names. When ``jsonschema`` is
+installed, each well-formed case is also checked against
+``spec/vibyverse_suite.schema.json``, which must agree with its
+``schema_valid``.
+
 This is the reference (Python) runner; the corpus + the ``expected.json`` check
 format are language-agnostic, so a C++/Rust/… consumer can implement the same
 loop to prove it reads QVF correctly.
@@ -30,6 +40,7 @@ Usage (exits non-zero on any failure; ``--no-negative`` also skips
 
     python run_conformance.py [corpus_dir] [--negative DIR | --no-negative]
                               [--legacy DIR | --no-legacy]
+                              [--suite DIR | --no-suite]
 """
 
 from __future__ import annotations
@@ -38,7 +49,9 @@ import argparse
 import glob
 import json
 import os
+import shutil
 import sys
+import tempfile
 from typing import Optional
 
 from pathlib import Path
@@ -227,14 +240,126 @@ def _sibling(corpus_dir: str, name: str) -> Optional[str]:
     return None
 
 
+def _suite_schema(suite_dir: str):
+    """A validator of ``spec/vibyverse_suite.schema.json`` (beside the
+    ``conformance/`` directory holding ``suite_dir``, else this checkout's),
+    or None when ``jsonschema`` or the schema file is not available."""
+    name = os.path.join("spec", "vibyverse_suite.schema.json")
+    beside = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(suite_dir))), name)
+    path = beside if os.path.exists(beside) else os.path.join(os.path.dirname(HERE), name)
+    try:
+        import jsonschema
+    except ImportError:
+        return None
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        schema = json.load(fh)
+    cls = jsonschema.validators.validator_for(schema)
+    cls.check_schema(schema)
+    return cls(schema)
+
+
+def run_suite_one(case: dict, tree: str, schema_validator=None) -> list[str]:
+    """Judge one suite manifest case; the list of failures (empty: pass)."""
+    import vibyverse_suite
+
+    fails = []
+    text = case.get("manifest_text")
+    if text is None:
+        text = json.dumps(case["manifest"], indent=2) + "\n"
+    if schema_validator is not None and case.get("schema_valid") is not None:
+        valid = schema_validator.is_valid(case["manifest"])
+        if valid != case["schema_valid"]:
+            fails.append(f"JSON Schema says {'valid' if valid else 'invalid'}, "
+                         f"the case says schema_valid={case['schema_valid']}")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = os.path.join(tmp, "Vibyverse")
+        shutil.copytree(tree, root)
+        with open(os.path.join(root, vibyverse_suite.MANIFEST_NAME), "w",
+                  encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        try:
+            suite = vibyverse_suite.load(root, platform=case["host_platform"])
+        except vibyverse_suite.SuiteError as error:
+            if case["expect"] != error.code:
+                fails.append(f"refused with {error.code} ({error}); expected "
+                             f"{case['expect']}")
+            return fails
+        if case["expect"] != "valid":
+            fails.append(f"accepted; expected the refusal {case['expect']}")
+            return fails
+        doc = case["manifest"]
+        base = suite.root
+
+        def where(rel):
+            return base.joinpath(*rel.split("/"))
+        if (suite.suite_version, suite.platform, suite.python_version) != (
+                doc["suite_version"], doc["platform"], doc["runtime"]["version"]):
+            fails.append("suite_version, platform or runtime version differ")
+        if suite.python != where(doc["runtime"]["python"]):
+            fails.append(f"runtime python is {suite.python}")
+        if set(suite.components) != set(doc["components"]):
+            fails.append(f"components are {sorted(suite.components)}")
+        for name, entry in doc["components"].items():
+            got = suite.components.get(name)
+            if got is None:
+                continue
+            if got.version != entry["version"]:
+                fails.append(f"{name} version is {got.version}")
+            want = {k: where(v) for k, v in (entry.get("commands") or {}).items()}
+            if dict(got.commands) != want:
+                fails.append(f"{name} commands are {dict(got.commands)}")
+            if got.app != (where(entry["app"]) if "app" in entry else None):
+                fails.append(f"{name} app is {got.app}")
+        config = doc.get("scheduler", {}).get("config")
+        if suite.scheduler_config != (where(config) if config else None):
+            fails.append(f"scheduler config is {suite.scheduler_config}")
+    return fails
+
+
+def run_suite(suite_dir: str) -> int:
+    """Run the suite manifest cases of ``suite_dir`` (``valid/``,
+    ``invalid/`` and the placeholder ``tree/``); 0 when every case is judged
+    as it says."""
+    tree = os.path.join(suite_dir, "tree")
+    cases = sorted(glob.glob(os.path.join(suite_dir, "valid", "*.json"))) + \
+        sorted(glob.glob(os.path.join(suite_dir, "invalid", "*.json")))
+    if not cases or not os.path.isdir(tree):
+        print(f"no suite cases (valid/, invalid/, tree/) in {suite_dir}",
+              file=sys.stderr)
+        return 2
+    validator = _suite_schema(suite_dir)
+    failed = 0
+    for path in cases:
+        with open(path, encoding="utf-8") as fh:
+            case = json.load(fh)
+        label = os.path.join(os.path.basename(os.path.dirname(path)),
+                             os.path.basename(path))
+        fails = run_suite_one(case, tree, validator)
+        if fails:
+            failed += 1
+            print(f"FAIL {label}")
+            for f in fails:
+                print(f"     - {f}")
+        else:
+            print(f"PASS {label}  ({case['expect']})")
+    note = "" if validator is not None else " (JSON Schema not checked: no jsonschema)"
+    print(f"\nsuite manifest conformance: {len(cases) - failed}/{len(cases)} "
+          f"cases judged as expected{note}")
+    return 1 if failed else 0
+
+
 def run(corpus_dir: str, negative_dir: Optional[str] = None, *,
         negative: bool = True, legacy_dir: Optional[str] = None,
-        legacy: Optional[bool] = None) -> int:
+        legacy: Optional[bool] = None, suite_dir: Optional[str] = None,
+        suite: bool = True) -> int:
     """Run the positive corpus, then the negative one (``negative_dir``, else a
     ``negative/`` sibling of ``corpus_dir`` when present; ``negative=False``
     skips it), then the legacy one (``legacy_dir``, else a ``legacy/`` sibling;
-    ``legacy`` defaults to ``negative``, so ``negative=False`` skips both).
-    Returns 0 on success."""
+    ``legacy`` defaults to ``negative``, so ``negative=False`` skips both),
+    then the suite manifest cases (``suite_dir``, else a ``suite/`` sibling
+    when present; ``suite=False`` skips them). Returns 0 on success."""
     rc = _run_positive(corpus_dir)
     if negative:
         neg = negative_dir or _sibling(corpus_dir, "negative")
@@ -248,6 +373,15 @@ def run(corpus_dir: str, negative_dir: Optional[str] = None, *,
             print()
             rc_leg = run_negative(leg, "legacy")
             rc = rc or rc_leg
+    if suite:
+        sdir = suite_dir
+        if sdir is None:
+            cand = os.path.join(os.path.dirname(os.path.abspath(corpus_dir)), "suite")
+            sdir = cand if os.path.isdir(os.path.join(cand, "tree")) else None
+        if sdir:
+            print()
+            rc_suite = run_suite(sdir)
+            rc = rc or rc_suite
     return rc
 
 
@@ -295,11 +429,17 @@ def _main(argv: list[str]) -> int:
                          "sibling of corpus_dir, when present)")
     ap.add_argument("--no-legacy", action="store_true",
                     help="skip the legacy corpus")
+    ap.add_argument("--suite", metavar="DIR",
+                    help="suite manifest cases (default: a suite/ sibling of "
+                         "corpus_dir, when present)")
+    ap.add_argument("--no-suite", action="store_true",
+                    help="skip the suite manifest cases")
     args = ap.parse_args(argv)
     return run(args.corpus_dir, args.negative, negative=not args.no_negative,
                legacy_dir=args.legacy,
                legacy=False if args.no_legacy else (True if args.legacy
-                                                    else None))
+                                                    else None),
+               suite_dir=args.suite, suite=not args.no_suite)
 
 
 if __name__ == "__main__":
