@@ -9,6 +9,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-17
+
 ### Added
 
 - The Vibyverse suite manifest (#50): `vibyverse-suite.json`, schema
