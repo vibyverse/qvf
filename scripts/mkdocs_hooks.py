@@ -42,6 +42,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 EXTRA_PAGES = {
     "README.md": "index.md",
     "spec/qvf-format-spec.md": "spec/qvf-format-spec.md",
+    "spec/vibyverse-suite-spec.md": "spec/vibyverse-suite-spec.md",
     "conformance/README.md": "conformance.md",
     "GOVERNANCE.md": "governance.md",
     "CHANGELOG.md": "changelog.md",

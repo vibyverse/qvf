@@ -1,0 +1,46 @@
+{
+  "description": "A Windows path with a drive letter and backslashes.",
+  "host_platform": "windows-x64",
+  "schema_valid": false,
+  "expect": "absolute-path",
+  "manifest": {
+    "schema": "vibyverse.suite/1",
+    "suite_version": "2026.12.1",
+    "platform": "windows-x64",
+    "runtime": {
+      "python": "runtime/python.exe",
+      "version": "3.14.8"
+    },
+    "components": {
+      "vibe-qc": {
+        "version": "0.19.10",
+        "commands": {
+          "vibeqc": "C:\\Vibyverse\\runtime\\Scripts\\vibeqc.exe"
+        }
+      },
+      "vibe-scheduler": {
+        "version": "1.0.25",
+        "commands": {
+          "vq": "runtime/Scripts/vq.exe"
+        }
+      },
+      "vibe-viewer": {
+        "version": "4.1.3",
+        "app": "Vibe Viewer/Vibe Viewer.exe",
+        "commands": {
+          "vibe-viewer": "runtime/Scripts/vibe-viewer.exe"
+        }
+      },
+      "vibe-sketcher": {
+        "version": "0.8.8",
+        "app": "Vibe Sketcher/Vibe Sketcher.exe",
+        "commands": {
+          "vibe-sketcher": "runtime/Scripts/vibe-sketcher.exe"
+        }
+      }
+    },
+    "scheduler": {
+      "config": "suite/vq-config.toml"
+    }
+  }
+}

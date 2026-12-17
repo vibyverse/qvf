@@ -1,0 +1,46 @@
+{
+  "description": "A fifth component beside the four required ones, of the same form.",
+  "host_platform": "macos-arm64",
+  "schema_valid": true,
+  "expect": "valid",
+  "manifest": {
+    "schema": "vibyverse.suite/1",
+    "suite_version": "2026.12.0",
+    "platform": "macos-arm64",
+    "runtime": {
+      "python": "runtime/bin/python3",
+      "version": "3.14.8"
+    },
+    "components": {
+      "vibe-qc": {
+        "version": "0.19.10",
+        "commands": {
+          "vibeqc": "runtime/bin/vibeqc"
+        }
+      },
+      "vibe-scheduler": {
+        "version": "1.0.25",
+        "commands": {
+          "vq": "runtime/bin/vq"
+        }
+      },
+      "vibe-viewer": {
+        "version": "4.1.3",
+        "app": "Vibe Viewer.app"
+      },
+      "vibe-sketcher": {
+        "version": "0.8.8",
+        "app": "Vibe Sketcher.app"
+      },
+      "qvf": {
+        "version": "0.10.0",
+        "commands": {
+          "qvf": "runtime/bin/python3"
+        }
+      }
+    },
+    "scheduler": {
+      "config": "suite/vq-config.toml"
+    }
+  }
+}

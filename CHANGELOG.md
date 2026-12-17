@@ -9,6 +9,30 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Added
+
+- The Vibyverse suite manifest (#50): `vibyverse-suite.json`, schema
+  `vibyverse.suite/1`, at the root of a combined installation of vibe-qc,
+  vibe-scheduler, vibe-viewer and vibe-sketcher with one shared runtime. It
+  names the suite version, the platform (`macos-arm64`, `linux-x64`,
+  `windows-x64`), the runtime interpreter and each program's version,
+  commands and application, every path relative to the manifest. Its
+  specification is `spec/vibyverse-suite-spec.md`, its JSON Schema
+  `spec/vibyverse_suite.schema.json`, and `conformance/suite/` holds 5 valid
+  and 33 invalid cases over a placeholder installation, which
+  `run_conformance.py` runs after the QVF corpora (`--suite DIR`,
+  `--no-suite`). The reference reader `python/vibyverse_suite.py` (standard
+  library only, Python 3.9 or later, also installed by `qvf-writer` as the
+  top-level module `vibyverse_suite`) finds an installation through
+  `VIBYVERSE_SUITE`, beside the running program, in the platform's standard
+  locations and in one the user connected before, validates it (schema
+  major version, platform, closed document, relative paths that exist and
+  stay inside the root through symbolic links) with a refusal code for each
+  defect, and returns its components with absolute paths. It never imports
+  from or executes anything in an installation. The programs vendor it
+  byte-identically (`docs/vibyverse_suite.md`). The QVF format and
+  `qvf_version` are unchanged.
+
 ## [0.10.0] - 2026-12-10
 
 ### Added

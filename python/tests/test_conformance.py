@@ -206,3 +206,33 @@ def test_runner_options_select_the_corpora(capsys, tmp_path):
     assert runner.run(corpus) == 0
     out = capsys.readouterr().out
     assert "negative conformance" in out and "legacy conformance" in out
+
+
+# --- Vibyverse suite manifest cases (conformance/suite) ----------------------
+
+_SUITE = os.path.join(_CONF, "suite")
+
+
+def test_suite_cases_pass_and_a_wrong_expectation_fails(tmp_path, capsys):
+    """The suite manifest cases pass with the reference reader; a case whose
+    expected code or schema verdict is wrong makes the runner fail."""
+    if not os.path.isdir(_SUITE):
+        pytest.skip("suite cases not present (standalone checkout)")
+    runner = _load("run_conformance", "run_conformance.py")
+    assert runner.run_suite(_SUITE) == 0
+    names = {os.path.basename(p) for p in glob.glob(os.path.join(_SUITE, "*", "*.json"))}
+    assert len(names) >= 30
+    for change in ({"expect": "missing-path"}, {"expect": "valid"},
+                   {"schema_valid": False}):
+        copy_dir = tmp_path / ("suite-" + "-".join(map(str, change.values())))
+        shutil.copytree(_SUITE, copy_dir)
+        case = copy_dir / "invalid" / "unsupported_major.json"
+        if change.get("schema_valid") is False:
+            case = copy_dir / "valid" / "macos_issue_example.json"
+            pytest.importorskip("jsonschema")
+        data = json.loads(case.read_text(encoding="utf-8"))
+        data.update(change)
+        case.write_text(json.dumps(data), encoding="utf-8")
+        assert runner.run_suite(str(copy_dir)) == 1, change
+    out = capsys.readouterr().out
+    assert "suite manifest conformance: " in out

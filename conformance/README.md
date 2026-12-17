@@ -605,6 +605,43 @@ the archive as version 1, the JSON Schema check included, and accept it with
 the warning, which records that producers must not write that version. Any
 other version is still `E_VERSION` (`negative/version_unsupported.qvf`).
 
+## The suite manifest cases
+
+`suite/` holds the conformance cases of the Vibyverse suite manifest
+`vibyverse-suite.json` (schema `vibyverse.suite/1`,
+[specification](../spec/vibyverse-suite-spec.md)), the manifest at the root
+of a combined installation of vibe-qc, vibe-scheduler, vibe-viewer and
+vibe-sketcher. It is not a QVF archive; its cases live here so that every
+reader of it is certified the same way.
+
+- `tree/` is a placeholder installation: the interpreter, the commands and
+  the application bundles of every platform as small text files that are
+  never executed.
+- `valid/*.json` must be accepted and `invalid/*.json` refused. Each case
+  names its `manifest` (or `manifest_text`, for bytes that are not a JSON
+  object), `host_platform`, the computer it is read on, `expect`, `valid` or
+  the refusal code of specification § 5, and `schema_valid`, the verdict of
+  [`spec/vibyverse_suite.schema.json`](../spec/vibyverse_suite.schema.json)
+  (`null` where the text is not JSON).
+
+A reader runs a case by copying `tree/` to a new directory, writing the
+manifest there as `vibyverse-suite.json` and reading it as on
+`host_platform`. The invalid cases cover an unknown schema identifier and an
+unsupported major version, a platform name outside the three and a
+well-formed installation for another platform, absolute POSIX, drive-letter
+and UNC paths, paths that leave the root, `.` and empty segments and
+backslashes, a missing component and an absent `components`, malformed and
+unknown members, paths that do not exist or are directories, and text that is
+not a JSON object. `run_conformance.py` runs `suite/` beside the corpus
+directory after the other corpora (`--suite DIR` points it elsewhere,
+`--no-suite` skips it) with the reference reader
+[`python/vibyverse_suite.py`](../python/vibyverse_suite.py), checks each
+well-formed case against the JSON Schema when `jsonschema` is installed, and
+reports `suite manifest conformance: N/M cases judged as expected`. Cases that
+need symbolic links (a link leaving the root, a dangling link) are in the
+reader's unit tests, `python/tests/test_vibyverse_suite.py`, because a link is
+not portable in a checkout.
+
 ## Certify a producer
 
 Emit the same logical calculations with **your** writer, then run the checks

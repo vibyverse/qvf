@@ -92,6 +92,38 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-17: The Vibyverse suite manifest (#50)
+
+**Status.** Approved by the maintainer on 2026-12-17 for implementation in
+this repository (vibyverse/qvf#50). The suite manifest is a companion
+contract of the family, not part of the QVF format: no kind, member, unit,
+finding code or `qvf_version` changes. It is kept here because QVF is the
+family's exchange format and this repository already holds the contracts the
+programs share and vendor byte-identically.
+
+**Decision.** `vibyverse-suite.json` with schema `vibyverse.suite/1`
+(`spec/vibyverse-suite-spec.md`, `spec/vibyverse_suite.schema.json`) and its
+reference reader `python/vibyverse_suite.py`, which every program vendors
+unchanged from the QVF tag it pins. Where the request left a choice, the
+reading taken is the conservative one:
+
+- The document is closed and the identifier carries only a major version: an
+  unknown member is invalid, and any change, an optional member included, is
+  a new major version, which readers of version 1 refuse. Additional
+  components are admitted in the form of the four required ones, so a new
+  program needs no new version.
+- "Missing components" means one of the four programs is absent: a combined
+  installation holds all four. A build with only some of them (a trial of
+  the build) carries no manifest.
+- Paths use `/` on every platform and are written in plain form: no `.` or
+  `..` segment, no backslash, colon or control character. A path must exist
+  and, with symbolic links followed, stay inside the root; the interpreter,
+  commands and scheduler configuration are files, an application a file or a
+  directory.
+- The standard locations are searched in the order the request lists them
+  (on macOS and Linux the system location first, on Windows the per-user
+  one), and a refused candidate is passed over for the next.
+
 ### 2026-12-10: Surfaces sampled at points: solvation cavities (#49)
 
 **Status.** Accepted as provisional by the maintainer on 2026-12-10 under

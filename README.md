@@ -40,9 +40,11 @@ capabilities and preservation limits, use the [family workflow](docs/family_work
 |------|-----------|
 | [`spec/qvf-format-spec.md`](spec/qvf-format-spec.md) | The standalone, normative QVF format specification. |
 | [`spec/qvf_manifest.schema.json`](spec/qvf_manifest.schema.json) | The machine-readable JSON Schema for `manifest.json` (single source of truth). |
+| [`spec/vibyverse-suite-spec.md`](spec/vibyverse-suite-spec.md), [`spec/vibyverse_suite.schema.json`](spec/vibyverse_suite.schema.json) | The manifest of a combined Vibyverse installation (`vibyverse.suite/1`) and its JSON Schema. |
 | [`spec/file-type/`](spec/file-type/) | The `.qvf` file-type declarations every program copies: the macOS UTI (`com.vibe-qc.qvf`) and the freedesktop.org media type (`application/vnd.vibe-qc.qvf+zip`). |
 | [`python/qvf/`](python/qvf/) | Python streaming **writer**, lazy typed **reader**, **editor** and **validator**. Standard library core; NumPy is optional. |
 | [`python/qvf_writer.py`](python/qvf_writer.py), [`python/qvf_reader.py`](python/qvf_reader.py) | Compatible top-level imports for existing applications. |
+| [`python/vibyverse_suite.py`](python/vibyverse_suite.py) | The reference reader that finds and validates a Vibyverse installation; each program vendors it unchanged ([guide](docs/vibyverse_suite.md)). |
 | [`cpp/`](cpp/) | Zero-dependency C++17 streaming writer, lazy reader, validator and editor. Existing `qvf::QvfWriter` calls remain supported. |
 | [`cpp/include/qvf/qvf_c.h`](cpp/include/qvf/qvf_c.h) | C ABI 1 for all canonical kinds, reading, validation and editing; static or shared-library builds. |
 | [`docs/kinds.md`](docs/kinds.md) | Generated kind catalogue: members, fields, payloads, fixed units and a corpus example for every canonical kind. |

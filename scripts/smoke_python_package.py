@@ -31,7 +31,10 @@ def main():
         with Reader(path) as reader:
             assert reader.tensor("rho", "data").tolist() == [[[0.5, 0.25]]]
             assert reader.validate()["ok"]
-    print(f"Installed qvf-writer {version}: base read/write/validate/schema PASS")
+    import vibyverse_suite
+    assert Path(vibyverse_suite.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+    assert vibyverse_suite.SCHEMA == "vibyverse.suite/1"
+    print(f"Installed qvf-writer {version}: base read/write/validate/schema/suite PASS")
 
 
 if __name__ == "__main__":
