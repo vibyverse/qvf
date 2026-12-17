@@ -190,9 +190,26 @@ def test_refuses_an_unreadable_manifest(tmp_path):
     '{"schema": "vibyverse.suite/1", "schema": "vibyverse.suite/1"}',
     '{"schema": "vibyverse.suite/1", "x": Infinity}',
     '{"schema": "vibyverse.suite/1", "x": NaN}',
+    # Nesting deeper than MAX_DEPTH, whatever the interpreter's recursion limit.
+    '{"schema": "vibyverse.suite/1", "x": ' + "[" * 64 + "]" * 64 + "}",
+    "[" * 65 + "]" * 65,
+    "[" * 100000 + "]" * 100000,
+    '{"a":' * 100000 + "1" + "}" * 100000,
 ])
 def test_refuses_what_is_not_a_json_object(tmp_path, text):
     assert refusal(install(tmp_path / "V", text=text)).code == "not-json"
+
+
+@pytest.mark.parametrize("text", [
+    '{"x": ' + "[" * 63 + "]" * 63 + "}",
+    '{"a":' * 64 + "1" + "}" * 64,
+    # Brackets inside strings are no nesting, escaped quotes included.
+    '{"x": "' + "[" * 200 + '"}',
+    '{"x": "' + '\\"[' * 100 + '"}',
+])
+def test_reads_nesting_up_to_the_limit(tmp_path, text):
+    """64 levels are read: these are objects without a suite schema."""
+    assert refusal(install(tmp_path / "V", text=text)).code == "unknown-schema"
 
 
 def _mutated(tmp_path, change, platform="linux-x64"):

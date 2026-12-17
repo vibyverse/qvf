@@ -45,6 +45,7 @@ capabilities and preservation limits, use the [family workflow](docs/family_work
 | [`python/qvf/`](python/qvf/) | Python streaming **writer**, lazy typed **reader**, **editor** and **validator**. Standard library core; NumPy is optional. |
 | [`python/qvf_writer.py`](python/qvf_writer.py), [`python/qvf_reader.py`](python/qvf_reader.py) | Compatible top-level imports for existing applications. |
 | [`python/vibyverse_suite.py`](python/vibyverse_suite.py) | The reference reader that finds and validates a Vibyverse installation; each program vendors it unchanged ([guide](docs/vibyverse_suite.md)). |
+| [`js/vibyverse_suite.cjs`](js/vibyverse_suite.cjs) | The same reader for Node and the Electron main process, with the same verdicts; the desktop programs vendor it unchanged ([guide](docs/vibyverse_suite.md#the-javascript-reader)). |
 | [`cpp/`](cpp/) | Zero-dependency C++17 streaming writer, lazy reader, validator and editor. Existing `qvf::QvfWriter` calls remain supported. |
 | [`cpp/include/qvf/qvf_c.h`](cpp/include/qvf/qvf_c.h) | C ABI 1 for all canonical kinds, reading, validation and editing; static or shared-library builds. |
 | [`docs/kinds.md`](docs/kinds.md) | Generated kind catalogue: members, fields, payloads, fixed units and a corpus example for every canonical kind. |

@@ -92,6 +92,28 @@ proposed here first and released before the program writes it.
 Governance decisions that affect the on-disk contract are recorded here, in the
 open. Recording a mistake is part of the process working, not evidence against it.
 
+### 2026-12-17: The JavaScript suite reader and a nesting limit (#52)
+
+**Status.** Developed under the maintainer's approval of 2026-12-17 to
+continue QVF for the suite (vibyverse/qvf#52). A companion contract of the
+family like #50: no QVF kind, member, unit, finding code or `qvf_version`
+changes.
+
+**Decision.** `js/vibyverse_suite.cjs` is the second reference reader of
+`vibyverse.suite/1`, for the Electron main processes, which vendor it
+byte-identically like the Python reader. It is CommonJS because both main
+processes `require` their modules, and an ES module can import it too. Where
+the two readers could differ, the Python reader's behaviour is the contract
+and a parity test holds the JavaScript one to it: member order as written in
+the text (objects are parsed into ordered maps), unknown members reported by
+code point order, path lengths counted in code points, Python's path joining
+for the standard locations, and links followed as `os.path.realpath` does.
+Writing the twin showed that Python's JSON parser decides deep nesting by its
+own recursion limit, which differs between versions. Specification § 1 now
+fixes a limit of 64 levels, which RFC 8259 § 9 permits; a manifest that nests
+deeper is `not-json` in every reader. It only changes the code for documents
+that were refused already, because a valid manifest nests four levels.
+
 ### 2026-12-17: The Vibyverse suite manifest (#50)
 
 **Status.** Approved by the maintainer on 2026-12-17 for implementation in

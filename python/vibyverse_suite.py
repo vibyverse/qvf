@@ -7,7 +7,9 @@ QVF repository; JSON Schema: ``spec/vibyverse_suite.schema.json``).
 A program of the suite (vibe-qc, vibe-scheduler, vibe-viewer, vibe-sketcher)
 vendors this file unchanged: its copy is byte-identical to the file of the
 QVF release tag it pins, and its tests check that. The module depends only on
-the Python standard library (Python 3.9 or later).
+the Python standard library (Python 3.9 or later). Its JavaScript twin,
+``js/vibyverse_suite.cjs`` of the same repository, gives the same verdicts
+for programs whose code runs in Node.
 
 It only reads: the manifest's bytes and the file system's view of the paths
 the manifest names. It never imports from, executes or writes anything in an
@@ -73,7 +75,7 @@ SOURCES = ("environment", "program", "standard", "connected")
 ERROR_CODES = (
     "not-found",           # no manifest file at the path
     "unreadable",          # not a regular file, too large, not UTF-8, I/O error
-    "not-json",            # not RFC 8259 JSON: syntax, duplicate member, NaN, not an object
+    "not-json",            # not RFC 8259 JSON: syntax, duplicate member, NaN, nesting, not an object
     "unknown-schema",      # `schema` absent or not a vibyverse.suite identifier
     "unsupported-major",   # vibyverse.suite/N with N other than 1
     "invalid",             # a member missing, of the wrong type or form, or unknown
@@ -88,6 +90,8 @@ ERROR_CODES = (
 
 #: Largest manifest read, in bytes.
 MAX_MANIFEST_BYTES = 1 << 20
+#: Deepest nesting of arrays and objects read; a valid manifest needs four.
+MAX_DEPTH = 64
 
 _SCHEMA_ID = re.compile(r"vibyverse\.suite/(0|[1-9][0-9]*)")
 _SUITE_VERSION = re.compile(r"[0-9]{4}\.(0?[1-9]|1[0-2])\.(0|[1-9][0-9]*)")
@@ -411,6 +415,37 @@ def _no_duplicates(pairs: List[Tuple[str, Any]]) -> dict:
     return out
 
 
+def _too_deep(text: str) -> bool:
+    """Whether arrays and objects in ``text`` nest more than MAX_DEPTH levels.
+
+    Checked before parsing, so that the parser's own recursion limit, which
+    differs between Python versions, never decides. The count skips strings;
+    on text that is not JSON it may be off, which changes nothing: that text
+    is refused as not-json either way.
+    """
+    if text.count("[") + text.count("{") <= MAX_DEPTH:
+        return False
+    depth = 0
+    in_string = escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch in "[{":
+            depth += 1
+            if depth > MAX_DEPTH:
+                return True
+        elif ch in "]}":
+            depth -= 1
+    return False
+
+
 def _manifest_path(path: PathLike) -> Path:
     """A manifest path, or a directory holding ``vibyverse-suite.json``."""
     p = Path(os.path.abspath(os.fspath(path)))
@@ -437,6 +472,9 @@ def _read(manifest: Path) -> Any:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         raise SuiteError("unreadable", f"{where} is not UTF-8", path=where) from None
+    if _too_deep(text):
+        raise SuiteError("not-json", f"{where} is not valid JSON: arrays and objects nest "
+                         f"more deeply than {MAX_DEPTH} levels", path=where)
     try:
         return json.loads(text, object_pairs_hook=_no_duplicates,
                           parse_constant=_reject_constant)
