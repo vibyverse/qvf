@@ -229,7 +229,7 @@ commit or passing synthetic test is not a released scientific demonstration.
    read the accepted QVF, not silently fall back to a script/XYZ/JSON route.
 
    ```sh
-   vibe-sketch campaign-compile reaction.qvf RECIPE --out campaign
+   vibe-sketcher campaign-compile reaction.qvf RECIPE --out campaign
    vq campaign validate campaign/campaign.json
    ```
 
@@ -240,7 +240,7 @@ commit or passing synthetic test is not a released scientific demonstration.
    before accepting the endpoint. A terminal queue state does not waive any
    scientific criterion. Preserve failures; retry explicitly with a new
    attempt rather than overwriting the original.
-4. In View, use `vibe-view reaction inspect ENDPOINT.qvf` for each endpoint.
+4. In View, use `vibe-viewer reaction inspect ENDPOINT.qvf` for each endpoint.
    Review the actual geometries, trajectories, modes, convergence, reference
    verdict and method. Prepare `selections.json` with the exact scheme
    section/step and one endpoint per structure ID; each selects its path,
@@ -249,10 +249,10 @@ commit or passing synthetic test is not a released scientific demonstration.
    selection controls, not replacement scientific results. Then run:
 
    ```sh
-   vibe-view reaction build reaction.qvf selections.json -o analysis.qvf
-   vibe-view reaction export analysis.qvf --step STEP \
+   vibe-viewer reaction build reaction.qvf selections.json -o analysis.qvf
+   vibe-viewer reaction export analysis.qvf --step STEP \
      --csv reaction.csv --figure endpoints.svg > analysis.json
-   vibe-view open analysis.qvf
+   vibe-viewer open analysis.qvf
    ```
 
 5. Reopen the saved analysis in View to recompute from its embedded sources.

@@ -18,7 +18,7 @@ such as `real_solid_harmonics` do not need the chemistry engine.
 
 For a runnable first calculation and installed-package checks, follow the
 [PySCF-to-QVF tutorial](../tutorials/pyscf-to-qvf.md). The adapter is included
-in the Python package `qvf-writer` 0.7.0, the same version as toolkit 0.7.0.
+in the Python package `qvf-writer` from 0.7.0 on.
 
 ## SCF example
 

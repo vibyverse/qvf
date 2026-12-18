@@ -36,8 +36,8 @@ validate = ["jsonschema>=4"]
 pyscf = ["pyscf>=2.14", "numpy>=1.20"]
 
 [project.urls]
-Homepage = "https://vibe-qc.com/docs/qvf/"
-Documentation = "https://vibe-qc.com/docs/qvf/"
+Homepage = "https://vibyverse.com/qvf/docs/"
+Documentation = "https://vibyverse.com/qvf/docs/"
 Source = "https://github.com/vibyverse/qvf"
 Issues = "https://github.com/vibyverse/qvf/issues"
 Changelog = "https://github.com/vibyverse/qvf/blob/main/CHANGELOG.md"

@@ -58,7 +58,7 @@ host. vibe-scheduler's `--program NAME` must name a registered vibe-qc runtime;
 `NAME` and `HOST` below are placeholders for that configuration.
 
 vibe-viewer's core installation can inspect QVF metadata and structures. The
-interactive `vibe-view open` command also needs its `viewer` extra. Sketch
+interactive `vibe-viewer open` command also needs its `viewer` extra. Sketch
 import needs vibe-sketcher's chemistry dependencies and `qvf-writer` in its own
 Python environment; its installer supports an explicit QVF checkout path.
 These applications need not share a Python environment.
@@ -76,7 +76,7 @@ directory, or use its `python/examples/` path in a checkout that includes it:
 ```sh
 python write_pending_job.py job.qvf
 qvf-validate --json job.qvf
-vibe-view info job.qvf
+vibe-viewer info job.qvf
 ```
 
 [The example](../python/examples/write_pending_job.py) writes an illustrative
@@ -158,7 +158,7 @@ overwrite a different result.
 
 ```sh
 qvf-validate --json results/job.qvf
-vibe-view open results/job.qvf
+vibe-viewer open results/job.qvf
 ```
 
 A clean validation report establishes the checks performed, not scientific

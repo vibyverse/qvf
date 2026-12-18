@@ -96,5 +96,5 @@ stages; full checks are the default. Output commands refuse existing files.
 Scrub offers a dry-run change report and keeps the original archive intact.
 
 See the [format specification, integration guide, and library
-guide](https://vibe-qc.com/docs/qvf/). The C++ library and language-independent
+guide](https://vibyverse.com/qvf/docs/). The C++ library and language-independent
 conformance suite live in the same toolkit. Licensed Apache-2.0.

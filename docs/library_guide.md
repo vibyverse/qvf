@@ -149,7 +149,7 @@ Pin a released revision explicitly:
 include(FetchContent)
 FetchContent_Declare(qvf
   GIT_REPOSITORY "${QVF_SOURCE_REPOSITORY}"
-  GIT_TAG v0.1.0
+  GIT_TAG v0.12.0
   SOURCE_SUBDIR cpp)
 FetchContent_MakeAvailable(qvf)
 target_link_libraries(your_target PRIVATE qvf::qvf)
@@ -1518,5 +1518,5 @@ registry or package compiler-specific Fortran modules.
 
 The [overlay port](../packaging/vcpkg/README.md) builds the library from the
 `v0.6.0` tag archive or from a local QVF source tree, for static and shared
-triplets. It moves to the `v0.7.0` tag archive once that archive exists. Consumers use the same `find_package(qvf CONFIG)` and `qvf::qvf`.
+triplets. Moving it to a later tag archive needs that archive's SHA512. Consumers use the same `find_package(qvf CONFIG)` and `qvf::qvf`.
 It is not a vcpkg registry entry.
