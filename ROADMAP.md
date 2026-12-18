@@ -16,11 +16,15 @@ Three documents hold the detail:
 
 Status legend: ✅ done · 🔨 in progress · ⬜ planned.
 
-## Where we are (2026-11-28)
+## Where we are
 
 Phases 1 and the scheduled Phase 2 work are complete. Phase 0 still has
 schema hosting (WP-06) open; the core of Phase 3 and the JavaScript reader
-of Phase 4 have landed. Toolkit 0.8.1 (2026-11-28) is the latest release. It
+of Phase 4 have landed. See the [changelog](CHANGELOG.md) for the latest toolkit release.
+
+### Earlier milestones
+
+Toolkit 0.8.1 (2026-11-28)
 adds the `kinetic`, `coulomb` and `residual` terms to the `energy_decomposition`
 vocabulary (#36), rejects a negative sum-rule tolerance (#34) and keeps format
 version 1. Toolkit 0.8.0 (2026-11-15) adds the provisional

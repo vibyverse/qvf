@@ -21,13 +21,12 @@ streaming C++/Python APIs, the complete C ABI, optional Fortran bindings,
 a Rust crate, a JavaScript writer, a unified CLI, converters from cube/XYZ/XSF/PDB
 to CIF, mmCIF, VASP, Quantum ESPRESSO, FHI-aims, Molden and Gaussian fchk,
 the PySCF adapter, drawing-preserving job preparation, local Conan packaging and
-a vcpkg overlay port. Toolkit 0.8.0 adds the provisional `energy_decomposition`
-kind for energy decomposition analyses; 0.8.1 adds the `kinetic`, `coulomb`
-and `residual` terms to its vocabulary and rejects a negative sum-rule
-tolerance. See the [release notes](CHANGELOG.md#081---2026-11-28).
-Format version 1 does not identify a toolkit release.
-The frozen family interfaces continue to pin **v0.6.0**. Adopting 0.12.1 is a
-separate consumer step.
+a vcpkg overlay port. The [release notes](CHANGELOG.md) track toolkit changes separately
+from the archive format. For example, 0.12.0 added a JavaScript reader for
+the suite manifest and 0.12.1 corrected the setup and workflow guides.
+Both read QVF v1. Check the consuming application's dependency pin when
+reproducing a calculation. The archive's `qvf_version` identifies the
+format only.
 
 Start with [getting started](docs/getting_started.md) for a tagged-source install,
 a create/read/validate example and a pending calculation request. For an existing
