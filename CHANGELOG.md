@@ -9,6 +9,12 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-18
+
+### Fixed
+
+- Updated the family and reaction guides to use the current Viewer and Sketcher commands, corrected the Python documentation link and refreshed the CMake dependency example.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added
