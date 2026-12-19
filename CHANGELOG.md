@@ -9,6 +9,12 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-19
+
+### Fixed
+
+- Clarified the distinction between the toolkit release and the archive format version in the README and separated earlier milestones from current progress in the roadmap.
+
 ## [0.12.1] - 2026-12-18
 
 ### Fixed
