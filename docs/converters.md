@@ -1196,7 +1196,11 @@ guidance of spec § 5.8 before passing such an archive on.
 ```bash
 qvf convert run-ELECTRON_DENSITY-1_0.cube --from cp2k-cube --to qvf -o density.qvf --kind volume.density
 qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o trajectory.qvf
+qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o md.qvf --cell run.out --cell-from cp2k-out \
+    --energies run-1.ener
 qvf convert run.out --from cp2k-out --to qvf -o run.qvf
+qvf convert run.bs --from cp2k-bs --to qvf -o bands.qvf --structure run.out --structure-from cp2k-out
+qvf convert run.inp --from cp2k-inp --to qvf -o structure.qvf
 ```
 
 Import only, written from the CP2K manual (print keys E_DENSITY_CUBE,
@@ -1204,7 +1208,12 @@ V_HARTREE_CUBE, ELF_CUBE, MOTION/PRINT/TRAJECTORY, FORCE_EVAL/PRINT/FORCES)
 and documentation. The importers are tested on hand-written files and on
 real output of CP2K 2024.1: a single-point log at `PRINT_LEVEL MEDIUM`, an
 optimization and an MD trajectory, and a density cube written with a stride
-(`python/tests/fixtures/cp2k/cp2k-2024.1`). Other versions and print levels
+(`python/tests/fixtures/cp2k/cp2k-2024.1`), and on real output of CP2K
+2026.2: single points with stress and populations (restricted and
+unrestricted), a vibrational analysis, band structures, an MD run with its
+energy file, an optimization with its restart file, and two silicon cells
+that fix the sign of the printed stress
+(`python/tests/fixtures/cp2k/cp2k-2026.2`). Other versions and print levels
 are not covered, and the layout of the output log is not specified by the
 manual: check a conversion against the numbers in its files. A log written
 at `PRINT_LEVEL LOW` prints no coordinates; it is refused with that reason,
@@ -1237,8 +1246,15 @@ key; the file does not state it), E as hartree and the time as fs.
 | `E` | `trajectory` energies and the root `energies.total` of the last frame, hartree |
 | `time` | `trajectory.times` (fs) and kind `md` |
 
-The file has no cell, so the frames are non-periodic (`cell_omitted`); step
-numbers are in the report only.
+The file has no cell, so the frames are non-periodic (`cell_omitted`) unless
+`cell` / `--cell` names the run's output log (`cp2k-out`) or input
+(`cp2k-inp`): its cell and periodicity then apply to every frame, after the
+atoms are checked to be the trajectory's. A variable-cell run (NPT, cell
+optimization) is not covered. `energies` / `--energies` names an MD run's
+energy file (`<project>-1.ener`, MOTION/MD/PRINT/ENERGY): each frame's time
+and potential energy must agree with the trajectory, and its temperature (K)
+is stored as `trajectory.temperatures`; the kinetic and conserved energies
+are not stored. Step numbers are in the report only.
 
 **Output log.** The importer reads these lines and nothing else:
 
@@ -1248,10 +1264,35 @@ numbers are in the report only.
 | first `CELL\| Vector a/b/c [angstrom]` with `CELL\| Periodicity` | `structure.lattice_vectors`, `pbc` | Å |
 | first `ATOMIC COORDINATES IN angstrom` table | `structure` atoms | Å |
 | last `ENERGY\| Total FORCE_EVAL ( … ) energy` in `(a.u.)`, `[a.u.]` or `[hartree]` | root `energies.total` | hartree |
-| last `ATOMIC FORCES in [a.u.]` table | `forces.gradient` | −F, hartree/bohr |
+| last `ATOMIC FORCES in [a.u.]` table, or `FORCES\| Atomic forces [hartree/bohr]` (CP2K 2026) | `forces.gradient` | −F, hartree/bohr |
+| last `STRESS\| Analytical` or `Numerical stress tensor [unit]` (bar, kbar, GPa, MPa, Pa, atm) | `forces.stress`, negated | hartree/bohr³ |
+| last `Mulliken Population Analysis` table: net charge, and the spin moment of an unrestricted run | `atom_properties.mulliken_charge`, `spin_population` | e |
+| last `Hirshfeld Charges` table: net charge | `atom_properties.hirshfeld_charge` | e |
+| `Dipole moment [Debye]` of a non-periodic run | root `dipole_moment` | D |
+| `VIB\|` normal modes of a VIBRATIONAL_ANALYSIS (below) | `vibrations` | cm⁻¹, amu, mdyn/Å |
 
-The energy and forces are stored only for `GLOBAL| Run type` ENERGY or
-ENERGY_FORCE with no `SCF run NOT converged` line. For an optimization or
+The energy, forces, stress, charges and dipole are stored only for
+`GLOBAL| Run type` ENERGY or ENERGY_FORCE with no `SCF run NOT converged`
+line. **Stress sign.** CP2K prints the pressure-sign tensor: positive when
+the cell is compressed. Two-atom silicon at a = 5.20 Å prints a ⅓ trace of
++2.1 × 10⁵ bar and at 5.80 Å −1.0 × 10⁵ bar (CP2K 2026.2, fixtures
+`si-compressed` and `si-expanded`). QVF stores the stress σ, its negative;
+it is written with the forces and only for a cell periodic on all three
+axes, as for VASP. **Populations.** Restricted tables give a population and a
+net charge, unrestricted ones the two spin populations, the net charge and
+the spin moment; the Mulliken spin moment is the `spin_population` (the
+Hirshfeld one is in the file only). **Dipole.** In a periodic cell the dipole
+depends on the origin, so it is reported (`dipole_omitted_periodic`) and not
+stored. **Vibrations.** For RUN_TYPE VIBRATIONAL_ANALYSIS the `NORMAL MODES -
+CARTESIAN DISPLACEMENTS` block gives the frequencies (cm⁻¹, an imaginary mode
+negative), the reduced masses (`Red.Masses (a.u.)`, amu) and the force
+constants (`Frc consts (a.u.)`, hartree/bohr², stored in mdyn/Å: a water
+bend of 1585 cm⁻¹ and 1.083 amu prints 0.1030, which is 4π²c²ν̃²μ = 1.603
+mdyn/Å). The displacements are stored as the log prints them, to two
+decimals and with no declared convention; `MOLDEN_VIB` writes the same modes
+with six decimals. They belong to the input geometry, which is the
+structure, and the energy is that of `Minimum Structure - Energy and Forces`.
+IR and Raman intensities are not stored (`mode_values_not_stored`). For an optimization or
 molecular dynamics the log does not print the geometry its energies belong
 to, so only the input geometry is stored (`results_omitted_run_type`);
 convert the trajectory file for the steps. A cell without a
@@ -1259,11 +1300,40 @@ convert the trajectory file for the steps. A cell without a
 the structure is then non-periodic. A total energy in another unit, or
 coordinates not in Å, refuse the import.
 
-Not converted: vibrational analysis (`VIB|`), the stress tensor, forces
-printed in the `FORCES|` layout, optimization and molecular-dynamics step
-data, populations, dipole moments and SCF details; `blocks_not_converted`
-names those the file contains. DCD and extended-XYZ trajectories are not
-read by `cp2k-xyz` (extended XYZ imports with `--from extxyz`).
+Not converted: optimization and molecular-dynamics step data, Löwdin
+populations and SCF details; `blocks_not_converted` names those the file
+contains. DCD and extended-XYZ trajectories are not read by `cp2k-xyz`
+(extended XYZ imports with `--from extxyz`).
+
+**Band structure.** `cp2k-bs` reads the file of
+FORCE_EVAL/DFT/PRINT/BAND_STRUCTURE: per k-point set a `# Set N: S special
+points, K k-points, B bands` line, the special points with their labels, and
+per point and spin a `# Point i Spin s: kx ky kz weight` line followed by one
+`band energy[eV] occupation` row per band. All sets form one `bands` path in
+file order: k-points as fractional reciprocal-lattice coordinates, a point
+that equals a special point carries its label, consecutive special points
+bound the `segments`, and each set after the first starts a new segment (a
+jump). Energies (eV) and occupations are stored per spin; the weights are in
+the file only. The file holds no geometry and no Fermi level: `structure` /
+`--structure` with `--structure-from` (as for `cp2k-pdos`) adds the
+structure, and a `cp2k-out` log also gives its last `Fermi energy:` line
+(hartree) as `kpath.fermi`. Sets with different band counts or spins, a
+missing heading and a point count other than the announced one refuse the
+import.
+
+**Input and restart files.** `cp2k-inp` reads the geometry of a CP2K input or
+of a `-1.restart` file, which has the same syntax: the `&COORD` and `&CELL`
+of the first `&FORCE_EVAL` with a `&SUBSYS`. A `&COORD` row is a kind and x,
+y, z; the kind's element is its `&KIND` `ELEMENT`, else the leading letters
+of its name, as CP2K takes it. `SCALED` coordinates are fractional in the
+cell and `UNIT` (angstrom, bohr, nm, pm) scales Cartesian ones. The cell is
+`A`/`B`/`C` or `ABC` with `ALPHA_BETA_GAMMA` (a along x, b in the xy plane,
+as CP2K builds it), each with an optional `[unit]` prefix, and `PERIODIC`
+(default XYZ) sets the periodic axes. `&DFT` `CHARGE` and `MULTIPLICITY` go
+to the provenance. Preprocessor directives (`@INCLUDE`, `@SET`, `$var`),
+`COORD_FILE_NAME`, `CELL_FILE_NAME` and `MULTIPLE_UNIT_CELL` other than 1 1 1
+are refused; the method, basis, velocities and other sections are not
+stored.
 
 ## CP2K projected DOS: `.pdos` files (Unreleased)
 

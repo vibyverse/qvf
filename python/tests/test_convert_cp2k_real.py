@@ -28,16 +28,22 @@ def test_real_log_energy_forces_cell_and_geometry(tmp_path):
     report = import_cp2k_out(REAL/'H2O-ef.out', out)
     assert run(out)['ok']
     assert report['program_version'] == '2024.1' and report['run_type'] == 'ENERGY_FORCE'
-    assert report['sections'] == ['structure', 'forces'] and report['periodicity'] == 'XYZ'
+    assert report['sections'] == ['structure', 'forces', 'atom_properties']
+    assert report['periodicity'] == 'XYZ'
     # ENERGY| Total FORCE_EVAL ( QS ) energy [a.u.]:  -17.219215816859677
     assert report['energy_hartree'] == -17.219215816859677
-    # The log prints these and the importer says it does not convert them.
-    assert 'stress tensor' in report['blocks_not_converted']
-    assert 'Mulliken populations' in report['blocks_not_converted']
+    assert report['blocks_not_converted'] == [] and report['stress']
+    assert report['atom_properties'] == ['hirshfeld_charge', 'mulliken_charge']
     with Reader(out) as reader:
         manifest = reader.raw_manifest
         structure = reader.json('structure', 'structure')
         shape, gradient = floats(reader, 'forces', 'gradient')
+        _, stress = floats(reader, 'forces', 'stress')
+        _, mulliken = floats(reader, 'atom_properties', 'mulliken_charge')
+    # 'STRESS| Analytical stress tensor [GPa]', pressure sign: stored negated.
+    assert stress[0] == pytest.approx(-9.65727537466E-02 / 29421.015697, rel=1e-9)
+    assert stress[4] == pytest.approx(-4.54911849237E-02 / 29421.015697, rel=1e-9)
+    assert mulliken == [-0.260752, 0.130376, 0.130376]
     assert manifest['energies']['total'] == {'value': -17.219215816859677, 'units': 'hartree'}
     assert manifest['provenance']['software'] == [{'name': 'CP2K', 'version': '2024.1'}]
     assert structure['pbc'] == [True] * 3

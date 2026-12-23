@@ -29,7 +29,7 @@ __all__ = ["import_xyz", "export_xyz", "import_cube", "export_cube", "import_xsf
            "import_aims", "export_aims", "import_fchk", "export_fchk",
            "import_locpot", "import_elfcar", "import_outcar", "import_vasprun",
            "import_cp2k_cube", "import_cp2k_xyz", "import_cp2k_out",
-           "import_cp2k_pdos"]
+           "import_cp2k_pdos", "import_cp2k_bs", "import_cp2k_inp"]
 _MAX_TEXT = 64 * 1024 * 1024
 _MAX_VALUES = 5_000_000
 _SCALAR_KINDS = {"volume." + name for name in (
@@ -209,21 +209,28 @@ def import_cp2k_cube(source, destination, *, kind="volume.generic", periodic=Tru
     return convert(source, destination, kind=kind, periodic=periodic)
 
 
-def import_cp2k_xyz(source, destination):
+def import_cp2k_xyz(source, destination, *, cell=None, cell_format=None, energies=None):
     """Import a CP2K XMOL trajectory (``*-pos-1.xyz``) with its energies.
 
     Positions are angstrom (the default UNIT) and the comment-line energy is
-    hartree; a time is fs. The file has no cell. See docs/converters.md.
+    hartree; a time is fs. The file has no cell: ``cell`` names the run's
+    output log (``cell_format`` ``cp2k-out``) or input (``cp2k-inp``), whose
+    fixed cell then applies to every frame. ``energies`` names the MD energy
+    file (``-1.ener``), which adds each frame's temperature. See
+    docs/converters.md.
     """
     from ._cp2k import import_cp2k_xyz as convert
-    return convert(source, destination)
+    return convert(source, destination, cell=cell, cell_format=cell_format,
+                   energies=energies)
 
 
 def import_cp2k_out(source, destination, *, embed_source=False):
-    """Import the geometry, cell, total energy and forces of a CP2K output log.
+    """Import a CP2K output log: geometry, cell and the results it prints.
 
-    Energy and forces are stored for RUN_TYPE ENERGY and ENERGY_FORCE only;
-    other run types give the input geometry. See docs/converters.md.
+    For RUN_TYPE ENERGY and ENERGY_FORCE: total energy, forces, stress,
+    Mulliken and Hirshfeld charges and, without a periodic cell, the dipole.
+    For VIBRATIONAL_ANALYSIS: the normal modes. Other run types give the
+    input geometry. See docs/converters.md.
     """
     from ._cp2k import import_cp2k_out as convert
     return convert(source, destination, embed_source=embed_source)
@@ -248,6 +255,30 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
     return convert(sources, destination, structure=structure,
                    structure_format=structure_format, broadening=broadening, step=step,
                    states=states)
+
+
+def import_cp2k_bs(source, destination, *, structure=None, structure_format=None):
+    """Import a CP2K band structure file (PRINT/BAND_STRUCTURE, ``.bs``).
+
+    Every k-point set becomes part of one ``bands`` path with its special
+    points as labels and segments, and the energies (eV) and occupations of
+    each spin. ``structure`` names a geometry source as for
+    :func:`import_cp2k_pdos`; a ``cp2k-out`` log also gives the Fermi level.
+    See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_bs as convert
+    return convert(source, destination, structure=structure,
+                   structure_format=structure_format)
+
+
+def import_cp2k_inp(source, destination):
+    """Import the geometry of a CP2K input or restart file.
+
+    &SUBSYS &COORD and &CELL of the first &FORCE_EVAL, with &DFT CHARGE and
+    MULTIPLICITY. See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_inp as convert
+    return convert(source, destination)
 
 
 def import_espresso_in(source, destination):

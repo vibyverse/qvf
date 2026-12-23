@@ -15,10 +15,10 @@ from . import operations
 _CONVERT_FORMATS = ("qvf", "xyz", "extxyz", "cube", "xsf", "pdb", "cif", "mmcif", "poscar",
                     "chgcar", "espresso-in", "espresso-xml", "espresso-cube", "espresso-filplot", "aims",
                     "molden", "fchk", "vasp-locpot", "vasp-elfcar", "vasp-outcar", "vasprun",
-                    "cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-pdos")
+                    "cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-pdos", "cp2k-bs", "cp2k-inp")
 _IMPORT_ONLY = ("espresso-xml", "espresso-cube", "espresso-filplot", "vasp-locpot",
                 "vasp-elfcar", "vasp-outcar", "vasprun", "cp2k-cube", "cp2k-xyz", "cp2k-out",
-                "cp2k-pdos")
+                "cp2k-pdos", "cp2k-bs", "cp2k-inp")
 
 
 def _json(value):
@@ -89,9 +89,15 @@ def _parser():
                          help="OUTCAR/vasprun.xml/CP2K output import: also store the source file "
                          "verbatim in a run.record section")
     command.add_argument("--structure", metavar="FILE",
-                         help="cp2k-pdos import: geometry source of the same run")
+                         help="cp2k-pdos and cp2k-bs import: geometry source of the same run")
     command.add_argument("--structure-from", choices=("cp2k-cube", "cp2k-xyz", "cp2k-out", "qvf"),
-                         help="cp2k-pdos import: format of --structure")
+                         help="cp2k-pdos and cp2k-bs import: format of --structure")
+    command.add_argument("--cell", metavar="FILE",
+                         help="cp2k-xyz import: the run's output log or input, for its cell")
+    command.add_argument("--cell-from", choices=("cp2k-out", "cp2k-inp"),
+                         help="cp2k-xyz import: format of --cell")
+    command.add_argument("--energies", metavar="FILE",
+                         help="cp2k-xyz import: the MD energy file (-1.ener), for temperatures")
     command.add_argument("--broadening", type=float, metavar="EV",
                          help="cp2k-pdos import: Gaussian width (standard deviation) in eV, "
                          "default 0.1")
@@ -218,11 +224,18 @@ def _execute(args):
         from . import convert
         if len(args.input) != 1 and args.input_format != "cp2k-pdos":
             raise ValueError("only cp2k-pdos import takes more than one input file")
-        pdos_options = args.structure is not None or args.structure_from is not None \
-            or args.broadening is not None or args.energy_step is not None or args.no_states
+        pdos_options = args.broadening is not None or args.energy_step is not None \
+            or args.no_states
         if pdos_options and args.input_format != "cp2k-pdos":
-            raise ValueError("--structure, --structure-from, --broadening, --energy-step and "
-                             "--no-states apply only to cp2k-pdos import")
+            raise ValueError("--broadening, --energy-step and --no-states apply only to "
+                             "cp2k-pdos import")
+        if (args.structure is not None or args.structure_from is not None) \
+                and args.input_format not in ("cp2k-pdos", "cp2k-bs"):
+            raise ValueError("--structure and --structure-from apply only to cp2k-pdos and "
+                             "cp2k-bs import")
+        if (args.cell is not None or args.cell_from is not None or args.energies is not None) \
+                and args.input_format != "cp2k-xyz":
+            raise ValueError("--cell, --cell-from and --energies apply only to cp2k-xyz import")
         sources, args.input = args.input, args.input[0]
         grid_options = args.kind is not None or args.periodic is not None
         if args.input_format not in ("cube", "xsf", "espresso-cube", "cp2k-cube") and grid_options:
@@ -330,7 +343,15 @@ def _execute(args):
                     args.input, args.output, kind=args.kind or "volume.generic",
                     periodic=args.periodic[0] == "true" if args.periodic else True)
             elif args.input_format == "cp2k-xyz":
-                result = convert.import_cp2k_xyz(args.input, args.output)
+                result = convert.import_cp2k_xyz(args.input, args.output, cell=args.cell,
+                                                 cell_format=args.cell_from,
+                                                 energies=args.energies)
+            elif args.input_format == "cp2k-bs":
+                result = convert.import_cp2k_bs(args.input, args.output,
+                                                structure=args.structure,
+                                                structure_format=args.structure_from)
+            elif args.input_format == "cp2k-inp":
+                result = convert.import_cp2k_inp(args.input, args.output)
             elif args.input_format == "cp2k-out":
                 result = convert.import_cp2k_out(args.input, args.output,
                                                  embed_source=args.embed_source)

@@ -9,6 +9,17 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Added
+
+- CP2K import (#37): `cp2k-out` reads the CP2K 2026 `FORCES|` layout (forces
+  were lost before), the stress tensor (pressure sign, any printed unit),
+  Mulliken and Hirshfeld charges with the Mulliken spin moments, the dipole
+  of a non-periodic run and the normal modes of a vibrational analysis.
+  New `cp2k-bs` (band structures with labels, segments, both spins and the
+  log's Fermi level) and `cp2k-inp` (geometry of inputs and restart files);
+  `cp2k-xyz` takes the run's cell (`--cell`) and MD temperatures
+  (`--energies`). Tested on real CP2K 2026.2 output.
+
 ## [0.12.2] - 2026-12-19
 
 ### Fixed

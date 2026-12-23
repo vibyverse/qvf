@@ -119,7 +119,7 @@ def test_log_single_point_energy_and_forces(tmp_path):
     assert report['program_version'] == '2023.1' and report['run_type'] == 'ENERGY_FORCE'
     assert report['sections'] == ['structure', 'forces', 'run_record']
     assert report['energy_hartree'] == -1.16 and report['force_eval_methods'] == ['QS']
-    assert report['blocks_not_converted'] == ['stress tensor']
+    assert report['blocks_not_converted'] == [] and report['stress']
     with Reader(out) as reader:
         manifest = reader.raw_manifest
         structure = reader.json('structure', 'structure')
@@ -132,6 +132,12 @@ def test_log_single_point_energy_and_forces(tmp_path):
     assert manifest['provenance']['software'] == [{'name': 'CP2K', 'version': '2023.1'}]
     # Forces are printed in hartree/bohr; the gradient is their negative.
     assert gradient == pytest.approx([0, -0.001, 0.02, 0, 0.001, -0.02], abs=1e-15)
+    # CP2K prints the pressure-sign tensor (positive when compressed); QVF
+    # stores the stress, its negative, in hartree/bohr^3 (E_h/a0^3 = 29421.015697 GPa).
+    with Reader(out) as reader:
+        _, stress = floats(reader, 'forces', 'stress')
+    assert stress == pytest.approx(
+        [v / 29421.015697 for v in (-0.1, 0, 0, 0, -0.2, 0, 0, 0, 0.3)], rel=1e-9, abs=1e-15)
     assert section['program'] == 'cp2k'
     assert section['members']['log']['sha256'] == report['source']['sha256']
 
