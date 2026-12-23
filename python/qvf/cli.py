@@ -15,10 +15,11 @@ from . import operations
 _CONVERT_FORMATS = ("qvf", "xyz", "extxyz", "cube", "xsf", "pdb", "cif", "mmcif", "poscar",
                     "chgcar", "espresso-in", "espresso-xml", "espresso-cube", "espresso-filplot", "aims",
                     "molden", "fchk", "vasp-locpot", "vasp-elfcar", "vasp-outcar", "vasprun",
-                    "cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-pdos", "cp2k-bs", "cp2k-inp")
+                    "cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-pdos", "cp2k-bs", "cp2k-inp",
+                    "cp2k-dcd", "cp2k-wfn")
 _IMPORT_ONLY = ("espresso-xml", "espresso-cube", "espresso-filplot", "vasp-locpot",
                 "vasp-elfcar", "vasp-outcar", "vasprun", "cp2k-cube", "cp2k-xyz", "cp2k-out",
-                "cp2k-pdos", "cp2k-bs", "cp2k-inp")
+                "cp2k-pdos", "cp2k-bs", "cp2k-inp", "cp2k-dcd", "cp2k-wfn")
 
 
 def _json(value):
@@ -89,15 +90,33 @@ def _parser():
                          help="OUTCAR/vasprun.xml/CP2K output import: also store the source file "
                          "verbatim in a run.record section")
     command.add_argument("--structure", metavar="FILE",
-                         help="cp2k-pdos and cp2k-bs import: geometry source of the same run")
-    command.add_argument("--structure-from", choices=("cp2k-cube", "cp2k-xyz", "cp2k-out", "qvf"),
-                         help="cp2k-pdos and cp2k-bs import: format of --structure")
+                         help="cp2k-pdos, cp2k-bs, cp2k-dcd and cp2k-out import: geometry source "
+                         "of the same run (required for cp2k-dcd)")
+    command.add_argument("--structure-from",
+                         choices=("cp2k-cube", "cp2k-xyz", "cp2k-out", "cp2k-inp", "qvf"),
+                         help="format of --structure")
     command.add_argument("--cell", metavar="FILE",
-                         help="cp2k-xyz import: the run's output log or input, for its cell")
-    command.add_argument("--cell-from", choices=("cp2k-out", "cp2k-inp"),
-                         help="cp2k-xyz import: format of --cell")
+                         help="cp2k-xyz and cp2k-dcd import: the run's .cell file (a cell per "
+                         "frame), output log or input (one fixed cell)")
+    command.add_argument("--cell-from", choices=("cp2k-out", "cp2k-inp", "cp2k-cell"),
+                         help="cp2k-xyz and cp2k-dcd import: format of --cell")
     command.add_argument("--energies", metavar="FILE",
-                         help="cp2k-xyz import: the MD energy file (-1.ener), for temperatures")
+                         help="cp2k-xyz and cp2k-dcd import: the MD energy file (-1.ener), for "
+                         "temperatures")
+    command.add_argument("--log", metavar="FILE",
+                         help="cp2k-xyz and cp2k-dcd import: the run's output log, for forces, "
+                         "charges, MD settings and optimization convergence")
+    command.add_argument("--forces", metavar="FILE",
+                         help="cp2k-xyz and cp2k-dcd import: the force file (-frc-1.xyz)")
+    command.add_argument("--velocities", metavar="FILE",
+                         help="cp2k-xyz and cp2k-dcd import: the velocity file (-vel-1.xyz)")
+    command.add_argument("--aligned-cell", action="store_true",
+                         help="cp2k-dcd import: the file was written with FORMAT "
+                         "DCD_ALIGNED_CELL")
+    command.add_argument("--input-file", metavar="FILE",
+                         help="cp2k-wfn import: the run's input or restart file (required)")
+    command.add_argument("--basis-file", metavar="FILE", action="append",
+                         help="cp2k-wfn import: a basis set library; repeat for several")
     command.add_argument("--broadening", type=float, metavar="EV",
                          help="cp2k-pdos import: Gaussian width (standard deviation) in eV, "
                          "default 0.1")
@@ -230,12 +249,24 @@ def _execute(args):
             raise ValueError("--broadening, --energy-step and --no-states apply only to "
                              "cp2k-pdos import")
         if (args.structure is not None or args.structure_from is not None) \
-                and args.input_format not in ("cp2k-pdos", "cp2k-bs"):
-            raise ValueError("--structure and --structure-from apply only to cp2k-pdos and "
-                             "cp2k-bs import")
-        if (args.cell is not None or args.cell_from is not None or args.energies is not None) \
-                and args.input_format != "cp2k-xyz":
-            raise ValueError("--cell, --cell-from and --energies apply only to cp2k-xyz import")
+                and args.input_format not in ("cp2k-pdos", "cp2k-bs", "cp2k-dcd", "cp2k-out"):
+            raise ValueError("--structure and --structure-from apply only to cp2k-pdos, cp2k-bs, "
+                             "cp2k-dcd and cp2k-out import")
+        run_files = {"cell": args.cell, "cell_format": args.cell_from, "energies": args.energies,
+                     "log": args.log, "forces": args.forces, "velocities": args.velocities}
+        if any(v is not None for v in run_files.values()) \
+                and args.input_format not in ("cp2k-xyz", "cp2k-dcd"):
+            raise ValueError("--cell, --cell-from, --energies, --log, --forces and --velocities "
+                             "apply only to cp2k-xyz and cp2k-dcd import")
+        if args.aligned_cell and args.input_format != "cp2k-dcd":
+            raise ValueError("--aligned-cell applies only to cp2k-dcd import")
+        if args.input_format == "cp2k-dcd" and args.structure is None:
+            raise ValueError("cp2k-dcd import needs --structure and --structure-from: the file "
+                             "names no elements")
+        if (args.input_format == "cp2k-wfn") != (args.input_file is not None) \
+                or (args.basis_file and args.input_format != "cp2k-wfn"):
+            raise ValueError("cp2k-wfn import needs --input-file; --input-file and --basis-file "
+                             "apply only to it")
         sources, args.input = args.input, args.input[0]
         grid_options = args.kind is not None or args.periodic is not None
         if args.input_format not in ("cube", "xsf", "espresso-cube", "cp2k-cube") and grid_options:
@@ -343,9 +374,16 @@ def _execute(args):
                     args.input, args.output, kind=args.kind or "volume.generic",
                     periodic=args.periodic[0] == "true" if args.periodic else True)
             elif args.input_format == "cp2k-xyz":
-                result = convert.import_cp2k_xyz(args.input, args.output, cell=args.cell,
-                                                 cell_format=args.cell_from,
-                                                 energies=args.energies)
+                result = convert.import_cp2k_xyz(args.input, args.output, **run_files)
+            elif args.input_format == "cp2k-dcd":
+                result = convert.import_cp2k_dcd(
+                    args.input, args.output, structure=args.structure,
+                    structure_format=args.structure_from, aligned_cell=args.aligned_cell,
+                    **run_files)
+            elif args.input_format == "cp2k-wfn":
+                result = convert.import_cp2k_wfn(args.input, args.output,
+                                                 input_file=args.input_file,
+                                                 basis_files=args.basis_file)
             elif args.input_format == "cp2k-bs":
                 result = convert.import_cp2k_bs(args.input, args.output,
                                                 structure=args.structure,
@@ -354,6 +392,8 @@ def _execute(args):
                 result = convert.import_cp2k_inp(args.input, args.output)
             elif args.input_format == "cp2k-out":
                 result = convert.import_cp2k_out(args.input, args.output,
+                                                 structure=args.structure,
+                                                 structure_format=args.structure_from,
                                                  embed_source=args.embed_source)
             elif args.input_format == "cp2k-pdos":
                 result = convert.import_cp2k_pdos(

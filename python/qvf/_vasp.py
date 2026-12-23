@@ -68,7 +68,8 @@ def _cartesian(fractional, lattice):
     return [sum(fractional[i] * lattice[i][j] for i in range(3)) for j in range(3)]
 
 
-def _write_run(writer, label, symbols, frames, *, pbc, frozen=(), kind=None, timestep_fs=None):
+def _write_run(writer, label, symbols, frames, *, pbc, frozen=(), kind=None, timestep_fs=None,
+               extra=None):
     """Write the last frame as the structure with its energy, forces and
     stress, and all frames as a trajectory when there are several. A frame is
     a dict of ``lattice`` (rows, angstrom, or None), ``positions`` (angstrom),
@@ -107,6 +108,7 @@ def _write_run(writer, label, symbols, frames, *, pbc, frozen=(), kind=None, tim
             metadata["timestep_fs"] = timestep_fs
         if all(f["energy"] is not None for f in frames):
             metadata["energies"] = [f["energy"] / HARTREE_IN_EV for f in frames]
+        metadata.update(extra or {})
         writer.add_json("trajectory", "metadata", metadata)
         _binary(writer, "trajectory", "coords",
                 (v for f in frames for x in f["positions"] for v in x), [len(frames), n, 3])

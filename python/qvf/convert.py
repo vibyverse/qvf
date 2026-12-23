@@ -29,7 +29,8 @@ __all__ = ["import_xyz", "export_xyz", "import_cube", "export_cube", "import_xsf
            "import_aims", "export_aims", "import_fchk", "export_fchk",
            "import_locpot", "import_elfcar", "import_outcar", "import_vasprun",
            "import_cp2k_cube", "import_cp2k_xyz", "import_cp2k_out",
-           "import_cp2k_pdos", "import_cp2k_bs", "import_cp2k_inp"]
+           "import_cp2k_pdos", "import_cp2k_bs", "import_cp2k_inp", "import_cp2k_dcd",
+           "import_cp2k_wfn"]
 _MAX_TEXT = 64 * 1024 * 1024
 _MAX_VALUES = 5_000_000
 _SCALAR_KINDS = {"volume." + name for name in (
@@ -209,31 +210,70 @@ def import_cp2k_cube(source, destination, *, kind="volume.generic", periodic=Tru
     return convert(source, destination, kind=kind, periodic=periodic)
 
 
-def import_cp2k_xyz(source, destination, *, cell=None, cell_format=None, energies=None):
+def import_cp2k_xyz(source, destination, *, cell=None, cell_format=None, energies=None,
+                    log=None, forces=None, velocities=None):
     """Import a CP2K XMOL trajectory (``*-pos-1.xyz``) with its energies.
 
     Positions are angstrom (the default UNIT) and the comment-line energy is
     hartree; a time is fs. The file has no cell: ``cell`` names the run's
-    output log (``cell_format`` ``cp2k-out``) or input (``cp2k-inp``), whose
-    fixed cell then applies to every frame. ``energies`` names the MD energy
-    file (``-1.ener``), which adds each frame's temperature. See
-    docs/converters.md.
+    output log (``cell_format`` ``cp2k-out``) or input (``cp2k-inp``) for one
+    fixed cell, or its cell file (``cp2k-cell``, ``-1.cell``) for a cell per
+    frame. ``energies`` names the MD energy file (``-1.ener``), for
+    temperatures; ``log`` the output log, for the version, the forces of each
+    frame, the last frame's charges, MD settings and the convergence of an
+    optimization; ``forces`` and ``velocities`` the ``-frc-1.xyz`` and
+    ``-vel-1.xyz`` files. See docs/converters.md.
     """
     from ._cp2k import import_cp2k_xyz as convert
     return convert(source, destination, cell=cell, cell_format=cell_format,
-                   energies=energies)
+                   energies=energies, log=log, forces=forces, velocities=velocities)
 
 
-def import_cp2k_out(source, destination, *, embed_source=False):
+def import_cp2k_dcd(source, destination, *, structure, structure_format, aligned_cell=False,
+                    cell=None, cell_format=None, energies=None, log=None, forces=None,
+                    velocities=None):
+    """Import a CP2K DCD trajectory (``*-pos-1.dcd``).
+
+    The file names no elements: ``structure`` (of ``structure_format``
+    ``cp2k-inp``, ``cp2k-out``, ``cp2k-xyz``, ``cp2k-cube`` or ``qvf``) gives
+    them and the periodicity. ``aligned_cell`` is for FORMAT DCD_ALIGNED_CELL.
+    The other options are those of :func:`import_cp2k_xyz`. See
+    docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_dcd as convert
+    return convert(source, destination, structure=structure,
+                   structure_format=structure_format, aligned_cell=aligned_cell, cell=cell,
+                   cell_format=cell_format, energies=energies, log=log, forces=forces,
+                   velocities=velocities)
+
+
+def import_cp2k_out(source, destination, *, structure=None, structure_format=None,
+                    embed_source=False):
     """Import a CP2K output log: geometry, cell and the results it prints.
 
     For RUN_TYPE ENERGY and ENERGY_FORCE: total energy, forces, stress,
     Mulliken and Hirshfeld charges and, without a periodic cell, the dipole.
-    For VIBRATIONAL_ANALYSIS: the normal modes. Other run types give the
-    input geometry. See docs/converters.md.
+    For VIBRATIONAL_ANALYSIS: the normal modes with their IR and Raman
+    intensities. Other run types give the input geometry; import their
+    trajectory with this log. A log at PRINT_LEVEL LOW has no coordinates:
+    ``structure`` names a geometry source for it, such as the input
+    (``cp2k-inp``). See docs/converters.md.
     """
     from ._cp2k import import_cp2k_out as convert
-    return convert(source, destination, embed_source=embed_source)
+    return convert(source, destination, structure=structure,
+                   structure_format=structure_format, embed_source=embed_source)
+
+
+def import_cp2k_wfn(source, destination, *, input_file, basis_files=None):
+    """Import the orbitals of a CP2K wavefunction restart file (``-RESTART.wfn``).
+
+    The file holds coefficients, energies and occupations only. ``input_file``
+    is the run's input, or its ``-1.restart`` file when the atoms moved, and
+    ``basis_files`` the basis set libraries it names (default: looked up
+    beside the input and in ``$CP2K_DATA_DIR``). See docs/converters.md.
+    """
+    from ._cp2k import import_cp2k_wfn as convert
+    return convert(source, destination, input_file=input_file, basis_files=basis_files)
 
 
 def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=None,
@@ -248,8 +288,8 @@ def import_cp2k_pdos(sources, destination, *, structure=None, structure_format=N
     on a grid of spacing ``step`` (default a fifth of the width). With
     ``states`` (the default) the states are also stored as written, in a
     ``bands`` section with one k-point. ``structure`` names a geometry source
-    of ``structure_format`` ``cp2k-cube``, ``cp2k-xyz``, ``cp2k-out`` or
-    ``qvf``; without it the archive has no structure. See docs/converters.md.
+    of ``structure_format`` ``cp2k-cube``, ``cp2k-xyz``, ``cp2k-out``,
+    ``cp2k-inp`` or ``qvf``; without it the archive has no structure. See docs/converters.md.
     """
     from ._cp2k import import_cp2k_pdos as convert
     return convert(sources, destination, structure=structure,

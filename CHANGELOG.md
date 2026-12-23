@@ -17,8 +17,14 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   of a non-periodic run and the normal modes of a vibrational analysis.
   New `cp2k-bs` (band structures with labels, segments, both spins and the
   log's Fermi level) and `cp2k-inp` (geometry of inputs and restart files);
-  `cp2k-xyz` takes the run's cell (`--cell`) and MD temperatures
-  (`--energies`). Tested on real CP2K 2026.2 output.
+  `cp2k-xyz` takes the run's other files: a cell per frame for variable-cell
+  runs, MD temperatures, forces, velocities and the output log, which adds the
+  forces, charges and convergence of every optimization or MD step in both the
+  old and the 2025 layout. `cp2k-out` stores IR intensities and Raman
+  activities and takes the geometry of a `PRINT_LEVEL LOW` log from the input.
+  New `cp2k-dcd` (DCD trajectories) and `cp2k-wfn` (orbitals of `.wfn` restart
+  files with the basis set library). Tested on real CP2K 2024.1 and 2026.2
+  output.
 
 ## [0.12.2] - 2026-12-19
 

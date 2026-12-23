@@ -1196,11 +1196,16 @@ guidance of spec § 5.8 before passing such an archive on.
 ```bash
 qvf convert run-ELECTRON_DENSITY-1_0.cube --from cp2k-cube --to qvf -o density.qvf --kind volume.density
 qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o trajectory.qvf
-qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o md.qvf --cell run.out --cell-from cp2k-out \
-    --energies run-1.ener
+qvf convert run-pos-1.xyz --from cp2k-xyz --to qvf -o npt.qvf --log run.out \
+    --cell run-1.cell --cell-from cp2k-cell --energies run-1.ener \
+    --forces run-frc-1.xyz --velocities run-vel-1.xyz
+qvf convert run-pos-1.dcd --from cp2k-dcd --to qvf -o md.qvf --structure run.inp \
+    --structure-from cp2k-inp --log run.out
 qvf convert run.out --from cp2k-out --to qvf -o run.qvf
 qvf convert run.bs --from cp2k-bs --to qvf -o bands.qvf --structure run.out --structure-from cp2k-out
 qvf convert run.inp --from cp2k-inp --to qvf -o structure.qvf
+qvf convert run-RESTART.wfn --from cp2k-wfn --to qvf -o orbitals.qvf --input-file run.inp \
+    --basis-file BASIS_MOLOPT
 ```
 
 Import only, written from the CP2K manual (print keys E_DENSITY_CUBE,
@@ -1211,13 +1216,17 @@ optimization and an MD trajectory, and a density cube written with a stride
 (`python/tests/fixtures/cp2k/cp2k-2024.1`), and on real output of CP2K
 2026.2: single points with stress and populations (restricted and
 unrestricted), a vibrational analysis, band structures, an MD run with its
-energy file, an optimization with its restart file, and two silicon cells
-that fix the sign of the printed stress
-(`python/tests/fixtures/cp2k/cp2k-2026.2`). Other versions and print levels
-are not covered, and the layout of the output log is not specified by the
+energy file, an optimization with its restart file, a variable-cell run in
+XMOL, DCD and aligned DCD format, IR and Raman intensities, wavefunction
+restart files, and two silicon cells that fix the sign of the printed stress
+(`python/tests/fixtures/cp2k/cp2k-2026.2`). The same inputs were also run
+with CP2K 2024.1 and at `PRINT_LEVEL` LOW, MEDIUM, HIGH and DEBUG (2026.2) or
+LOW, MEDIUM and HIGH (2024.1), and convert alike. Other versions are not
+covered, and the layout of the output log is not specified by the
 manual: check a conversion against the numbers in its files. A log written
-at `PRINT_LEVEL LOW` prints no coordinates; it is refused with that reason,
-and the run's `*-pos-1.xyz` trajectory is the file to convert.
+at `PRINT_LEVEL LOW` prints no coordinates; it needs a geometry source
+(`--structure run.inp --structure-from cp2k-inp`), or convert the run's
+`*-pos-1.xyz` trajectory with the log as `--log`.
 
 **Cube.** A CP2K cube samples the whole cell without a repeated end plane,
 also when written with STRIDE, so the cell is each voxel vector times its
@@ -1246,15 +1255,47 @@ key; the file does not state it), E as hartree and the time as fs.
 | `E` | `trajectory` energies and the root `energies.total` of the last frame, hartree |
 | `time` | `trajectory.times` (fs) and kind `md` |
 
-The file has no cell, so the frames are non-periodic (`cell_omitted`) unless
-`cell` / `--cell` names the run's output log (`cp2k-out`) or input
-(`cp2k-inp`): its cell and periodicity then apply to every frame, after the
-atoms are checked to be the trajectory's. A variable-cell run (NPT, cell
-optimization) is not covered. `energies` / `--energies` names an MD run's
-energy file (`<project>-1.ener`, MOTION/MD/PRINT/ENERGY): each frame's time
-and potential energy must agree with the trajectory, and its temperature (K)
-is stored as `trajectory.temperatures`; the kinetic and conserved energies
-are not stored. Step numbers are in the report only.
+The file has no cell, so without further files the frames are non-periodic
+(`cell_omitted`). The run's other files add what they hold:
+
+| Option | File | Adds |
+|---|---|---|
+| `--cell`, `--cell-from cp2k-cell` | `<project>-1.cell` (MOTION/PRINT/CELL) | each frame's own cell, by step (`trajectory.lattice`) |
+| `--cell`, `--cell-from cp2k-out` or `cp2k-inp` | log, input or restart file | one fixed cell; refused for CELL_OPT and NPT runs, whose cell changes |
+| `--log` | output log | below |
+| `--energies` | `<project>-1.ener` (MD) | `temperatures` (K), after each frame's time and potential energy are checked |
+| `--forces` | `<project>-frc-1.xyz` | `gradient` of every frame (−F; file in hartree/bohr) |
+| `--velocities` | `<project>-vel-1.xyz` | `velocities` (Å/fs; file in bohr per atomic time unit) |
+
+A cell file states no periodicity: it is taken from the log, else as
+periodic on all three axes. **The log** (`--log`) of the same run gives the
+CP2K version; the kind (`optimization` or `md`), ensemble and time step; the
+fixed cell of a GEO_OPT, NVE or NVT run; the temperatures when there is no
+energy file; and, for an optimization, the convergence values of each step as
+`x_cp2k_optimization` in the trajectory metadata: `steps`, `max_step` and
+`rms_step` (bohr), `max_gradient` and `rms_gradient` (hartree/bohr),
+`pressure_bar` for a cell optimization, their `_limit`s and `completed`. Both
+layouts are read, `OPT| Maximum gradient` (CP2K 2025 on) and
+` Max. gradient =` (to 2024). Each frame is matched to the energy evaluation
+that printed its total energy (10⁻⁹ hartree, in file order; a line search
+evaluates more geometries than the trajectory keeps). Forces printed at every
+step then become the trajectory's gradient, and the populations of the last
+frame `atom_properties`. When a frame has no match, `log_frames_unmatched`
+says so and none of that is stored. Kinetic and conserved energies are not
+stored. Step numbers are in the report only.
+
+**DCD trajectory.** `cp2k-dcd` reads FORMAT DCD and DCD_ALIGNED_CELL: single
+precision positions (Å) and per frame a, b, c, α, β, γ. The file names no
+elements, so `--structure` (usually the input) is required and also gives the
+periodicity. It has no energies; `--log` or `--energies` add them, and the
+options above apply. A right-angled cell lies along the axes. For another
+cell the file does not state its orientation: positions of FORMAT DCD are in
+the run's own axes, so the cell comes from the structure when it is constant
+and from `--cell run-1.cell --cell-from cp2k-cell` when it changes, after the
+lengths and angles are compared. `--aligned-cell` declares FORMAT
+DCD_ALIGNED_CELL, which rotates every frame to a along x and b in the xy
+plane; the log's forces are not rotated and are left out. The file does not
+say which of the two formats it has.
 
 **Output log.** The importer reads these lines and nothing else:
 
@@ -1292,18 +1333,27 @@ mdyn/Å). The displacements are stored as the log prints them, to two
 decimals and with no declared convention; `MOLDEN_VIB` writes the same modes
 with six decimals. They belong to the input geometry, which is the
 structure, and the energy is that of `Minimum Structure - Energy and Forces`.
-IR and Raman intensities are not stored (`mode_values_not_stored`). For an optimization or
+IR intensities (`IR int (KM/Mole)`) and Raman activities (`Raman
+(A^4/amu)`) are stored as `ir_intensities` and `raman_activities`. Their units
+were checked on CP2K 2026.2: water's IR values (70.3, 19.5, 96.6 km/mol)
+follow from the finite-difference dipoles in the same log with 42.2561 km/mol
+per (D/Å)²/amu, and H₂'s Raman activity from its polarizabilities as
+45a′² + 7γ′². In a periodic cell the IR values need the Berry-phase dipole
+(`&MOMENTS` `PERIODIC T`): with `PERIODIC F` an atom near the cell boundary
+makes the dipole jump and the intensity meaningless, which the log does not
+reveal, so the report marks them (`intensities_of_a_periodic_cell`). A value
+too large for the format prints as asterisks and leaves that list out;
+depolarization ratios are not stored (`mode_values_not_stored`). For an optimization or
 molecular dynamics the log does not print the geometry its energies belong
 to, so only the input geometry is stored (`results_omitted_run_type`);
-convert the trajectory file for the steps. A cell without a
+convert the trajectory with this log as `--log` for the steps. A cell without a
 `CELL| Periodicity` line is reported (`cell_angstrom`) but not stored, and
 the structure is then non-periodic. A total energy in another unit, or
 coordinates not in Å, refuse the import.
 
-Not converted: optimization and molecular-dynamics step data, Löwdin
-populations and SCF details; `blocks_not_converted` names those the file
-contains. DCD and extended-XYZ trajectories are not read by `cp2k-xyz`
-(extended XYZ imports with `--from extxyz`).
+Not converted: Löwdin populations (`blocks_not_converted`) and SCF details.
+Extended-XYZ trajectories are not read by `cp2k-xyz`; they import with
+`--from extxyz`.
 
 **Band structure.** `cp2k-bs` reads the file of
 FORCE_EVAL/DFT/PRINT/BAND_STRUCTURE: per k-point set a `# Set N: S special
@@ -1320,6 +1370,22 @@ structure, and a `cp2k-out` log also gives its last `Fermi energy:` line
 (hartree) as `kpath.fermi`. Sets with different band counts or spins, a
 missing heading and a point count other than the announced one refuse the
 import.
+
+**Wavefunction restart.** `cp2k-wfn` reads `<project>-RESTART.wfn`, the
+binary file CP2K restarts its orbitals from (`write_mo_set_low` in CP2K's
+`src/qs_mo_io.F`): the shells of each atom, and per spin the orbital
+energies, occupations and coefficients over spherical functions in the order
+atom, set, shell, m = −l…l, which is QVF's. It holds neither geometry nor
+basis functions. `--input-file` names the run's input, or its `-1.restart`
+file when the atoms moved; `--basis-file` the basis set library (repeat it for
+several), by default the `BASIS_SET_FILE_NAME` of the input beside it or in
+`$CP2K_DATA_DIR`. The library's shells must be those the file was written
+with. The archive has `wavefunction.gto` with the contractions normalized;
+for a periodic cell these are Γ-point orbitals over lattice-summed functions
+(spec § 5.3). A potential named `…-qN` gives each atom's core count (`ecp`).
+The coefficients agree with CP2K's own Molden export of the same runs to
+2 × 10⁻⁶, up to the sign of each orbital. K-point (`.kp`) and RTP restart
+files, ghost atoms and inline `&BASIS` sections are refused.
 
 **Input and restart files.** `cp2k-inp` reads the geometry of a CP2K input or
 of a `-1.restart` file, which has the same syntax: the `&COORD` and `&CELL`
