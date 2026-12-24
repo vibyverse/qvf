@@ -33,6 +33,25 @@ def test_fist_rows(tmp_path, kind):
     assert result["energy_hartree"] == -0.5
 
 
+@pytest.mark.parametrize(("label", "mass"), [("HO", 1.008), ("CA", 12.011), ("H", 0)])
+def test_fist_rejects_kind_mass_mismatch(tmp_path, label, mass):
+    with pytest.raises(ValueError, match="FIST.*mass"):
+        convert(tmp_path, "FIST", f" 1 1 {label} 0 0 0 0 {mass}", "")
+
+
+@pytest.mark.parametrize(
+    ("label", "mass"), [("Ho", 164.93), ("CA", 40.078), ("_QM_H", 2.014)]
+)
+def test_fist_accepts_element_and_isotope_masses(tmp_path, label, mass):
+    result = convert(
+        tmp_path,
+        "FIST",
+        f" 1 1 {label} 0 0 0 0 {mass}",
+        " ENERGY| Total FORCE_EVAL ( FIST ) energy [hartree] -0.5",
+    )
+    assert result["energy_hartree"] == -0.5
+
+
 def test_reject_out_of_order_fist(tmp_path):
     with pytest.raises(ValueError, match="ordered atom indices"):
         convert(tmp_path, "FIST", " 2 1 O 0.1 0.2 0.3 0.0 16.0", "")
@@ -48,6 +67,7 @@ def test_sirius_keeps_total_energy(tmp_path):
  ENERGY| Total FORCE_EVAL ( SIRIUS ) free energy [hartree] -4.3""",
     )
     assert result["energy_hartree"] == -4.25
+    assert result["blocks_not_converted"] == ["SIRIUS free energy", "SIRIUS gap"]
 
 
 def test_do_not_silently_truncate_fist(tmp_path):

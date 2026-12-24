@@ -2,11 +2,15 @@
 
 The cp2k-out converter reads FIST coordinate blocks with element labels, including the optional _QM_
 prefix and the unused effective-charge placeholder. Atom numbers must run consecutively from one.
-Force-field labels whose element cannot be established are outside this mapping. Inspect the element
-assignments before using a model with custom kind names.
+The last column must give a positive mass within 2.1 u or 10% of the element's reference mass,
+whichever tolerance is larger. This allows common isotope substitutions including deuterium and
+rejects labels such as CA with a carbon mass. The reference is the [CIAAW abridged atomic
+weight](https://ciaaw.org/abridged-atomic-weights.htm) or, where unavailable, a [long-lived
+isotope's mass number](https://ciaaw.org/radioactive-elements.htm). This check cannot disambiguate
+similar masses. Inspect custom kind assignments before using them.
 
 For PWDFT/SIRIUS, the converter accepts the module's slash-separated header and reads the total
-FORCE_EVAL energy. Gap and free-energy rows are separate observables and are skipped. The importer
+FORCE_EVAL energy. Gap and free-energy rows are separate observables and appear in `blocks_not_converted`. The importer
 keeps the existing rules for supported atomic units and coordinate units. The small synthetic
 examples in python/tests/test_cp2k_layouts.py illustrate the layouts.
 

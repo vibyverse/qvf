@@ -15,6 +15,9 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   were lost before), the stress tensor (pressure sign, any printed unit),
   Mulliken and Hirshfeld charges with the Mulliken spin moments, the dipole
   of a non-periodic run and the normal modes of a vibrational analysis.
+  The Python importer also reads FIST and PWDFT/SIRIUS coordinates,
+  checks FIST kind masses and reports omitted SIRIUS observables and
+  QM/MM subsystem properties (#54).
   New `cp2k-bs` (band structures with labels, segments, both spins and the
   log's Fermi level) and `cp2k-inp` (geometry of inputs and restart files);
   `cp2k-xyz` takes the run's other files: a cell per frame for variable-cell

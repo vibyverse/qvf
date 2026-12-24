@@ -528,9 +528,28 @@ _ENERGY = re.compile(
     rf"(?:\(a\.u\.\)|\[a\.u\.\]|\[hartree\])\s*:?\s+({_FLOAT})\s*")
 _CELL = re.compile(rf"\s*CELL\|\s+Vector ([abc]) \[angstrom\]:\s+({_FLOAT})\s+({_FLOAT})\s+"
                    rf"({_FLOAT})\s+\|[abc]\|\s*=\s*{_FLOAT}\s*")
+# CIAAW abridged weights, or a long-lived isotope's mass number where no
+# standard weight is defined. Only a plausibility check, never an assignment.
+# https://ciaaw.org/abridged-atomic-weights.htm
+# https://ciaaw.org/radioactive-elements.htm
+_FIST_MASS = dict(zip(_ELEMENT_SYMBOLS[1:], (
+    1.008, 4.0026, 6.94, 9.0122, 10.81, 12.011, 14.007, 15.999, 18.998, 20.18,  # H to Ne
+    22.99, 24.305, 26.982, 28.085, 30.974, 32.06, 35.45, 39.95, 39.098, 40.078,  # Na to Ca
+    44.956, 47.867, 50.942, 51.996, 54.938, 55.845, 58.933, 58.693, 63.546, 65.38,  # Sc to Zn
+    69.723, 72.63, 74.922, 78.971, 79.904, 83.798, 85.468, 87.62, 88.906, 91.222,  # Ga to Zr
+    92.906, 95.95, 97, 101.07, 102.91, 106.42, 107.87, 112.41, 114.82, 118.71,  # Nb to Sn
+    121.76, 127.6, 126.9, 131.29, 132.91, 137.33, 138.91, 140.12, 140.91, 144.24,  # Sb to Nd
+    145, 150.36, 151.96, 157.25, 158.93, 162.5, 164.93, 167.26, 168.93, 173.05,  # Pm to Yb
+    174.97, 178.49, 180.95, 183.84, 186.21, 190.23, 192.22, 195.08, 196.97, 200.59,  # Lu to Hg
+    204.38, 207.2, 208.98, 209, 210, 222, 223, 226, 227, 232.04,  # Tl to Th
+    231.04, 238.03, 237, 244, 243, 247, 247, 251, 252, 257,  # Pa to Fm
+    258, 259, 262, 267, 268, 267, 270, 269, 276, 281,  # Md to Ds
+    282, 285, 285, 289, 286, 291, 294, 295,  # Rg to Og
+)))
+
 # EIP and NNP print eight asterisks for the unused effective charge.
 _FIST_ATOM = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+(?:_QM_)?([A-Za-z]{{1,2}})\s+({_FLOAT})\s+"
-                        rf"({_FLOAT})\s+({_FLOAT})\s+(?:{_FLOAT}|\*{{8}})\s+{_FLOAT}\s*")
+                        rf"({_FLOAT})\s+({_FLOAT})\s+(?:{_FLOAT}|\*{{8}})\s+({_FLOAT})\s*")
 _ATOM = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+([A-Za-z]{{1,2}})\s+([0-9]+)\s+({_FLOAT})\s+"
                    rf"({_FLOAT})\s+({_FLOAT})\s+{_FLOAT}\s+{_FLOAT}\s*")
 _FORCE = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+([A-Za-z]{{1,2}})\s+({_FLOAT})\s+({_FLOAT})\s+"
@@ -719,6 +738,12 @@ def _read_log(lines):
                     if fist:
                         if symbol not in _ELEMENT_SYMBOLS[1:] or int(row.group(1)) != len(atoms) + 1:
                             raise ValueError("CP2K FIST requires element names and ordered atom indices")
+                        # FIST prints a kind name. A label such as CA may mean carbon.
+                        mass = _number(row.group(7))
+                        expected = _FIST_MASS[symbol]
+                        if mass <= 0 or abs(mass - expected) > max(2.1, 0.1 * expected):
+                            raise ValueError(f"CP2K FIST kind {row.group(3)!r} has mass {mass} u, "
+                                             f"incompatible with {symbol} ({expected} u)")
                         atoms.append((symbol, [_number(row.group(k)) for k in (4, 5, 6)]))
                         continue
                     number = int(row.group(4))
@@ -727,9 +752,9 @@ def _read_log(lines):
                         raise ValueError("CP2K atomic coordinates need an element symbol "
                                          "that agrees with its atomic number")
                     atoms.append((symbol, [_number(row.group(k)) for k in (5, 6, 7)]))
-        elif re.match(r"ENERGY\|\s+Total FORCE_EVAL \(\s*SIRIUS\s*\) (?:gap|free energy)\s+\[", text):
-            # Neither a band gap nor a finite-temperature free energy is the total energy.
-            continue
+        elif (observable := re.match(
+                r"ENERGY\|\s+Total FORCE_EVAL \(\s*SIRIUS\s*\) (gap|free energy)\s+\[", text)):
+            unread.add(f"SIRIUS {observable.group(1)}")
         elif text.startswith("ENERGY| Total FORCE_EVAL"):
             match = _ENERGY.fullmatch(line)
             if not match:
