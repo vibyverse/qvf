@@ -9,6 +9,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-24
+
 ### Added
 
 - Optional two-component Pauli spinors for a scalar Bloch reference in
