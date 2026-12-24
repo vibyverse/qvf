@@ -80,6 +80,9 @@ _XYZ_COMMENT = re.compile(
     rf"\s*i\s*=\s*([0-9]+)\s*,(?:\s*time\s*=\s*({_FLOAT})\s*,)?\s*E\s*=\s*({_FLOAT})\s*")
 
 
+# Three decimals in a CP2K cell time can round by 0.0005 fs. Leave
+# headroom for the difference from a DCD step times its binary time step.
+_TIME_TOLERANCE_FS = 6e-4
 _ENER_HEAD = re.compile(r"#\s*Step Nr\.\s+Time\[fs\]\s+Kin\.\[a\.u\.\]\s+Temp\[K\]\s+"
                         r"Pot\.\[a\.u\.\]\s+Cons Qty\[a\.u\.\]\s+UsedTime\[s\]\s*")
 _CELL_SOURCES = ("cp2k-out", "cp2k-inp", "cp2k-cell")
@@ -119,8 +122,16 @@ def _cell_rows(path):
         tokens = line.split()
         if len(tokens) != 12 or not tokens[0].isdigit():
             raise ValueError("CP2K cell file row needs a step and eleven numbers")
-        v = [_number(t) for t in tokens[2:11]]
-        rows[int(tokens[0])] = [v[0:3], v[3:6], v[6:9]]
+        step = int(tokens[0])
+        if step in rows:
+            raise ValueError(f"duplicate CP2K cell row for step {step}")
+        time, *v, volume = [_number(t) for t in tokens[1:]]
+        a, b, c = v[0:3], v[3:6], v[6:9]
+        det = (a[0] * (b[1]*c[2] - b[2]*c[1]) - a[1] * (b[0]*c[2] - b[2]*c[0])
+               + a[2] * (b[0]*c[1] - b[1]*c[0]))
+        if volume <= 0 or det == 0 or not math.isclose(abs(det), volume, rel_tol=1e-8):
+            raise ValueError(f"inconsistent CP2K cell volume at step {step}")
+        rows[step] = time, [a, b, c]
     return rows
 
 
@@ -234,7 +245,11 @@ def _import_trajectory(destination, report, scope, *, symbols, positions, steps,
             missing = [step for step in steps if step not in rows]
             if missing:
                 raise ValueError(f"the CP2K cell file has no row for step {missing[0]}")
-            given = [rows[step] for step in steps]
+            if times is not None:
+                for step, time in zip(steps, times):
+                    if abs(rows[step][0] - time) > _TIME_TOLERANCE_FS:
+                        raise ValueError(f"CP2K cell time disagrees with trajectory at step {step}")
+            given = [rows[step][1] for step in steps]
             if lattices is not None:
                 _check_cells(lattices, given)
             lattices = given
@@ -271,7 +286,7 @@ def _import_trajectory(destination, report, scope, *, symbols, positions, steps,
             hartree = [rows[step][3] for step in steps]
         for step, time, energy in zip(steps, times, hartree):
             row = rows[step]
-            if abs(row[0] - time) > 5e-4 or abs(row[3] - energy) > 1e-8 * max(1.0, abs(energy)):
+            if abs(row[0] - time) > _TIME_TOLERANCE_FS or abs(row[3] - energy) > 1e-8 * max(1.0, abs(energy)):
                 raise ValueError(f"the MD energy file disagrees with the trajectory at step "
                                  f"{step} (time or potential energy)")
         temperatures = [rows[step][2] for step in steps]
