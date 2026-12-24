@@ -36,6 +36,10 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Changed
 
+- The specification no longer tells converters to write ORCA's `mag_DSO` and
+  `mag_PSO` as the tensors `explicit` and `response` of `properties.magnetic`:
+  a real ORCA 7.0.0 file holds one number per principal value (#47). No field
+  or validation rule changed.
 - The Rust crate uses sha2 0.11 and now needs Rust 1.88 or newer (was 1.74).
   The JavaScript package is built with TypeScript 7.1.
 

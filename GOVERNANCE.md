@@ -340,6 +340,13 @@ entry: a `symmetrized` tensor is symmetric; each pair sums to `tensor`;
   holds, and the gauge-origin statement. No ORCA 7.0.0 magnetizability file
   has been seen; the mapping is from the request (the manual), and the sum
   rule is the definition of a split. A converter checks it on real files.
+  **Corrected on 2026-12-24** from a real ORCA 7.0.0 run (water, PBE/def2-SVP,
+  #47): `mag_DSO` and `mag_PSO` are 1 × 3 contributions to the principal
+  values, not tensors, and sum to `mag_Tot`; the columns of `orientation` are
+  the principal axes; no unit string is written; the output states GIAO. They
+  therefore do not fill `explicit` and `response`, and the specification no
+  longer says so. Only this sentence changed: no field, rule or finding code
+  did.
 * *Raw or symmetric (open question 3): either, stated.* `tensor_form` says
   which the payload holds, and only a `symmetrized` tensor must be
   symmetric (an error rather than the warning the request suggested,

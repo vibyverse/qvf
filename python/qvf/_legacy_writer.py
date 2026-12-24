@@ -4150,7 +4150,8 @@ class QvfWriter:
         ``"igauge"``, ``"csgt"`` or an ``x_`` name. The optional parts are a
         pair named by what was computed: ``diamagnetic`` and ``paramagnetic``
         (not with ``"giao"``), or ``explicit`` and ``response`` (the GIAO
-        terms ORCA calls mag_DSO and mag_PSO); a pair sums to ``tensor``.
+        terms; ORCA 7.0.0 prints them per principal value only, which is not
+        this pair); a pair sums to ``tensor``.
         ``isotropic`` defaults to one third of the trace. Nothing is
         converted. Raises ``ValueError`` before anything is written when a
         rule of spec § 5.13 is broken. ``structure_ref`` names the structure

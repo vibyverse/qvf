@@ -4480,9 +4480,15 @@ gauge-including atomic orbitals the total is origin-independent but the
 split is not the dia/para split: such a calculation reports the explicit
 second-order term and the first-order response term, and those are `explicit`
 and `response`. A producer **MUST NOT** relabel one split as the other; the
-schema refuses `diamagnetic` with gauge `giao`. ORCA's property file names
-the GIAO terms `mag_DSO` (explicit) and `mag_PSO` (response); a converter
-writes them as `explicit` and `response`.
+schema refuses `diamagnetic` with gauge `giao`.
+
+Both pairs are 3 × 3 tensors. ORCA 7.0.0 prints the two GIAO terms only as
+contributions to the principal values: `mag_DSO` (explicit) and `mag_PSO`
+(response) hold one number for each principal value, and they sum to
+`mag_Tot`. A converter **MUST NOT** write these as `explicit` and `response`,
+nor build tensors from them, because the terms' own off-diagonal elements in
+the principal axes are not known. It leaves the pair out and may keep the
+numbers under an `x_` key.
 
 A validator checks (§ 6) that a `symmetrized` tensor is symmetric within
 1e-6 of its largest absolute entry, that the two members of a pair sum to
