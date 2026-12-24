@@ -528,6 +528,9 @@ _ENERGY = re.compile(
     rf"(?:\(a\.u\.\)|\[a\.u\.\]|\[hartree\])\s*:?\s+({_FLOAT})\s*")
 _CELL = re.compile(rf"\s*CELL\|\s+Vector ([abc]) \[angstrom\]:\s+({_FLOAT})\s+({_FLOAT})\s+"
                    rf"({_FLOAT})\s+\|[abc]\|\s*=\s*{_FLOAT}\s*")
+# EIP and NNP print eight asterisks for the unused effective charge.
+_FIST_ATOM = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+(?:_QM_)?([A-Za-z]{{1,2}})\s+({_FLOAT})\s+"
+                        rf"({_FLOAT})\s+({_FLOAT})\s+(?:{_FLOAT}|\*{{8}})\s+{_FLOAT}\s*")
 _ATOM = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+([A-Za-z]{{1,2}})\s+([0-9]+)\s+({_FLOAT})\s+"
                    rf"({_FLOAT})\s+({_FLOAT})\s+{_FLOAT}\s+{_FLOAT}\s*")
 _FORCE = re.compile(rf"\s*([0-9]+)\s+([0-9]+)\s+([A-Za-z]{{1,2}})\s+({_FLOAT})\s+({_FLOAT})\s+"
@@ -589,8 +592,10 @@ def _block(lines, index, pattern, label):
         if match:
             rows.append(match)
         elif rows:
+            if pattern is _FIST_ATOM and re.match(r"\s*\d+\s+", lines[index]):
+                raise ValueError("Malformed CP2K FIST coordinate row")
             break
-        elif lines[index].strip() and not re.match(r"\s*#?\s*Atom\s+Kind\s+Element", lines[index]):
+        elif lines[index].strip() and not re.match(r"\s*#?\s*Atom\s+Kind\s+(?:Element|Name)", lines[index]):
             raise ValueError(f"CP2K {label} block has an unexpected line before its rows")
         index += 1
     return rows, index
@@ -702,20 +707,29 @@ def _read_log(lines):
                 periodicity = text.split()[-1].upper()
                 if periodicity not in _PERIODIC:
                     raise ValueError("CP2K 'CELL| Periodicity' value is not recognised")
-        elif re.match(r"MODULE \w+:\s+ATOMIC COORDINATES IN ", text, re.IGNORECASE):
+        elif re.match(r"MODULE (?:\w+|PWDFT/SIRIUS):\s+ATOMIC COORDINATES IN ", text, re.IGNORECASE):
             if text.split()[-1].lower() != "angstrom":
                 raise ValueError("CP2K atomic coordinates must be printed in angstrom")
-            rows, index = _block(lines, index, _ATOM, "atomic coordinates")
+            fist = text.upper().startswith("MODULE FIST:")
+            rows, index = _block(lines, index, _FIST_ATOM if fist else _ATOM, "atomic coordinates")
             if atoms is None:
                 atoms = []
                 for row in rows:
-                    number = int(row.group(4))
                     symbol = row.group(3).capitalize()
+                    if fist:
+                        if symbol not in _ELEMENT_SYMBOLS[1:] or int(row.group(1)) != len(atoms) + 1:
+                            raise ValueError("CP2K FIST requires element names and ordered atom indices")
+                        atoms.append((symbol, [_number(row.group(k)) for k in (4, 5, 6)]))
+                        continue
+                    number = int(row.group(4))
                     if not 1 <= number < len(_ELEMENT_SYMBOLS) or \
                             _ELEMENT_SYMBOLS[number] != symbol:
                         raise ValueError("CP2K atomic coordinates need an element symbol "
                                          "that agrees with its atomic number")
                     atoms.append((symbol, [_number(row.group(k)) for k in (5, 6, 7)]))
+        elif re.match(r"ENERGY\|\s+Total FORCE_EVAL \(\s*SIRIUS\s*\) (?:gap|free energy)\s+\[", text):
+            # Neither a band gap nor a finite-temperature free energy is the total energy.
+            continue
         elif text.startswith("ENERGY| Total FORCE_EVAL"):
             match = _ENERGY.fullmatch(line)
             if not match:
@@ -824,6 +838,15 @@ def _read_log(lines):
         else:
             if "Loewdin Population Analysis" in text:
                 unread.add("Loewdin populations")
+    # The quantum subsystem may have its own ordering and fewer atoms.
+    # Do not publish subsystem properties as whole-system observables.
+    if "QMMM" in methods:
+        for name, block in (("Mulliken", mulliken), ("Hirshfeld", hirshfeld), ("dipole", dipole)):
+            if block is not None:
+                unread.add(f"QM/MM {name}")
+        mulliken = hirshfeld = dipole = None
+        for evaluation in evaluations:
+            evaluation["mulliken"] = evaluation["hirshfeld"] = None
     settings.pop("step", None)
     return {"version": version, "run_type": run_type, "periodicity": periodicity,
             "atoms": atoms, "forces": forces, "stress": stress, "mulliken": mulliken,
@@ -967,8 +990,9 @@ def import_cp2k_out(source, destination, *, structure=None, structure_format=Non
             "stress_omitted": stress is not None and not (
                 frame["forces"] is not None and results and all(pbc)),
             "atom_properties": sorted(charges),
-            "populations_omitted": (mulliken is not None or hirshfeld is not None)
-            and not charges,
+            "populations_omitted": not charges and (
+                mulliken is not None or hirshfeld is not None
+                or not unread.isdisjoint({"QM/MM Mulliken", "QM/MM Hirshfeld"})),
             "dipole_debye": dipole[3] if dipole_stored else None,
             "dipole_omitted_periodic": dipole is not None and results and any(pbc),
             "modes": len(vibrations["frequencies"]) if vibrations else 0,
