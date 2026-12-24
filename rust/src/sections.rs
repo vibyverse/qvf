@@ -236,7 +236,7 @@ impl Orbitals {
     }
 
     fn rows(&self, n_ao: usize, what: &str) -> Result<usize, WriteError> {
-        if n_ao == 0 || self.coefficients.len() % n_ao != 0 {
+        if n_ao == 0 || !self.coefficients.len().is_multiple_of(n_ao) {
             return invalid(format!("{what}: {} coefficients are not rows of n_ao = {n_ao}", self.coefficients.len()));
         }
         finite(what, &self.coefficients)?;

@@ -203,7 +203,7 @@ impl Editor {
         };
         let zip = reader.zip();
         let start = zip.central_directory_offset();
-        if let Some(e) = zip.entries().iter().find(|e| zip.data_end(e).map_or(true, |end| end > start)) {
+        if let Some(e) = zip.entries().iter().find(|e| zip.data_end(e).is_none_or(|end| end > start)) {
             return invalid(format!("ZIP entry {:?} does not lie before the central directory; refusing to append", e.name));
         }
         let mut root = Map::new();

@@ -285,7 +285,7 @@ pub fn is_known_kind(kind: &str) -> bool {
     };
     !ns.is_empty()
         && ns.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        && name.map_or(true, |n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)))
+        && name.is_none_or(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b)))
 }
 
 /// A streaming QVF writer.

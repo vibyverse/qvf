@@ -160,7 +160,7 @@ fn read_directory_location(view: &View, length: usize, eocd: usize) -> Result<Di
     if saturated && has_locator {
         let locator = locator.unwrap_or(0);
         let record = to_usize(view.u64(locator + 8)?, "the ZIP64 end record offset")?;
-        if record.checked_add(56).map_or(true, |end| end > length) || view.u32(record)? != SIG_EOCD64 {
+        if record.checked_add(56).is_none_or(|end| end > length) || view.u32(record)? != SIG_EOCD64 {
             return Err(unreadable("invalid ZIP64 end-of-central-directory record"));
         }
         if view.u32(locator + 4)? != 0 || view.u32(locator + 16)? != 1 {
@@ -477,7 +477,7 @@ impl ZipArchive {
         let bytes = &self.bytes;
         let view = View(bytes);
         let offset = usize::try_from(entry.local_offset).unwrap_or(usize::MAX);
-        if offset.checked_add(LOCAL_HEADER_SIZE).map_or(true, |end| end > bytes.len()) {
+        if offset.checked_add(LOCAL_HEADER_SIZE).is_none_or(|end| end > bytes.len()) {
             return Err(unreadable(format!("ZIP entry {label}: truncated local header")));
         }
         if view.u32(offset)? != SIG_LOCAL {

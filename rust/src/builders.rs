@@ -160,7 +160,7 @@ impl Trajectory {
     /// Number of frames (0 when `coords` does not fill whole frames).
     pub fn n_frames(&self) -> usize {
         let per = 3 * self.n_atoms();
-        if per == 0 || self.coords.len() % per != 0 {
+        if per == 0 || !self.coords.len().is_multiple_of(per) {
             0
         } else {
             self.coords.len() / per
@@ -209,7 +209,7 @@ impl Trajectory {
         if let Some(s) = self.symbols.iter().find(|s| s.is_empty() || s.chars().count() > 3) {
             return invalid(format!("{what}: {s:?} is not an element symbol"));
         }
-        if self.coords.len() % (3 * n_atoms) != 0 {
+        if !self.coords.len().is_multiple_of(3 * n_atoms) {
             return invalid(format!("{what}: {} coords are not [n_frames, {n_atoms}, 3]", self.coords.len()));
         }
         let n_frames = self.n_frames();

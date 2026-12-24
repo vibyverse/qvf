@@ -331,7 +331,9 @@ fn float64_values(bytes: Option<&Vec<u8>>, member: Option<&Value>) -> Option<Vec
     }
     Some(
         bytes
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|c| {
                 let mut b = [0u8; 8];
                 b.copy_from_slice(c);
