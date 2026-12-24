@@ -1268,7 +1268,9 @@ The file has no cell, so without further files the frames are non-periodic
 | `--velocities` | `<project>-vel-1.xyz` | `velocities` (Å/fs; file in bohr per atomic time unit) |
 
 Each step may occur only once in the cell file. For a timed trajectory the
-cell times must match within 0.0005 fs. The printed volume must agree
+cell and energy times must match the trajectory within 0.0006 fs. This
+allows three-decimal times rounded at a half step of the last digit, even
+when DCD times are computed from the binary time step. The printed volume must agree
 with the absolute determinant of the three cell vectors to a relative
 tolerance of 1e-8. Extra cell steps are allowed.
 

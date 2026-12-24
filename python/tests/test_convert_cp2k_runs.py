@@ -160,6 +160,43 @@ def test_one_cell_is_refused_for_a_run_that_changes_it(tmp_path, source, fmt):
     assert not (tmp_path/'x.qvf').exists()
 
 
+@pytest.mark.parametrize("mismatch", [None, "cell", "ener"])
+def test_dcd_rounded_times(tmp_path, mismatch):
+    # The first CP2K DCD record has a four-byte length prefix. Its time
+    # step is a single precision float at byte 40 in the record.
+    data = bytearray((NEW / "si-npt-dcd-pos-1.dcd").read_bytes())
+    struct.pack_into("<f", data, 4 + 40, 0.0625)
+    dcd = tmp_path / "run.dcd"
+    dcd.write_bytes(data)
+    for suffix in ("cell", "ener"):
+        rows = (NEW / f"si-npt-1.{suffix}").read_text().splitlines()
+        for i in range(1, len(rows)):
+            values = rows[i].split()
+            step = int(values[0])
+            values[1] = f"{step * 0.0625:.3f}"
+            if step == 1 and suffix == mismatch:
+                values[1] = "0.064"
+            rows[i] = " ".join(values)
+        (tmp_path / f"run.{suffix}").write_text("\n".join(rows) + "\n")
+
+    out = tmp_path / "run.qvf"
+    options = {
+        "structure": NEW / "si-npt-dcd.inp",
+        "structure_format": "cp2k-inp",
+        "cell": tmp_path / "run.cell",
+        "cell_format": "cp2k-cell",
+        "energies": tmp_path / "run.ener",
+    }
+    if mismatch:
+        message = "cell time" if mismatch == "cell" else "energy file"
+        with pytest.raises(ValueError, match=message + ".*disagrees.*step 1"):
+            import_cp2k_dcd(dcd, out, **options)
+        assert not out.exists()
+    else:
+        report = import_cp2k_dcd(dcd, out, **options)
+        assert report["frames"] == 5 and run(out)["ok"]
+
+
 def test_dcd_trajectories_are_the_xyz_trajectory(tmp_path):
     """The three runs differ only in FORMAT (XMOL, DCD, DCD_ALIGNED_CELL)."""
     npt(tmp_path)

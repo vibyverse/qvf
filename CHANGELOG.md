@@ -22,6 +22,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   forces, charges and convergence of every optimization or MD step in both the
   old and the 2025 layout. `cp2k-out` stores IR intensities and Raman
   activities and takes the geometry of a `PRINT_LEVEL LOW` log from the input.
+  Cell histories reject duplicate steps and inconsistent volumes and times.
+  Cell and energy time checks allow for three-decimal rounding in fs (#55).
   New `cp2k-dcd` (DCD trajectories) and `cp2k-wfn` (orbitals of `.wfn` restart
   files with the basis set library). Tested on real CP2K 2024.1 and 2026.2
   output.
