@@ -470,15 +470,20 @@ def _dos(node, efermi):
     """Total and projected DOS of a <dos> element, energies relative to E_F."""
     _, outer = _sets(node.find("total"), ["energy", "total", "integrated"], "total DOS")
     spins = [_table(s) for s in outer.findall("set")]
-    if len(spins) not in (1, 2) or not spins[0] or any(
+    if len(spins) not in (1, 2, 4) or not spins[0] or any(
             len(s) != len(spins[0]) or any(len(r) != 3 for r in s) for s in spins):
-        raise ValueError("vasprun.xml total DOS needs one or two spin sets of equal size")
+        raise ValueError("vasprun.xml total DOS needs one, two or four spin sets of equal size")
     grid = [row[0] for row in spins[0]]
     if any(abs(row[0] - e) > 1e-6 for s in spins for row, e in zip(s, grid)):
         raise ValueError("vasprun.xml total DOS spin sets need one energy grid")
+    # A noncollinear run has four sets: the density of states and its x, y and z magnetization.
+    noncollinear = len(spins) == 4
+    magnetization = max(abs(row[1]) for s in spins[1:] for row in s) if noncollinear else None
+    if noncollinear:
+        spins = spins[:1]
     result = {"energies": [e - efermi for e in grid],
               "total": [[row[1] for row in s] for s in spins], "partial": None,
-              "partial_omitted": None}
+              "partial_omitted": None, "magnetization_omitted": magnetization}
     partial = node.find("partial")
     if partial is not None:
         names, outer = _sets(partial, None, "partial DOS")
@@ -487,6 +492,8 @@ def _dos(node, efermi):
         ions = [[_table(s) for s in ion.findall("set")] for ion in outer.findall("set")]
         if not ions or any(len(ion) != len(ions[0]) for ion in ions):
             raise ValueError("vasprun.xml partial DOS needs the same spin sets for every ion")
+        if noncollinear and len(ions[0]) == 4:
+            ions = [ion[:1] for ion in ions]
         if len(ions[0]) != len(spins):
             result["partial_omitted"] = (f"{len(ions[0])} spin sets per ion beside "
                                          f"{len(spins)} of the total DOS")
@@ -527,7 +534,7 @@ def import_vasprun(source, destination, *, embed_source=False):
     n = len(symbols)
     if not n:
         raise ValueError("vasprun.xml requires at least one atom")
-    frames, bands, dos, efermi = [], None, None, None
+    frames, bands, dos, efermi, asymmetry = [], None, None, None, None
     calculations = root.findall("calculation")
     for calculation in calculations:
         structure = calculation.find("structure")
@@ -543,10 +550,13 @@ def import_vasprun(source, destination, *, embed_source=False):
         if stress is not None and len(stress) != 3:
             raise ValueError("vasprun.xml stress needs three rows")
         if stress is not None:
-            scale = max(1e-12, max(abs(v) for row in stress for v in row))
-            if any(abs(stress[i][j] - stress[j][i]) > 1e-6 * scale + 1e-6
-                   for i in range(3) for j in range(i)):
+            # VASP's own numerical noise: up to 0.64 kB in real runs (#37).
+            scale = max(abs(v) for row in stress for v in row)
+            difference = max(abs(stress[i][j] - stress[j][i]) for i in range(3) for j in range(i))
+            if difference > 0.01 * scale + 1.0:
                 raise ValueError("vasprun.xml stress is not symmetric")
+            asymmetry = max(asymmetry or 0.0, difference)
+            stress = [[(stress[i][j] + stress[j][i]) / 2 for j in range(3)] for i in range(3)]
         energy = calculation.find("energy")
         value = None
         if energy is not None:
@@ -610,7 +620,14 @@ def import_vasprun(source, destination, *, embed_source=False):
     kpoints = _vectors(root.find("kpoints"), "kpointlist")
     weights = _vectors(root.find("kpoints"), "weights", 1)
     pbc = [True] * 3
-    report = {}
+    report = {"stress_asymmetry_kb": asymmetry}
+    # With an external pressure, e_fr_energy is the enthalpy E + PSTRESS * V.
+    pressure = _named(parameters, "PSTRESS") or _named(incar, "PSTRESS")
+    pressure = _number(pressure) if pressure else 0.0
+    if pressure:
+        for frame in frames:
+            frame["energy"] -= pressure * _volume(frame["lattice"]) / _KB_PER_EV_ANGSTROM3
+    report["pstress_kb"] = pressure
     occupation_factor = None
     if bands is not None:
         if kpoints is None or len(kpoints) != len(bands[0]):
@@ -634,7 +651,8 @@ def import_vasprun(source, destination, *, embed_source=False):
             sections = _write_run(writer, None, symbols, frames, pbc=pbc, frozen=frozen,
                                   kind=kind, timestep_fs=timestep)
             writer.set_energies(frames[-1]["energy"] / HARTREE_IN_EV,
-                                units_note="VASP free energy (e_fr_energy), converted from eV")
+                                units_note="VASP free energy (e_fr_energy), converted from eV"
+                                + ("; PSTRESS * volume subtracted" if pressure else ""))
             if bands is not None:
                 shape = [len(bands), len(kpoints), len(bands[0][0])]
                 writer.add_section({"id": "bands", "kind": "bands",
@@ -705,6 +723,7 @@ def import_vasprun(source, destination, *, embed_source=False):
         "projected_dos": bool(dos and dos["partial"]),
         "projected_dos_omitted": dos["partial_omitted"] if dos else None,
         "integrated_dos_omitted": dos is not None,
+        "dos_magnetization_omitted_max": dos["magnetization_omitted"] if dos else None,
         "frozen_atoms": len(frozen), "partially_fixed_atoms_omitted": partial,
         "finalpos_differs_from_last_step": final_differs,
         "incomplete_last_step_omitted": incomplete,

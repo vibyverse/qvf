@@ -1067,7 +1067,7 @@ whose orbitals match PySCF's AO evaluation and satisfy C S Cᵀ = 1 with the
 archive overlap, which agrees with PySCF's. Every archive validates with no
 findings. Remaining: ECPs, natural orbitals and post SCF densities.
 
-## VASP results: LOCPOT, ELFCAR, OUTCAR and vasprun.xml (Unreleased)
+## VASP results: LOCPOT, ELFCAR, OUTCAR and vasprun.xml
 
 ```bash
 qvf convert LOCPOT --from vasp-locpot --to qvf -o locpot.qvf
@@ -1079,8 +1079,10 @@ qvf convert vasprun.xml --from vasprun --to qvf -o run.qvf --embed-source
 These four importers have no export. They are written from the VASP wiki
 (pages LOCPOT, ELFCAR, CHGCAR, ISIF, Vasprun.xml and
 Phonons_from_finite_differences) and from the labels the files carry. The
-test fixtures are hand-written, not VASP output: check a conversion of a
-real calculation against the numbers in its files. Every report has a
+test fixtures are hand-written, not VASP output. The OUTCAR and vasprun.xml
+importers were compared with ASE 3.30.0 on about 1700 files of real VASP 6
+calculations: energies, forces, cells, positions and stresses agree. LOCPOT,
+ELFCAR and the vibrational modes were not checked against real output. Every report has a
 `source` entry with the base name, size and SHA-256 of the file, and names
 what was not converted.
 
@@ -1157,7 +1159,13 @@ file contains are named in `blocks_not_converted`.
 | `dos` `partial` | `dos.projected`, one channel per ion and field | energies minus E_F; states/eV |
 
 The free energy `e_fr_energy` is the root energy; `e_wo_entrp` and
-`e_0_energy` are in the report (`energies_ev`) only. The eigenvalues are
+`e_0_energy` are in the report (`energies_ev`) only. With an external pressure
+(`PSTRESS`), VASP writes the enthalpy as `e_fr_energy`: the importer subtracts
+PSTRESS times the volume of each step and reports `pstress_kb`; `energies_ev`
+keeps the numbers of the file. The two halves of a stress tensor differ by
+numerical noise, up to 0.64 kB in the runs tried. The symmetric part is stored
+and the largest difference reported (`stress_asymmetry_kb`); a tensor whose
+halves differ by more than 1 kB plus 1 % of its largest element is refused. The eigenvalues are
 those of the k-points of the calculation, in file order, so the `bands`
 section is a path only when the calculation sampled one; `kpointlist` is
 taken as fractional reciprocal coordinates. The wiki does not state the
@@ -1170,8 +1178,11 @@ are stored. The report gives `occupation_sum` and `occupation_factor`.
 LNONCOLLINEAR sets `kpath.spinor`. Partial-DOS fields `s`, `p`, `d`, `f`,
 `py`, `pz`, `px`, `dxy`, `dyz`, `dz2`, `dxz` and `x2-y2` set the channel's
 `l` and `m` (spec Appendix A.2); any other field keeps its label only.
-A partial DOS whose spin sets differ in number from the total DOS (a
-noncollinear run) is not stored (`projected_dos_omitted`).
+A noncollinear run has four spin sets: the density of states and its x, y and
+z magnetization. The first is stored, for the total and the partial DOS; the
+report gives the largest value left out (`dos_magnetization_omitted_max`). A
+partial DOS whose spin sets otherwise differ in number from the total DOS is
+not stored (`projected_dos_omitted`).
 
 Not converted: k-point weights (no field in `bands`), the integrated DOS,
 electronic steps, the dynamical matrix (`dynmat`: the wiki documents

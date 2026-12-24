@@ -9,6 +9,15 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+### Fixed
+
+- `vasprun` import, checked on real VASP 6.6 output (#37). Runs whose stress
+  tensor carries VASP's numerical noise are no longer refused; the symmetric
+  part is stored. Spin-orbit and other noncollinear runs are no longer refused;
+  their density of states is stored without the magnetization components. With
+  an external pressure (`PSTRESS`) the energy no longer contains the term
+  pressure times volume. No format, schema or validator change.
+
 ## [0.12.3] - 2026-12-24
 
 ### Added

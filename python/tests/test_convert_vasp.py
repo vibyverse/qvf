@@ -7,6 +7,7 @@ round numbers so that every converted value can be checked by hand.
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 
 import pytest
@@ -262,6 +263,43 @@ def test_vasprun_variants(tmp_path):
         section = next(s for s in reader.raw_manifest['sections'] if s['id'] == 'run_record')
     assert metadata['kind'] == 'md' and metadata['timestep_fs'] == 0.5
     assert section['members']['log']['sha256'] == report['source']['sha256']
+    # VASP writes stresses with numerical noise: the symmetric part is stored.
+    noisy = text.replace('<v>       0.00000000       0.50000000       3.00000000 </v>',
+                         '<v>       0.00000000       0.80000000       3.00000000 </v>')
+    assert noisy != text
+    report = import_vasprun(write(tmp_path, noisy, 'noisy.xml'), tmp_path/'noisy.qvf')
+    assert run(tmp_path/'noisy.qvf')['ok']
+    assert report['stress_asymmetry_kb'] == pytest.approx(0.3)
+    with Reader(tmp_path/'noisy.qvf') as reader:
+        _, stress = floats(reader, 'forces', 'stress')
+    assert stress[5] == stress[7] == pytest.approx(-0.65 * KB)
+    # With PSTRESS, e_fr_energy is E + P V; the volume of the last cell is 126 cubic angstrom.
+    pressed = text.replace('<i name="NELECT">', '<i name="PSTRESS">     10.00000000</i>\n   <i name="NELECT">')
+    report = import_vasprun(write(tmp_path, pressed, 'pressed.xml'), tmp_path/'pressed.qvf')
+    assert report['pstress_kb'] == 10.0 and report['energies_ev']['e_fr_energy'] == -10.5
+    with Reader(tmp_path/'pressed.qvf') as reader:
+        total = reader.raw_manifest['energies']['total']['value']
+        energies = reader.json('trajectory', 'metadata')['energies']
+    assert total == pytest.approx((-10.5 - 10.0 * 126.0 / 1602.176634) / HARTREE)
+    assert energies[-1] == pytest.approx(total)
+    # A noncollinear run: density of states, then its x, y and z magnetization.
+    start = text.index('<dos>')
+    four = text[:start] + re.sub(
+        r'<set comment="spin 1">(.*?)</set>',
+        lambda m: m[0] + ''.join(
+            f'<set comment="spin {k}">'
+            + re.sub(r'<r>\s*(\S+)[^<]*', lambda row: re.sub(
+                r'(?<=\s)-?[0-9.]+(?=\s)', '-0.0300', row[0]).replace('-0.0300', row[1], 1), m[1])
+            + '</set>' for k in (2, 3, 4)),
+        text[start:], flags=re.S)
+    report = import_vasprun(write(tmp_path, four, 'four.xml'), tmp_path/'four.qvf')
+    assert run(tmp_path/'four.qvf')['ok']
+    assert report['dos_magnetization_omitted_max'] == pytest.approx(0.03)
+    assert report['projected_dos'] and report['projected_dos_omitted'] is None
+    import_vasprun(FIXTURES/'vasprun.xml', tmp_path/'one.qvf')
+    with Reader(tmp_path/'four.qvf') as noncollinear, Reader(tmp_path/'one.qvf') as plain:
+        for member in (('dos_total', 'dos'), ('dos_projected', 'projections')):
+            assert floats(noncollinear, *member) == floats(plain, *member)
     # A final structure that is not the last step is reported, not stored.
     moved = text[:text.index('<structure name="finalpos"')] + text[text.index(
         '<structure name="finalpos"'):].replace('0.50000000       0.50000000       0.50000000',
