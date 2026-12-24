@@ -56,6 +56,7 @@ from . import _kinds as qvf_kinds
 from . import _pores
 from . import _regions
 from . import _spectra
+from . import _spinor_profile
 from . import _surface
 
 
@@ -2984,6 +2985,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
     property_sections: list[tuple] = []     # properties.*, checked last
     surface_sections: list[tuple] = []      # surface.points, checked last
     periodic_of: dict[str, bool] = {}  # structure id -> any(pbc)
+    spinor_children: dict[str, tuple] = {}
     bloch_sections: list[tuple] = []        # wavefunction.bloch, checked last
     # Energy decompositions (spec § 5.16) and the difference densities that
     # name them, checked once every payload has been read.
@@ -3051,6 +3053,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
         overlap_raw: Optional[bytes] = None   # wavefunction.gto overlap bytes
         energies_raw: Optional[bytes] = None   # trajectory-family energies member
         plane_axes_raw: dict[str, bytes] = {}  # spectra.2d x and y members
+        spinor_raws: dict[str, bytes] = {}
         surface_raws: dict[str, bytes] = {}    # surface.points values (spec § 5.20)
         for role, m in members.items():
             mwhere = _pointer("sections", i, "members", role)
@@ -3170,6 +3173,9 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                         out.error("E_BINARY_SIZE", mwhere,
                                   f"member {mpath!r}: byte length {len(raw)} != "
                                   f"itemsize*prod(shape) {itemsize * n}")
+                    elif (out.references and kind in _spinor_profile.KINDS
+                          and role in _spinor_profile.ROLES):
+                        spinor_raws[role] = raw
                     elif kind == "wavefunction.gto" and role == "overlap":
                         overlap_raw = raw
                     elif (kind == _surface.KIND
@@ -3362,6 +3368,13 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
         if kind == _surface.KIND:
             surface_sections.append((i, sid, s, members, docs.get("meta"),
                                      surface_raws))
+        if out.references and kind in _spinor_profile.KINDS:
+            try:
+                summary = _spinor_profile.summarize(members, spinor_raws)
+            except ValueError as exc:
+                summary = None
+                out.error("E_MEMBER_MALFORMED", here + "/members", str(exc))
+            spinor_children[sid] = (kind, s.get("x_parent"), summary)
         if kind == "wavefunction.bloch":
             bloch_sections.append((i, sid, s, members, docs))
         if kind == "atom_properties":
@@ -3519,6 +3532,15 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             for code, where, msg in _bloch_errors(sid, s, members, docs,
                                                   kinds_by_id, periodic_of):
                 out.error(code, _pointer("sections", i) + "/" + where, msg)
+
+            meta = docs.get("mo_metadata")
+            if out.references and isinstance(meta, dict) and "x_spinor" in meta:
+                try:
+                    _spinor_profile.check_parent(sid, meta["x_spinor"], docs.get("basis"),
+                                                 docs.get("kpoints"), spinor_children)
+                except (ValueError, TypeError, OverflowError) as exc:
+                    out.error("E_MEMBER_MALFORMED", _pointer("sections", i, "members", "mo_metadata"),
+                              f"section {sid!r}: invalid spinor extension: {exc}")
 
     # --- orphans: entries no manifest member references (spec § 2.1) ---
     for name in counts:

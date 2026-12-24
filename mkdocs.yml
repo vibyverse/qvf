@@ -56,6 +56,7 @@ nav:
   - Guides:
       - Getting started: getting_started.md
       - Library guide: library_guide.md
+      - Pauli spinors in Bloch wavefunctions: spinors.md
       - Integration guide: integration_guide.md
       - Command line: cli.md
       - Converters: converters.md

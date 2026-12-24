@@ -11,6 +11,9 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Added
 
+- Optional two-component Pauli spinors for a scalar Bloch reference in
+  Python. Writers use `x_cp2k.spinors`. The reader and `qvf validate`
+  also accept the earlier `x_vibyverse.spinors` representation (#56).
 - CP2K import (#37): `cp2k-out` reads the CP2K 2026 `FORCES|` layout (forces
   were lost before), the stress tensor (pressure sign, any printed unit),
   Mulliken and Hirshfeld charges with the Mulliken spin moments, the dipole
