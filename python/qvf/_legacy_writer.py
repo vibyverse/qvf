@@ -3018,7 +3018,8 @@ class QvfWriter:
                                ecp: Sequence[Mapping[str, Any]] | None = None,
                                n_electrons: int | None = None,
                                label: str | None = None,
-                               section_id: str = "wf_bloch") -> str:
+                               section_id: str = "wf_bloch",
+                               spinors: Any = None) -> str:
         """Add a ``wavefunction.bloch`` section (spec § 5.3.1, provisional).
 
         The k-resolved Bloch orbitals of a periodic system over the
@@ -3130,6 +3131,22 @@ class QvfWriter:
                         f"n_electrons is {n_electrons} but the weighted "
                         f"occupations sum to {total:.9g}")
             basis_json["n_electrons"] = int(n_electrons)
+        if spinors is not None:
+            from .spinors import KIND, encode
+
+            ref, arrays = encode(section_id, spinors, source=self._source["program"],
+                                 weights=weights, electrons=n_electrons)
+            shape = arrays["x_spinor_coefficients"].shape
+            if shape[0] != n_k or shape[3] != n_ao:
+                raise ValueError("Spinor k-point or AO count differs from the parent")
+            self._check_new_id(ref["section"])
+            extensions = dict(self._root.get("extensions", {}))
+            declaration = extensions.setdefault(
+                "x_vibyverse", {"version": "1.0", "critical": False})
+            if declaration.get("version") != "1.0":
+                raise ValueError("Unsupported spinor namespace version")
+            self.set_extensions(extensions)
+            meta["x_spinor"] = ref
         sid = self._reserve_id(section_id)
         members = {
             "basis": self._json_member(f"{sid}/basis.json", basis_json),
@@ -3142,8 +3159,14 @@ class QvfWriter:
             "occupations": self._binary_member(f"{sid}/occupations.bin", occ,
                                                "float64"),
         }
-        return self._push({"id": sid, "kind": "wavefunction.bloch",
-                           "members": members}, label=label)
+        result = self._push({"id": sid, "kind": "wavefunction.bloch",
+                             "members": members}, label=label)
+        if spinors is not None:
+            child = self._reserve_id(ref["section"])
+            payload = {name: self._binary_member(f"{child}/{name}.bin", values, "float64")
+                       for name, values in arrays.items()}
+            self._push({"id": child, "kind": KIND, "x_parent": sid, "members": payload})
+        return result
 
     # -- atom properties --------------------------------------------------
 

@@ -1020,13 +1020,16 @@ def _every_option_writer() -> QvfWriter:
                            complex_coefficients=True,
                            occupations=[1, 1, 1, 1, 0, 0, 0, 0],
                            structure_ref=sid, section_id="wf_ghf")
+    from qvf.spinors import Spinors
     Ck = np.random.default_rng(20).standard_normal((2, 2, 4, 4, 2))
     Ck[1, :, 3] = 0.0                     # padding beyond n_mo_per_k at X
     occ_k = np.zeros((2, 2, 4))
     occ_k[:, :, 0] = 1.0
+    spinor_coeffs = (Ck[:, :, :2, :, 0] + 1j * Ck[:, :, :2, :, 1]).swapaxes(1, 2)
+    spinors = Spinors(spinor_coeffs, np.array([[-0.4, -0.3], [-0.2, -0.1]]), np.ones((2, 2)))
     w.add_wavefunction_bloch(shells, [[0, 0, 0], [0.5, 0, 0]], Ck,
                              np.sort(np.random.default_rng(21).standard_normal((2, 2, 4))),
-                             occ_k, weights=[0.5, 0.5], spin="unrestricted",
+                             occ_k, weights=[0.5, 0.5], spin="unrestricted", spinors=spinors,
                              orbital_kind="canonical", structure_ref=sid,
                              coeffs_are_libint_normalized=True,
                              fermi_energy_ev=-4.2, pure=True, labels=["G", "X"],
