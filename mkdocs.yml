@@ -59,6 +59,7 @@ nav:
       - Integration guide: integration_guide.md
       - Command line: cli.md
       - Converters: converters.md
+      - CP2K output layouts: cp2k-layouts.md
       - PySCF adapter: adapters/pyscf.md
       - xTB exporter: adapters/xtb.md
       - PySCF to QVF tutorial: tutorials/pyscf-to-qvf.md
