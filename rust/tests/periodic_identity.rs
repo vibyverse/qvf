@@ -278,7 +278,7 @@ fn parse_op(text: &str) -> Op {
             match ch {
                 '+' => sign = 1.0,
                 '-' => sign = -1.0,
-                'x' | 'y' | 'z' => {
+                'x'..='z' => {
                     rot[r]["xyz".find(ch).unwrap()] = sign;
                     sign = 1.0;
                 }
