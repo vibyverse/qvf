@@ -212,7 +212,7 @@ jobs:
         # Keep "msrv" equal to rust-version in rust/Cargo.toml (checked below).
         include:
           - toolchain: stable
-          - toolchain: "1.74"
+          - toolchain: "1.88"
             msrv: true
     env:
       CARGO_TERM_COLOR: always

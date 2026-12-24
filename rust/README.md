@@ -20,9 +20,9 @@ cargo run --example validate -- ../conformance/corpus/structure_periodic.qvf
 cargo run --bin qvf -- validate ../conformance/corpus/structure_periodic.qvf
 ```
 
-Edition 2021, declared MSRV 1.74 (`rust-version` in `Cargo.toml`). The crate
-is developed with current stable Rust, and `cargo +1.74 test --locked` passes. The release-candidate CI (`rust` job)
-runs the tests on stable and on 1.74, and fmt and clippy on stable. Build output
+Edition 2021, declared MSRV 1.88 (`rust-version` in `Cargo.toml`). The crate
+is developed with current stable Rust, and `cargo +1.88 test --locked` passes. The release-candidate CI (`rust` job)
+runs the tests on stable and on 1.88, and fmt and clippy on stable. Build output
 stays in `rust/target/` (ignored).
 
 ## Dependencies

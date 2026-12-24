@@ -110,7 +110,7 @@ QVF_CPP_BUILD_DIR="$PWD/build" QVF_NODE="$(command -v node)" \
 # Rust crate (candidate job rust, also on the MSRV from rust/Cargo.toml)
 (cd rust && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings \
   && cargo test --locked)
-cargo +1.74 test --locked --manifest-path rust/Cargo.toml
+cargo +1.88 test --locked --manifest-path rust/Cargo.toml
 
 # C++ under AddressSanitizer + UndefinedBehaviorSanitizer, then the reader over
 # the corpus (build/ is ignored by version control)

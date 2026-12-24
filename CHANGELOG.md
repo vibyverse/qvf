@@ -26,6 +26,11 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
   files with the basis set library). Tested on real CP2K 2024.1 and 2026.2
   output.
 
+### Changed
+
+- The Rust crate uses sha2 0.11 and now needs Rust 1.88 or newer (was 1.74).
+  The JavaScript package is built with TypeScript 7.1.
+
 ## [0.12.2] - 2026-12-19
 
 ### Fixed
