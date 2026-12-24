@@ -3142,7 +3142,7 @@ class QvfWriter:
             self._check_new_id(ref["section"])
             extensions = dict(self._root.get("extensions", {}))
             declaration = extensions.setdefault(
-                "x_vibyverse", {"version": "1.0", "critical": False})
+                KIND.partition(".")[0], {"version": "1.0", "critical": False})
             if declaration.get("version") != "1.0":
                 raise ValueError("Unsupported spinor namespace version")
             self.set_extensions(extensions)

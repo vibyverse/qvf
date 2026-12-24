@@ -4,9 +4,19 @@ from dataclasses import dataclass
 
 import numpy as np
 
-KIND = "x_vibyverse.spinors"
-BASIS = "Cartesian Pauli up/down"
-ROLES = ("x_spinor_coefficients", "x_spinor_energies", "x_spinor_occupations")
+from ._spinor_profile import BASIS, KIND, KINDS, ROLES, check_charge, validate_link
+
+__all__ = [
+    "BASIS",
+    "KIND",
+    "KINDS",
+    "ROLES",
+    "Spinors",
+    "decode",
+    "encode",
+    "read",
+    "validate_link",
+]
 
 
 @dataclass(frozen=True)
@@ -16,23 +26,6 @@ class Spinors:
     coefficients: np.ndarray
     energies: np.ndarray
     occupations: np.ndarray
-
-
-def validate_link(parent, ref, kind, owner):
-    if (
-        not isinstance(ref, dict)
-        or type(ref.get("version")) is not int
-        or ref["version"] != 1
-        or ref.get("basis") != BASIS
-        or ref.get("scalar_reference") is not True
-        or type(ref.get("bands")) is not int
-        or ref["bands"] < 1
-        or not isinstance(ref.get("section"), str)
-        or not ref["section"]
-        or kind != KIND
-        or owner != parent
-    ):
-        raise ValueError("Invalid spinor reference, version or basis")
 
 
 def decode(raw, energies, occupations, *, nk, nao, bands, weights=None, electrons=None):
@@ -54,17 +47,9 @@ def decode(raw, energies, occupations, *, nk, nao, bands, weights=None, electron
         raise ValueError("Invalid Pauli spinors")
     if weights is not None:
         w = np.asarray(weights, dtype=float)
-        if (
-            w.shape != (nk,)
-            or not np.isfinite(w).all()
-            or w.min() < 0
-            or abs(w.sum() - 1) > 1e-8
-        ):
-            raise ValueError("Invalid integration weights")
-        if electrons is not None and (
-            not np.isfinite(electrons) or abs(w @ f.sum(axis=1) - electrons) > 1e-6
-        ):
-            raise ValueError("Incorrect spinor electron count")
+        if w.shape != (nk,):
+            raise ValueError("Invalid integration weights for spinors")
+        check_charge(f.sum(axis=1), w.tolist(), electrons)
     return Spinors(raw[..., 0] + 1j * raw[..., 1], e, f)
 
 
@@ -100,20 +85,26 @@ def encode(parent, data, *, source, weights=None, electrons=None):
 
 def read(reader, parent):
     """Resolve the link from a reference Reader and verify each binary digest."""
-    if reader.section(parent).kind != "wavefunction.bloch":
+    section = reader.section(parent)
+    if section is None or section.kind != "wavefunction.bloch":
         raise ValueError("Spinors require a wavefunction.bloch parent")
-    ref = reader.json(parent, "mo_metadata").get("x_spinor")
-    if ref is None:
+    meta = reader.json(parent, "mo_metadata")
+    if "x_spinor" not in meta:
         return None
-    if not isinstance(ref, dict) or not isinstance(ref.get("section"), str):
-        raise TypeError("Missing linked spinors")
-    section = reader.section(ref["section"])
+    ref = meta["x_spinor"]
+    target = ref.get("section") if isinstance(ref, dict) else None
+    section = reader.section(target) if isinstance(target, str) else None
+    if section is None:
+        raise ValueError("Missing linked spinor section")
     validate_link(parent, ref, section.kind, section.extra.get("x_parent"))
     basis = reader.json(parent, "basis")
     points = reader.json(parent, "kpoints")
     arrays = []
     for role in ROLES:
-        tensor = reader.tensor(section.id, role)
+        try:
+            tensor = reader.tensor(section.id, role)
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Missing or invalid spinor tensor {role}") from exc
         if tensor.dtype != "float64":
             raise ValueError("Expected float64 spinor payload")
         arrays.append(np.frombuffer(tensor.data, dtype="<f8").reshape(tensor.shape))
