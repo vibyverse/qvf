@@ -124,6 +124,23 @@ def test_a_variable_cell_run_with_every_file(tmp_path):
     assert gradient[0] == pytest.approx(0.0005412501, abs=1e-12)     # minus the force
 
 
+@pytest.mark.parametrize("error", ["duplicate", "time", "volume"])
+def test_cell_history_rejects_mismatches(tmp_path, error):
+    lines = (NEW / "si-npt-1.cell").read_text().splitlines()
+    if error == "duplicate":
+        lines.append(lines[2])
+    else:
+        row = lines[2].split()
+        row[1 if error == "time" else -1] = "2.5"
+        lines[2] = " ".join(row)
+    path = tmp_path / "run.cell"
+    path.write_text("\n".join(lines) + "\n")
+    output = tmp_path / "run.qvf"
+    with pytest.raises(ValueError, match=error):
+        import_cp2k_xyz(NEW / "si-npt-pos-1.xyz", output, cell=path, cell_format="cp2k-cell")
+    assert not output.exists()
+
+
 def test_forces_of_the_log_are_those_of_the_force_file(tmp_path):
     _, first = npt(tmp_path, log=NEW/'si-npt.out')
     assert first['trajectory_forces']

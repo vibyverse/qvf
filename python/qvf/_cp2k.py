@@ -119,8 +119,16 @@ def _cell_rows(path):
         tokens = line.split()
         if len(tokens) != 12 or not tokens[0].isdigit():
             raise ValueError("CP2K cell file row needs a step and eleven numbers")
-        v = [_number(t) for t in tokens[2:11]]
-        rows[int(tokens[0])] = [v[0:3], v[3:6], v[6:9]]
+        step = int(tokens[0])
+        if step in rows:
+            raise ValueError(f"duplicate CP2K cell row for step {step}")
+        time, *v, volume = [_number(t) for t in tokens[1:]]
+        a, b, c = v[0:3], v[3:6], v[6:9]
+        det = (a[0] * (b[1]*c[2] - b[2]*c[1]) - a[1] * (b[0]*c[2] - b[2]*c[0])
+               + a[2] * (b[0]*c[1] - b[1]*c[0]))
+        if volume <= 0 or det == 0 or not math.isclose(abs(det), volume, rel_tol=1e-8):
+            raise ValueError(f"inconsistent CP2K cell volume at step {step}")
+        rows[step] = time, [a, b, c]
     return rows
 
 
@@ -234,7 +242,11 @@ def _import_trajectory(destination, report, scope, *, symbols, positions, steps,
             missing = [step for step in steps if step not in rows]
             if missing:
                 raise ValueError(f"the CP2K cell file has no row for step {missing[0]}")
-            given = [rows[step] for step in steps]
+            if times is not None:
+                for step, time in zip(steps, times):
+                    if abs(rows[step][0] - time) > 5e-4:
+                        raise ValueError(f"CP2K cell time disagrees with trajectory at step {step}")
+            given = [rows[step][1] for step in steps]
             if lattices is not None:
                 _check_cells(lattices, given)
             lattices = given
