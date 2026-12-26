@@ -9,6 +9,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-26
+
 ### Fixed
 
 - `vasprun` import, checked on real VASP 6.6 output (#37). Runs whose stress
