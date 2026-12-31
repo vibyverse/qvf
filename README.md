@@ -2,38 +2,56 @@
 
 _Created and maintained by Dr. Michael F. Peintinger._
 
-# QVF — a standalone archive format and toolkit
+<a id="qvf--a-standalone-archive-format-and-toolkit"></a>
 
-**QVF** (`.qvf`, *Quantum Visualization Format*) is a ZIP-based container for
-quantum-chemistry visualization and analysis data: structures, job requests,
-scalar fields, spectra, bands, trajectories, wavefunctions, provenance, and
-viewer hints in a single random-access file, instead of a scatter of Cube, XYZ,
-Molden, XSF, log, and program-specific sidecar files.
+# QVF
 
-This toolkit lets **any** quantum-chemistry code produce valid `.qvf` archives
-without depending on vibe-qc. Within the vibe-qc family (vibe-qc, vibe-viewer,
-vibe-sketcher, vibe-scheduler) QVF is the standard format the programs read, write
-and hand each other; see [GOVERNANCE.md](GOVERNANCE.md#qvf-in-the-vibe-qc-family). It is licensed **Apache-2.0** (see `LICENSE`), so
-it can be linked into proprietary as well as open-source codes.
+Store a structure, a calculation request and the results of a quantum-chemistry
+calculation in one file that other programs can read. **QVF** (`.qvf`, *Quantum
+Visualization Format*) is an archive format based on ZIP, with a toolkit to write,
+read, edit and validate it.
 
-The latest tagged toolkit, **0.12.4**, implements **QVF v1** (`qvf_version = 1`). It includes
-streaming C++/Python APIs, the complete C ABI, optional Fortran bindings,
-a Rust crate, a JavaScript writer, a unified CLI, converters from cube/XYZ/XSF/PDB
-to CIF, mmCIF, VASP, Quantum ESPRESSO, FHI-aims, Molden and Gaussian fchk,
-the PySCF adapter, drawing-preserving job preparation, local Conan packaging and
-a vcpkg overlay port. The [release notes](CHANGELOG.md) track toolkit changes separately
-from the archive format. For example, 0.12.0 added a JavaScript reader for
-the suite manifest and 0.12.1 corrected the setup and workflow guides.
-Both read QVF v1. Check the consuming application's dependency pin when
-reproducing a calculation. The archive's `qvf_version` identifies the
-format only.
+One archive holds structures, job requests, scalar fields, spectra, bands,
+trajectories, wavefunctions, provenance and viewer hints, and a program can read any
+part of it directly. It replaces a scatter of Cube, XYZ, Molden, XSF, log and
+program-specific sidecar files.
 
-Start with [getting started](docs/getting_started.md) for a tagged-source install,
-a create/read/validate example and a pending calculation request. For an existing
-application, use the [integration guide](docs/integration_guide.md); for consumer
-capabilities and preservation limits, use the [family workflow](docs/family_workflow.md).
+**Any** quantum-chemistry program can write valid `.qvf` archives with this toolkit,
+without vibe-qc. Among the Vibyverse programs (vibe-qc, vibe-viewer, vibe-sketcher and
+vibe-scheduler), QVF is the standard format that they read, write and hand to each
+other; see [Governance](GOVERNANCE.md#qvf-in-the-vibe-qc-family). The license is
+**Apache-2.0** (see `LICENSE`), so proprietary and open-source programs can both link
+to the toolkit.
 
-## What's in here
+## Where to start
+
+- **First archive:** [Getting started](docs/getting_started.md) installs a tagged
+  source, writes, reads and validates an archive, and prepares a calculation request.
+- **Existing application:** the [integration guide](docs/integration_guide.md).
+- **What each program supports and keeps:** the
+  [family workflow](docs/family_workflow.md).
+
+## Version
+
+The latest tagged toolkit, **0.12.4**, implements **QVF v1** (`qvf_version = 1`). It
+includes:
+
+- streaming C++ and Python APIs, the complete C ABI, optional Fortran bindings, a Rust
+  crate and a JavaScript writer
+- one command line, and converters for cube, XYZ, XSF, PDB, CIF, mmCIF, VASP, Quantum
+  ESPRESSO, FHI-aims, Molden and Gaussian fchk
+- the PySCF adapter, and job preparation that keeps drawings
+- local Conan packaging and a vcpkg overlay port
+
+The [release notes](CHANGELOG.md) track changes of the toolkit separately from the
+archive format. For example, 0.12.0 added a JavaScript reader for the suite manifest,
+and 0.12.1 corrected the setup and workflow guides. Both read QVF v1. The
+`qvf_version` of an archive identifies only the format. To reproduce a calculation,
+check which toolkit version the application pins.
+
+<a id="whats-in-here"></a>
+
+## Contents of the repository
 
 | Path | What it is |
 |------|-----------|
@@ -41,36 +59,38 @@ capabilities and preservation limits, use the [family workflow](docs/family_work
 | [`spec/qvf_manifest.schema.json`](spec/qvf_manifest.schema.json) | The machine-readable JSON Schema for `manifest.json` (single source of truth). |
 | [`spec/vibyverse-suite-spec.md`](spec/vibyverse-suite-spec.md), [`spec/vibyverse_suite.schema.json`](spec/vibyverse_suite.schema.json) | The manifest of a combined Vibyverse installation (`vibyverse.suite/1`) and its JSON Schema. |
 | [`spec/file-type/`](spec/file-type/) | The `.qvf` file-type declarations every program copies: the macOS UTI (`com.vibe-qc.qvf`) and the freedesktop.org media type (`application/vnd.vibe-qc.qvf+zip`). |
-| [`python/qvf/`](python/qvf/) | Python streaming **writer**, lazy typed **reader**, **editor** and **validator**. Standard library core; NumPy is optional. |
+| [`python/qvf/`](python/qvf/) | Python streaming **writer**, lazy typed **reader**, **editor** and **validator**. The core uses the standard library; NumPy is optional. |
 | [`python/qvf_writer.py`](python/qvf_writer.py), [`python/qvf_reader.py`](python/qvf_reader.py) | Compatible top-level imports for existing applications. |
-| [`python/vibyverse_suite.py`](python/vibyverse_suite.py) | The reference reader that finds and validates a Vibyverse installation; each program vendors it unchanged ([guide](docs/vibyverse_suite.md)). |
-| [`js/vibyverse_suite.cjs`](js/vibyverse_suite.cjs) | The same reader for Node and the Electron main process, with the same verdicts; the desktop programs vendor it unchanged ([guide](docs/vibyverse_suite.md#the-javascript-reader)). |
+| [`python/vibyverse_suite.py`](python/vibyverse_suite.py) | The reference reader that finds and validates a Vibyverse installation. Each program vendors it unchanged ([guide](docs/vibyverse_suite.md)). |
+| [`js/vibyverse_suite.cjs`](js/vibyverse_suite.cjs) | The same reader for Node and the Electron main process, with the same verdicts. The desktop programs vendor it unchanged ([guide](docs/vibyverse_suite.md#the-javascript-reader)). |
 | [`cpp/`](cpp/) | Zero-dependency C++17 streaming writer, lazy reader, validator and editor. Existing `qvf::QvfWriter` calls remain supported. |
 | [`cpp/include/qvf/qvf_c.h`](cpp/include/qvf/qvf_c.h) | C ABI 1 for all canonical kinds, reading, validation and editing; static or shared-library builds. |
-| [`docs/kinds.md`](docs/kinds.md) | Generated kind catalogue: members, fields, payloads, fixed units and a corpus example for every canonical kind. |
-| [`docs/library_guide.md`](docs/library_guide.md) | How to build, link, and call both writers. |
-| [`docs/family_workflow.md`](docs/family_workflow.md) | A runnable job across vibe-qc, vibe-scheduler, vibe-viewer and vibe-sketcher, with consumer limits and a portable example. |
-| [`docs/orca_integration.md`](docs/orca_integration.md) | Worked mapping from an engine's data (GBW-style wavefunction, spectra, properties) onto QVF sections. |
-| [`GOVERNANCE.md`](GOVERNANCE.md) + [`registry.json`](registry.json) | How QVF is stewarded, versioned, and evolved — an open standard created and stewarded by vibe-qc; the registry of canonical kinds + vendor namespaces. |
-| [`conformance/`](conformance/) | Golden corpus + runner so any producer/consumer can self-certify. |
-| [`ROADMAP.md`](ROADMAP.md) | Phased plan for the format and the library; entry point to the planning docs below. |
+| [`docs/kinds.md`](docs/kinds.md) | Generated kind catalog: members, fields, payloads, fixed units and a corpus example for every canonical kind. |
+| [`docs/library_guide.md`](docs/library_guide.md) | How to build, link and call both writers. |
+| [`docs/family_workflow.md`](docs/family_workflow.md) | A job that you can run across vibe-qc, vibe-scheduler, vibe-viewer and vibe-sketcher, with the limits of each consumer and a portable example. |
+| [`docs/orca_integration.md`](docs/orca_integration.md) | Worked mapping from a program's data (GBW-style wavefunction, spectra, properties) onto QVF sections. |
+| [`GOVERNANCE.md`](GOVERNANCE.md) + [`registry.json`](registry.json) | How QVF is stewarded, versioned and developed, as an open standard created and stewarded by vibe-qc. The registry lists the canonical kinds and the vendor namespaces. |
+| [`conformance/`](conformance/) | Golden corpus and runner, so that any producer or consumer can certify itself. |
+| [`ROADMAP.md`](ROADMAP.md) | Plan in phases for the format and the library, and the entry point to the planning documents below. |
 | [`docs/format_review.md`](docs/format_review.md) | Coverage matrix, defects, additive proposals, and the v2 ledger. |
 | [`docs/library_design.md`](docs/library_design.md) | Target architecture of libqvf: container, model, validation, facades, bindings. |
 | [`docs/work_packages.md`](docs/work_packages.md) | Implementation briefs (WP-nn) with a Definition of Done. |
 
-## 60-second Python example
+<a id="60-second-python-example"></a>
 
-Install from the tagged source (Python 3.9+ and Git are required). PyPI
-publication is still planned; `qvf-writer` is the distribution name, and
-`qvf` is the import and command name.
+## Python example
+
+Install from the tagged source. You need Python 3.9 or later and Git. The package is
+not on PyPI yet; this is planned. The distribution is named `qvf-writer`, and the import
+and the command are named `qvf`.
 
 ```sh
 python -m pip install "qvf-writer[numpy,validate] @ git+https://github.com/vibyverse/qvf.git@v0.12.4#subdirectory=python"
 ```
 
-From an existing checkout, use `python -m pip install './python[numpy,validate]'`;
-that installs the checked-out source. This example uses the streaming API and
-illustrative geometry only; it does not claim a completed calculation.
+From an existing checkout, use `python -m pip install './python[numpy,validate]'`.
+That installs the source you checked out. This example uses the streaming API and an
+illustrative geometry; it does not claim a completed calculation.
 
 ```python
 from qvf import Reader, Writer
@@ -88,7 +108,9 @@ with Reader("h2o.qvf") as reader:
     print(reader.json("structure", "structure")["atoms"])
 ```
 
-## 60-second C++ example
+<a id="60-second-c-example"></a>
+
+## C++ example
 
 ```cpp
 #include "qvf/qvf.hpp"
@@ -108,82 +130,87 @@ int main() {
 }
 ```
 
-Build:
+Build it:
 
 ```sh
 cmake -S cpp -B build && cmake --build build
 ./build/write_h2o
 ```
 
-Or skip the build entirely and vendor the **single-header** drop-in
-`cpp/qvf_single.hpp` (STB-style): `#define QVF_IMPLEMENTATION` in one `.cpp`,
-`#include` it, done. C, Fortran, Rust, and Julia can use the stable **C ABI**
-in `cpp/include/qvf/qvf_c.h`. See the [library guide](docs/library_guide.md).
+You can also skip the build and vendor the **single header** `cpp/qvf_single.hpp`
+(STB style): put `#define QVF_IMPLEMENTATION` in one `.cpp` file and `#include` the
+header. C, Fortran, Rust and Julia can use the stable **C ABI** in
+`cpp/include/qvf/qvf_c.h`. See the [library guide](docs/library_guide.md).
 
-## Design principles (why QVF looks the way it does)
+<a id="design-principles-why-qvf-looks-the-way-it-does"></a>
 
-1. **One shareable artifact** — a calculation travels as one `.qvf` file.
-2. **Random access** — a consumer reads only the members it needs; a
-   structure-only viewer never loads a 500 MB density grid.
-3. **Typed payloads** — every member declares its format, dtype, shape, and a
-   sha256 checksum.
-4. **Stable vocabulary** — common data uses canonical section kinds
-   (`structure`, `volume.density`, `bands`, `spectra.ir`, …).
-5. **Partial support** — a consumer can support a subset of kinds and still open
-   the file. Unknown vendor sections are reported, never misinterpreted.
-6. **Producer neutrality** — `source.program` names any code. The core kinds are
-   not vibe-qc-specific.
+## Design principles
+
+1. **One shareable file:** a calculation travels as one `.qvf` file.
+2. **Random access:** a consumer reads only the members it needs. A viewer that shows
+   only the structure never loads a density grid of 500 MB.
+3. **Typed payloads:** every member declares its format, dtype, shape and a sha256
+   checksum.
+4. **Stable vocabulary:** common data uses canonical section kinds (`structure`,
+   `volume.density`, `bands`, `spectra.ir`, …).
+5. **Partial support:** a consumer can support a subset of the kinds and still open the
+   file. Unknown vendor sections are reported and never misinterpreted.
+6. **Producer neutrality:** `source.program` names any program. The core kinds are not
+   specific to vibe-qc.
 
 ## Conformance
 
-Run the bundled validator against anything you write:
+Run the bundled validator on every archive you write:
 
 ```sh
 python -m qvf validate h2o.qvf --json  # non-zero exit on error
 ```
 
-Every finding carries a stable code (`E_SHA256_MISMATCH`, `W_ORPHAN_MEMBER`, …)
-from spec Appendix B, shared by the Python, C++ and JavaScript validators. The
-[`conformance/`](conformance/) suite certifies both directions: a golden corpus
-every consumer must decode, and a negative corpus of must-fail archives — one
-per validation rule — every validator must reject with the expected code.
+Every finding has a stable code (`E_SHA256_MISMATCH`, `W_ORPHAN_MEMBER`, …) from
+Appendix B of the specification. The Python, C++ and JavaScript validators share these
+codes. The [`conformance/`](conformance/) suite certifies both directions: a golden
+corpus that every consumer must decode, and a negative corpus with one archive per
+validation rule, which every validator must reject with the expected code.
 
 A conforming producer must satisfy the checklist in
 [`spec/qvf-format-spec.md`](spec/qvf-format-spec.md) § "Producer conformance".
 
-## Vibyverse names
+<a id="vibyverse-names"></a>
 
-The companion tools are now **vibe-viewer**, **vibe-sketcher** and
-**vibe-scheduler**. Their former names — vibe-view, vibe-sketch and vibe-queue —
-are deprecated. QVF and vibe-qc retain their names, and the Scheduler command
-remains `vq`. Package names, Python imports and archive/schema identifiers are
-unchanged. Examples using `vibe-view` or `vibe-sketch` retain the compatible
-command aliases; updated installations also provide `vibe-viewer` and
-`vibe-sketcher`. The consolidated project site is [Vibyverse](https://vibyverse.com).
+## Names and compatibility
+
+The other programs are now named **vibe-viewer**, **vibe-sketcher** and
+**vibe-scheduler**. Their former names (vibe-view, vibe-sketch and vibe-queue) are
+deprecated. QVF and vibe-qc keep their names, and the command of vibe-scheduler remains
+`vq`. Package names, Python imports and the identifiers in archives and schemas are
+unchanged. Examples that use `vibe-view` or `vibe-sketch` rely on the compatible command
+aliases; updated installations also provide `vibe-viewer` and `vibe-sketcher`. The
+website of all programs is [Vibyverse](https://vibyverse.com).
 
 ## Reference consumer
 
-The reference GPU viewer for `.qvf` is **vibe-viewer**, part of the vibe family.
-Use QVF's reference validators to check the format contract. Viewers and
-runners support different section subsets; the [family workflow](docs/family_workflow.md)
-shows the supported single-job path and current consumer limits.
-
-
-## History
-
-This repository begins at the commit below. Development before that
-point took place in a private monorepo, which is retained privately;
-the history was deliberately not transferred.
-
-Copyright (c) 2026 Michael F. Peintinger and vibe-qc contributors.
+The reference GPU viewer for `.qvf` is **vibe-viewer**, one of the Vibyverse programs.
+Use the reference validators of QVF to check the format contract. Viewers and runners
+support different subsets of the sections; the
+[family workflow](docs/family_workflow.md) shows the supported path for a single job and
+the current limits of each consumer.
 
 ## Local source archives
 
-Run `scripts/make_archive.sh` from a clean committed standalone Git checkout.
-Git and Python 3 are required. Only the committed tree
-is packaged. Untracked files, caches and Git history are never copied. The
-builder checks the committed schema and generated single header and fails on
-drift; refresh and commit them before retrying.
+Run `scripts/make_archive.sh` from a clean, committed, standalone Git checkout. You need
+Git and Python 3. The archive contains only the committed tree. Untracked files, caches
+and the Git history are never copied. The builder checks the committed schema and the
+generated single header, and it fails if they are out of date. Then refresh and commit
+them, and try again.
 
-Artifacts remain in `dist/`, or an explicit `--output-dir DIR`. Publication
-uses separate operator tooling with an explicitly selected destination.
+The archives stay in `dist/`, or in the directory you name with `--output-dir DIR`.
+Publication uses separate operator tooling with a destination that is selected
+explicitly.
+
+## History
+
+This repository begins at the commit below. Development before that point took place in
+a private monorepo, which is retained privately; the history was deliberately not
+transferred.
+
+Copyright (c) 2026 Michael F. Peintinger and vibe-qc contributors.

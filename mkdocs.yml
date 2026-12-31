@@ -49,7 +49,7 @@ nav:
   - Home: index.md
   - Format:
       - Specification: spec/qvf-format-spec.md
-      - Kind catalogue: kinds.md
+      - Kind catalog: kinds.md
       - Media type registration draft: iana-media-type-registration.md
       - Conformance: conformance.md
       - Vibyverse suite manifest: spec/vibyverse-suite-spec.md

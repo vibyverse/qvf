@@ -266,7 +266,7 @@ class Catalogue:
             elif role["min_rank"] == role["max_rank"]:
                 rank = str(role["min_rank"])
             else:
-                rank = f"{role['min_rank']}–{role['max_rank']}"
+                rank = f"{role['min_rank']} to {role['max_rank']}"
             payload = (f"[`{role['payload_def']}`](#{_def_anchor(role['payload_def'])})"
                        if role["payload_def"] else "")
             out.append(f"| {_cell(name)} | {'yes' if role['required'] else ''} | "
@@ -321,7 +321,8 @@ class Catalogue:
         nested = [n for n in self.reachable(sorted(users) + section_defs)
                   if n not in users and not n.endswith(("Member", "Binary"))]
         self.linked = set(users) | set(nested)
-        out = [f"<!-- {generated_note}. -->", "", "# QVF kind catalogue", "",
+        out = [f"<!-- {generated_note}. -->", "", '<a id="qvf-kind-catalogue"></a>', "",
+               "# QVF kind catalog", "",
                f"This page lists every canonical section kind of QVF version "
                f"{m.qvf_version}, in the order of `registry.json`. It is generated "
                f"from the [schema](../spec/qvf_manifest.schema.json), the "

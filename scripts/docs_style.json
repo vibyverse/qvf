@@ -1,5 +1,8 @@
 {
-  "pages": ["docs/**/*.md"],
+  "pages": [
+    "README.md",
+    "docs/**/*.md"
+  ],
   "pending": {
     "docs/adapters/*.md": "not converted yet",
     "docs/api/*.md": "not converted yet",
@@ -23,5 +26,11 @@
     "docs/vibyverse_suite.md": "not converted yet",
     "docs/work_packages.md": "internal design note"
   },
-  "exceptions": []
+  "exceptions": [
+    {
+      "page": "README.md",
+      "text": "(vibe-view, vibe-sketch and vibe-queue)",
+      "reason": "the section explains the former names"
+    }
+  ]
 }
