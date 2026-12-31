@@ -1,22 +1,22 @@
 # Python API reference
 
-This page is generated from the docstrings of the `qvf` package in
-[`python/qvf/`](../../python/qvf/) by
-[mkdocstrings](https://mkdocstrings.github.io/). The sources are read
-statically and the package is not imported. The
-[library guide](../library_guide.md#python-package-api) explains how the
-pieces fit together, and the [specification](../../spec/qvf-format-spec.md) is
-normative where a docstring is shorter.
+Look up the public classes and functions of the `qvf` package.
+[mkdocstrings](https://mkdocstrings.github.io/) generates this page from the
+docstrings in [`python/qvf/`](../../python/qvf/). It reads the sources statically
+and does not import the package. The [library
+guide](../library_guide.md#python-package-api) explains how the pieces fit together.
+Where a docstring is shorter than the
+[specification](../../spec/qvf-format-spec.md), the specification is normative.
 
-`import qvf` exposes `Writer`, `Reader`, `Editor`, `Tensor`, `Limits`,
-`Manifest`, `Section`, `MemberSpec`, `Source`, `Lattice`, `GridSpec`,
-`validate`, `validate_qvf`, `FINDING_CODES`, `QvfWriter`, `QvfReader` and
-`__version__`. They are documented below under the module that defines them.
-Names starting with an underscore are internal and not listed.
+`import qvf` exposes `Writer`, `Reader`, `Editor`, `Tensor`, `Limits`, `Manifest`,
+`Section`, `MemberSpec`, `Source`, `Lattice`, `GridSpec`, `validate`,
+`validate_qvf`, `FINDING_CODES`, `QvfWriter`, `QvfReader` and `__version__`. Each is
+documented below under the module that defines it. Names that start with an
+underscore are internal and not listed.
 
-The optional PySCF adapter, `qvf.adapters.pyscf` (the `pyscf` extra), is
-documented after the package modules; the [PySCF adapter guide](../adapters/pyscf.md)
-shows it in use. It is part of the 0.7.0 package and is not part of the v0.6.0 package.
+The optional PySCF adapter, `qvf.adapters.pyscf` (the `pyscf` extra), follows the
+package modules; the [PySCF adapter guide](../adapters/pyscf.md) shows how to use
+it. It is part of the 0.7.0 package and is not part of the v0.6.0 package.
 
 ::: qvf.writer
 
@@ -42,8 +42,8 @@ shows it in use. It is part of the 0.7.0 package and is not part of the v0.6.0 p
 
 ::: qvf.adapters.pyscf
 
-The standard-library-only xTB companion exporter is described in the
-[xTB guide](../adapters/xtb.md). It is available from the development source.
+The xTB exporter uses only the standard library. The [xTB guide](../adapters/xtb.md)
+describes it. It is available from the development source.
 
 ::: qvf.adapters.xtb
 
@@ -51,7 +51,7 @@ The standard-library-only xTB companion exporter is described in the
 
 ## Compatibility writer
 
-`QvfWriter` is the original writer. It remains supported and is re-exported as
-`qvf.QvfWriter`, and through the `qvf_writer` compatibility module.
+`QvfWriter` is the original writer. It remains supported. You can also import it as
+`qvf.QvfWriter` and through the `qvf_writer` compatibility module.
 
 ::: qvf._legacy_writer.QvfWriter
