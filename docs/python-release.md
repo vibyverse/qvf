@@ -6,10 +6,9 @@ the maintainer of the package.
 The first PyPI release candidate is `qvf-writer==0.12.4`, the same version as
 toolkit 0.12.4. It includes the optional PySCF adapter. It changes neither format
 version 1 nor the v0.6.0 pins of the frozen consumers. The Python package metadata,
-`qvf.__version__`, `VERSION` and the other language packages all identify 0.12.4.
-
-No version has been uploaded yet: toolkits 0.7.0 and 0.8.0 were released without a
-PyPI upload. Do not say that the package can be installed from the index until an
+`qvf.__version__`, `VERSION` and the other language packages all identify
+0.12.4. No version has been uploaded yet: toolkits 0.7.0 and 0.8.0 were released
+without a PyPI upload. Do not say that the package can be installed from the index until an
 anonymous installation succeeds.
 
 ## Prepare and verify

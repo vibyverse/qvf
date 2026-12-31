@@ -18,9 +18,9 @@ python3 -m venv .venv
 python -m pip install --upgrade pip
 ```
 
-The adapter is part of toolkit 0.7.0 and later. The Python package `qvf-writer` has
-the version of the toolkit, 0.12.4 for the latest release. **Before the
-publication on PyPI**, install it from the tagged source:
+The adapter is part of toolkit 0.7.0 and later. The Python package `qvf-writer`
+has the toolkit's version, 0.12.4 for the latest release. **Before the publication on
+PyPI**, install it from the tagged source:
 
 ```sh
 python -m pip install "qvf-writer[pyscf,validate] @ git+https://github.com/vibyverse/qvf.git@v0.12.4#subdirectory=python"

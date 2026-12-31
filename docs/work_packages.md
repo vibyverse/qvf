@@ -483,7 +483,7 @@ periodic response remain deferred.
 library (C++ via `find_package(qvf)` or FetchContent at a pinned tag; Python
 via the `qvf` package). Keep vibe-qc's schema symlink pointing at the
 installed schema. Acceptance is vibe-qc's own test suite plus the corpus
-passing through vibe-view. Scheduled after WP-42/43/46 stabilise the API;
+passing through vibe-viewer. Scheduled after WP-42/43/46 stabilise the API;
 until then vibe-qc keeps its copy and the cross-repo drift test.
 
 ### WP-64 · Docs site and kind catalogue — M · Sonnet

@@ -31,7 +31,7 @@
 **Non-goals**
 
 - Not a visualisation library; no grid evaluation of orbitals beyond the
-  normalization helpers that already exist (consumers like vibe-view own that).
+  normalization helpers that already exist (consumers like vibe-viewer own that).
 - Not a workflow engine; the editor implements the job-spec lifecycle rules,
   nothing schedules jobs.
 - Not a general ZIP library; only what QVF needs (STORE, DEFLATE, ZIP64,
