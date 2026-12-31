@@ -92,7 +92,7 @@ def split(text):
     text = "\n".join(prose)
     for pattern in (r"<!--.*?-->", r"\$\$.*?\$\$", r"(`+)(?!`).+?(?<!`)\1(?!`)",
                     r"(?<![\\$])\$[^$\n]+\$", r"\]\([^)\s]*(?:\s+\"[^\"]*\")?\)",
-                    r"^\[[^\]]+\]:.*$", r"^\([\w.:-]+\)=$", r"<[^<>\n]+>", r"https?://\S+"):
+                    r"^\[[^\]]+\]:[^\n]*$", r"^\([\w.:-]+\)=$", r"<[^<>\n]+>", r"https?://\S+"):
         text = re.sub(pattern, blank, text, flags=re.S | re.M)
     return text, code, boxes
 
