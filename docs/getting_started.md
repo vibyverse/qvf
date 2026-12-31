@@ -15,7 +15,8 @@ a request for a calculation.
 ## Install the toolkit
 
 The latest release is **QVF toolkit v0.12.4**, which uses **format version 1**.
-Install its tagged source:
+Install its tagged source. [Install QVF](installation.md) describes the options, the
+other languages, updating and removing.
 
 ```sh
 python -m venv .venv
@@ -146,13 +147,8 @@ it cannot establish scientific correctness.
 
 ## If something goes wrong
 
-| Finding or symptom | Next step |
-|---|---|
-| `E_SHA256_MISMATCH` | Compare with the original file from the program that wrote it. Do not repair an accepted archive by silently changing its hash. |
-| `E_REF_UNRESOLVED` | Check section IDs, kinds and state indices; add the referenced section. |
-| `E_NORMALIZATION` | Check primitive coefficients, AO ordering and the overlap convention in Appendix A. |
-| Valid archive, but no display or an unsupported job | Check that consumer's supported kinds and operations; a valid format alone does not promise support. |
-| An older validator rejects a field that the producer's pinned version accepts | Run the pinned validator and record the identity of both. Do not change source data to fit the older schema. |
+See [Troubleshooting](troubleshooting.md) for problems with the installation, for the
+most common validation findings and for archives that a program does not display.
 
 ## Next
 

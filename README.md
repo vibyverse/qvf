@@ -25,11 +25,15 @@ to the toolkit.
 
 ## Where to start
 
+- **Installation:** [Install QVF](docs/installation.md) for Python, the command line, C++,
+  C, Fortran, JavaScript and Rust.
 - **First archive:** [Getting started](docs/getting_started.md) installs a tagged
   source, writes, reads and validates an archive, and prepares a calculation request.
 - **Existing application:** the [integration guide](docs/integration_guide.md).
 - **What each program supports and keeps:** the
   [family workflow](docs/family_workflow.md).
+- **Problems:** [Troubleshooting](docs/troubleshooting.md).
+- **Citation and license:** [How to cite](docs/citing.md) and [License](docs/license.md).
 
 ## Version
 

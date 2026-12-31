@@ -54,6 +54,7 @@ nav:
       - Conformance: conformance.md
       - Vibyverse suite manifest: spec/vibyverse-suite-spec.md
   - Guides:
+      - Installation: installation.md
       - Getting started: getting_started.md
       - Library guide: library_guide.md
       - Pauli spinors in Bloch wavefunctions: spinors.md
@@ -71,6 +72,7 @@ nav:
       - Reaction workflow interchange: reaction_workflow.md
       - ORCA integration: orca_integration.md
       - Energy decompositions from common programs: energy_decomposition_producers.md
+      - Troubleshooting: troubleshooting.md
   - API reference:
       - Python: api/python.md
       - C++ and C: api/cpp.md
@@ -80,6 +82,8 @@ nav:
       - Roadmap: roadmap.md
       - Work packages: work_packages.md
   - Project:
+      - How to cite: citing.md
+      - License: license.md
       - Governance: governance.md
       - Changelog: changelog.md
       - Contributing: contributing.md

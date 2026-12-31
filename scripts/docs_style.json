@@ -18,6 +18,11 @@
       "page": "README.md",
       "text": "(vibe-view, vibe-sketch and vibe-queue)",
       "reason": "the section explains the former names"
+    },
+    {
+      "page": "docs/citing.md",
+      "text": "Visualization Format — specification",
+      "reason": "the title in CITATION.cff"
     }
   ]
 }
