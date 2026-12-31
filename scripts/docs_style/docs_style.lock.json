@@ -1,0 +1,9 @@
+{
+  "source_repository": "vibyverse/vibyverse",
+  "source_revision": "506a7cb0700dac4a7338e074f64436bd6b42ce65",
+  "files": {
+    "STYLE-GUIDE.md": "34c5cddf386df8fe4285fdc0796a495aa5dd02fba21977444a0107817632096c",
+    "TERMS.md": "04eee8d22912605a15e70eb4f27f38c12b68bd1513599c0ab3dd7eb3f2a6f1f1",
+    "check_docs_style.py": "6d4928207714d26d2dd835fe7488d2368a4f443701eb5ada7c8b2b5a647d2eb5"
+  }
+}
