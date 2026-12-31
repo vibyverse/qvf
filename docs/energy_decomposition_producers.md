@@ -1,17 +1,17 @@
 # Energy decompositions from common programs
 
-This page is informative. It shows how the output of programs that compute
-energy decompositions maps onto the `energy_decomposition` kind (spec § 5.16).
-Each mapping was checked by converting a real output and validating the
-archive, including every declared sum rule. The program versions, systems and
-methods are listed with each table; numbers are rounded for display.
+Look up how the output of a program that computes energy decompositions maps onto the
+`energy_decomposition` kind (spec § 5.16). This page is informative. Each mapping was
+checked by converting a real output and validating the archive, including every declared
+sum rule. The program versions, systems and methods are listed with each table; numbers
+are rounded for display.
 
-The rule of thumb for every scheme is the same:
+The rule of thumb is the same for every scheme:
 
 - Write the terms as printed, with the program's own name in `label`.
 - Nest sub-terms under the term they are part of (`parent`).
-- Declare every additivity the program guarantees as a sum rule, at the
-  precision it prints.
+- Declare every additivity that the program guarantees as a sum rule, at the precision
+  that it prints.
 - Use an `x_` name for a term that has no general meaning outside its scheme.
 
 ## AMS ADF: EDA and ETS-NOCV
@@ -59,14 +59,14 @@ ORCA 6.1.1, PBE-D3BJ/def2-TZVP; water dimer and ethane (spin flip with `FRAG1_SF
 |---|---|---|
 | Bond Energy | `interaction` | |
 | Electrostatic Energy | `electrostatic` | |
-| Pauli Energy + Delta E^0(XC) | `pauli` | ORCA prints the Pauli term without the exchange–correlation change of the frozen state; § 5.16's `pauli` is the sum, written with the two printed values as parts (`x_pauli_without_xc`, `exchange_correlation`) |
+| Pauli Energy + Delta E^0(XC) | `pauli` | ORCA prints the Pauli term without the exchange-correlation change of the frozen state; § 5.16's `pauli` is the sum, written with the two printed values as parts (`x_pauli_without_xc`, `exchange_correlation`) |
 | Orbital Energy | `orbital` | |
 | Delta Dispersion | `dispersion` | |
 | NOCV analysis (DE_k, kcal/mol, 2 decimals) | `orbital_pairs`, `nocv` | DT_k and DV_k as `x_` keys; open shell: `alpha` and `beta` tables |
 
-In the open-shell spin-flip case, ORCA 6.1.1's printed terms miss its own
-Bond Energy by 5.9·10⁻⁵ hartree (0.04 kcal/mol). The sum rule then needs a
-tolerance, and the payload says why in `notes`. This is the case the
+In the open-shell spin-flip case, the terms that ORCA 6.1.1 prints miss its own Bond
+Energy by 5.9·10⁻⁵ hartree (0.04 kcal/mol). The sum rule then needs a tolerance, and the
+payload says why in `notes`. This is the case that the
 declared sum rules exist for.
 
 ## ORCA: local energy decomposition (DLPNO-CCSD(T))
@@ -96,14 +96,15 @@ Psi4 1.9.1, jun-cc-pVDZ; water dimer. One archive holds two decompositions.
 | Ind20,r; Exch-Ind20,r; delta HF,r (2) | `x_ind20r`, `exchange_induction`, `delta_hf` | sum rule to `induction` |
 | Disp20; Exch-Disp20, each with (SS) and (OS) | `x_disp20`, `exchange_dispersion`; the same-spin and opposite-spin parts nested below them | |
 
-F-SAPT (`fisapt0`, links by charge) partitions each monomer into atoms and
-"link" fragments, the electrons of the bonds that the partition cuts. Atoms and
-links are sub-fragments (`parent`). A link is written as the atom pair of its
-bond with an `x_` note, because a fragment is a set of atoms. Every non-zero
-pair of the full analysis is an `interaction` with `fragments: [a, b]`, and its
-six columns (Elst, Exch, IndAB, IndBA, Disp, EDisp) are parts of it. The
-values are printed in kcal/mol to three decimals, so the pair sum rules carry a
-tolerance of 0.005 kcal/mol, and the sum over pairs one of 0.02 kcal/mol.
+F-SAPT (`fisapt0`, links by charge) partitions each monomer into atoms and "link"
+fragments, which are the electrons of the bonds that the partition cuts. Atoms and links
+are sub-fragments (`parent`). A link is written as the atom pair of its bond with an `x_`
+note, because a fragment is a set of atoms.
+
+Every non-zero pair of the full analysis is an `interaction` with `fragments: [a, b]`, and
+its six columns (Elst, Exch, IndAB, IndBA, Disp, EDisp) are parts of it. The values are
+printed in kcal/mol to three decimals. The pair sum rules therefore carry a tolerance of
+0.005 kcal/mol, and the sum over pairs one of 0.02 kcal/mol.
 
 ## CP2K: ALMO-EDA
 
@@ -119,10 +120,12 @@ makes every atom a molecule.
 | ENERGY LOWERING | `charge_transfer` | |
 | `ct_energy_terms` file, i ≠ j | `charge_transfer`, `directed: true`, `fragments: [i, j]` | the transferred charge from `charge_terms` as an `x_` key; the diagonal (intra-fragment) entries as `x_` terms, so the parts sum to the total |
 
-## vibe-qc: periodic EDA, LMO-EDA, Kitaura–Morokuma
+<a id="vibe-qc-periodic-eda-lmo-eda-kitauramorokuma"></a>
 
-vibe-qc writes `energy_decomposition` directly. Its periodic EDA gives NOCV
-eigenvalues and energies per k-point (`kpoint_eigenvalues`,
-`kpoint_energies`) and the NOCV deformation densities as `volume.difference`
-sections. Its molecular LMO-EDA and Kitaura–Morokuma analyses of one set of
-calculations are two `energy_decomposition` sections of one archive.
+## vibe-qc: periodic EDA, LMO-EDA, Kitaura-Morokuma
+
+vibe-qc writes `energy_decomposition` directly. Its periodic EDA gives NOCV eigenvalues
+and energies per k-point (`kpoint_eigenvalues`, `kpoint_energies`) and the NOCV
+deformation densities as `volume.difference` sections. Its molecular LMO-EDA and
+Kitaura-Morokuma analyses of one set of calculations are two `energy_decomposition`
+sections of one archive.

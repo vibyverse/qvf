@@ -1,32 +1,31 @@
 # Integrating a QVF writer into ORCA
 
-This is the concrete worked example behind the code-agnostic
-[integration guide](integration_guide.md) — read that first for the general
-patterns; this page maps them onto ORCA specifically and calls out the one
-subtlety that will bite you if you skip it: **GTO primitive normalization**. The
-approach applies to any code with a GBW-style wavefunction file and text/JSON
-property output.
+Write one `result.qvf` from an ORCA job. It carries the geometry, the wavefunction
+(basis set and MOs), spectra and scalar properties. The user can then open one file in
+vibe-viewer (or any QVF consumer) instead of handling `.gbw`, `.out`, `.property.txt`
+and `.hess` separately.
 
-The goal: after an ORCA job runs, produce a single `result.qvf` that carries the
-geometry, the wavefunction (basis + MOs), spectra, and scalar properties, so the
-user can open one file in vibe-viewer (or any QVF consumer) instead of juggling
-`.gbw`, `.out`, `.property.txt`, and `.hess`.
+This page is the worked example for the general
+[integration guide](integration_guide.md). Read that guide first for the general
+patterns; this page applies them to ORCA. It also describes the one point that causes
+trouble if you skip it: **GTO primitive normalization**. The approach applies to any
+program with a GBW-style wavefunction file and property output as text or JSON.
 
 ## Where the QVF writer sits
 
-Two integration points, either works:
+You can integrate the writer in two places, and either works:
 
-1. **In-process (C++).** Link `qvf::QvfWriter` (see
-   [`library_guide.md`](library_guide.md)) into ORCA and emit the archive at the
-   end of a run, reading straight from ORCA's in-memory structures. Zero external
+1. **In-process (C++).** Link `qvf::QvfWriter` (see the
+   [library guide](library_guide.md)) into ORCA and write the archive at the end of a
+   run, directly from ORCA's in-memory structures. The writer has no external
    dependencies, so it does not complicate the ORCA build.
-2. **Post-processor (Python or C++).** A small tool that reads the `.gbw` and the
-   property/`.json` outputs ORCA already writes, and calls the writer. This keeps
-   ORCA's core untouched and is the quickest way to prototype.
+2. **Post-processor (Python or C++).** A small tool reads the `.gbw` file and the
+   property/`.json` outputs that ORCA already writes, and calls the writer. This keeps
+   ORCA's core untouched and is the quickest way to make a prototype.
 
-ORCA already emits a rudimentary JSON property dump and the binary GBW; the value
-QVF adds is a *typed, checksummed, self-describing* container that consumers read
-without parsing `.out` text.
+ORCA already writes a rudimentary JSON property dump and the binary GBW file. QVF adds a
+*typed, checksummed, self-describing* container that consumers read without parsing
+`.out` text.
 
 ## The mapping at a glance
 
@@ -38,7 +37,7 @@ without parsing `.out` text.
 | Mayer bond orders | `bond_orders` | `{method:"mayer", pairs:[…]}` |
 | IR spectrum (from `.hess` / output) | `spectra.ir` | cm⁻¹ / km·mol⁻¹ |
 | Raman activities | `spectra.raman` | |
-| UV/Vis, CD (TD-DFT) | `spectra.uvvis`, `spectra.ecd` | eV x-axis |
+| UV/Vis, CD (TDDFT) | `spectra.uvvis`, `spectra.ecd` | eV x-axis |
 | NMR shieldings / couplings | `spectra.nmr` | object payload |
 | EPR g/A/D tensors | `spectra.epr` | object payload; see EPR below |
 | SCF iteration energies | `scf_history` | |
@@ -50,34 +49,36 @@ without parsing `.out` text.
 
 ## GBW → `structure` + `wavefunction.gto`
 
-The GBW file holds the geometry, the atom-centered Gaussian basis, and the MO
-coefficient matrix — exactly what `wavefunction.gto` carries. Emit the geometry
-as a `structure` section and reference it from the wavefunction's
-`structure_ref`.
+The GBW file holds the geometry, the atom-centered Gaussian basis set and the MO
+coefficient matrix. This is exactly what `wavefunction.gto` carries. Write the geometry
+as a `structure` section, and reference it from the `structure_ref` of the
+wavefunction.
 
-Build each shell as `{center, l, exponents[], coefficients[], pure}` and pass the
-MO coefficient matrix as `[n_mo, n_ao]` (rows are MOs). For a spin-unrestricted
-run, provide separate α and β matrices.
+Build each shell as `{center, l, exponents[], coefficients[], pure}`, and pass the MO
+coefficient matrix as `[n_mo, n_ao]` (rows are MOs). For a spin-unrestricted run,
+provide separate α and β matrices.
 
-### The normalization trap (read this)
+<a id="the-normalization-trap-read-this"></a>
 
-QVF requires contraction coefficients that apply to **`N_i`-normalized**
-primitives — `N_i` is the *axial* norm of spec Appendix A.1, one factor per
-shell derived from the total `l`:
+### Primitive normalization (read this)
+
+QVF requires contraction coefficients that apply to **`N_i`-normalized** primitives.
+`N_i` is the *axial* norm of spec Appendix A.1, one factor per shell derived from the
+total `l`:
 
 ```
 χ(r) = Σ_i c_i · φ_i(r),   φ_i = N_i · (monomial) · exp(−α_i r²),
 N_i = (2 α_i / π)^{3/4} · (4 α_i)^{l/2} / √((2l−1)!!),   l = l_x + l_y + l_z
 ```
 
-For spherical shells and the axial Cartesian components this coincides with
-unit normalization; for mixed Cartesian components it deliberately does not
-(see the Cartesian caveat below).
+For spherical shells and the axial Cartesian components, this coincides with unit
+normalization. For mixed Cartesian components it does not, by design (see the note on
+Cartesian shells below).
 
-If the source array stores coefficients **pre-multiplied by `N_i`**, the
-stored number is `c_i · N_i`, multiplying an un-normalized primitive.
-Writing those numbers verbatim would apply the normalization twice. Both
-reference writers handle this particular convention with a flag:
+If the source array stores coefficients **pre-multiplied by `N_i`**, the stored number
+is `c_i · N_i`, which multiplies an un-normalized primitive. Writing those numbers
+verbatim would apply the normalization twice. Both reference writers handle this
+particular convention with a flag:
 
 ```cpp
 WavefunctionGTO wf;
@@ -87,61 +88,68 @@ wf.mo_coefficients = { n_mo, n_ao, coeff_data };  // row-major, rows are MOs
 w.add_wavefunction_gto(wf);
 ```
 
-If the extracted coefficients already apply to `N_i`-normalized primitives,
-leave the flag `false`. Confirm the convention of the actual source array;
-the name “GBW” or “engine-native” does not establish it. Other normalizations
-need their own conversion; libcint's radial/angular split is one example.
-Compare pointwise AO and MO values with the source program, as well as
-checking normalization. An orbital's integral alone cannot detect a
-permuted or sign-flipped spherical component.
+If the extracted coefficients already apply to `N_i`-normalized primitives, leave the
+flag `false`. Confirm the convention of the actual source array; the name "GBW" or
+"engine-native" does not establish it. Other normalizations need their own conversion;
+libcint's radial/angular split is one example.
 
-If you emit Cartesian (`pure: false`) shells, re-read spec Appendix A.1 first:
-`N_i` is one factor per shell derived from the total `l`, so mixed components
-such as `d_xy` are deliberately *not* individually unit-normalized. Verify on a
-Cartesian d shell specifically — a spherical-only check will not catch a
-per-component normalization error.
+Compare pointwise AO and MO values with the source program, and also check the
+normalization. The integral of an orbital alone cannot detect a spherical component that
+is permuted or has the wrong sign.
+
+If you write Cartesian (`pure: false`) shells, read spec Appendix A.1 again first.
+`N_i` is one factor per shell derived from the total `l`, so mixed components such as
+`d_xy` are by design *not* individually unit-normalized. Verify this on a Cartesian d
+shell specifically: a check of spherical shells alone does not catch a normalization
+error per component.
 
 ### AO ordering
 
 QVF's in-shell AO order is fixed (spec Appendix A.2): spherical shells are
 ordered `m = −l … +l`; Cartesian shells use libint lexicographic order. If
-ORCA's internal ordering differs for a given `l` (e.g. a different `p` or `d`
+ORCA's internal order differs for a given `l` (for example, a different `p` or `d`
 sequence), permute the coefficient **columns** in the QVF `[n_mo, n_ao]`
 array. A source `[n_ao, n_mo]` array also needs a transpose. Apply the
 corresponding change on both AO axes of overlap and density matrices.
-Spherical signs and scale must match Appendix A.2 as well as the order;
-otherwise the stored coefficients describe different orbitals.
+
+The signs and scale of spherical components must match Appendix A.2 as well as the
+order. Otherwise the stored coefficients describe different orbitals.
 
 ### Write the overlap matrix
 
-ORCA computes the AO overlap matrix anyway. Permute it into QVF AO order and
-write it as the `overlap` member (`WavefunctionGTO::overlap`, or
-`qvf_set_wavefunction_overlap` from C). Every QVF validator then compares its
-diagonal with the self-overlaps spec Appendix A.1 gives for the coefficients in
-`basis.json`: a missing `N_i` divide, a wrong AO order or a per-component
-normalized Cartesian shell fails with `E_NORMALIZATION` before any orbital is
-drawn.
+ORCA computes the AO overlap matrix anyway. Permute it into QVF AO order and write it as
+the `overlap` member (`WavefunctionGTO::overlap`, or `qvf_set_wavefunction_overlap` from
+C). Every QVF validator then compares its diagonal with the self-overlaps that spec
+Appendix A.1 gives for the coefficients in `basis.json`. A missing `N_i` divide, a wrong
+AO order or a Cartesian shell normalized per component fails with `E_NORMALIZATION`
+before any orbital is drawn.
 
 ### Effective core potentials
 
-Calculations with the def2 basis sets put effective core potentials on the
-elements beyond krypton (def2-ECP), and ORCA lets an input assign others. A
-wavefunction from such a run describes only the valence electrons, so a
-consumer needs to know which cores are missing. Write one `basis.ecp` entry per
-ECP atom (spec § 5.3): `center`, `n_core_electrons` (28 for iodine with
-def2-ECP), `label` (for example `"def2-ECP"`), and, when the potential itself
-should be evaluable, its `projectors`: the local part (`local: true`, labelled
-with the highest `l`) and the semi-local channels, each as the terms
-`c r^(n−2) exp(−α r²)` of the usual tabulation (`powers` holds the `n`). Also
-write `n_electrons` (`Σ Z − Σ n_core_electrons − charge`) on the basis, which
-the occupations must sum to, and keep `provenance.n_electrons` equal to it.
-From C, `qvf_set_wavefunction_ecp_json` takes the entries as a JSON array.
+Calculations with the def2 basis sets put effective core potentials (ECPs) on the
+elements beyond krypton (def2-ECP), and an ORCA input can assign others. A wavefunction
+from such a run describes only the valence electrons, so a consumer needs to know which
+cores are missing.
+
+Write one `basis.ecp` entry per ECP atom (spec § 5.3) with:
+
+- `center`
+- `n_core_electrons` (28 for iodine with def2-ECP)
+- `label` (for example `"def2-ECP"`)
+- `projectors`, when a consumer should be able to evaluate the potential itself: the
+  local part (`local: true`, labeled with the highest `l`) and the semi-local channels,
+  each as the terms `c r^(n−2) exp(−α r²)` of the usual tabulation (`powers` holds the
+  `n`)
+
+Also write `n_electrons` (`Σ Z − Σ n_core_electrons − charge`) on the basis. The
+occupations must sum to it. Keep `provenance.n_electrons` equal to it. From C,
+`qvf_set_wavefunction_ecp_json` takes the entries as a JSON array.
 
 ## Spectra
 
-ORCA writes spectra into the output and dedicated files (`.hess` for
-vibrational/IR/Raman; TD-DFT blocks for UV/Vis and CD). Parse the frequency /
-intensity columns and emit the matching `spectra.*` kind:
+ORCA writes spectra into the output and into dedicated files (`.hess` for
+vibrational/IR/Raman; TDDFT blocks for UV/Vis and CD). Parse the columns with
+frequencies and intensities, and write the matching `spectra.*` kind:
 
 ```cpp
 Spectrum ir;
@@ -150,26 +158,35 @@ ir.intensities = /* km/mol */;
 w.add_spectrum("spectra.ir", ir);
 ```
 
-The two arrays must have the same length (spec § 5.4). `frequencies` holds the
-x axis in the kind's spec § 4.3 unit — cm⁻¹ for IR, eV for UV/Vis — even where
-the values are energies. If you write another unit (UV/Vis in nm, say), or a
-kind § 4.3 gives no unit (Raman, ECD, VCD), build the payload as a `qvf::Json`
-and declare it with `x_units` / `y_units`; the same object carries optional
-`peaks`, `broadening`, and the `raman` / `uvvis` blocks (`$defs/SpectrumPayload`).
-Write `sampling` too: `lines` for the sticks of a TDDFT or frequency
-calculation, `curve` for a broadened spectrum such as an ESD or `orca_mapspc`
-curve, with the line shape it applied (`voigt` with `fwhm_gaussian` and
-`fwhm_lorentzian`, or `pseudo_voigt` with `eta` and `fwhm`, all full widths).
-A RIXS plane is a `spectra.2d` section (provisional; spec § 5.4). The column
-layouts of these ORCA 7 files are not yet confirmed against real output.
+The two arrays must have the same length (spec § 5.4). `frequencies` holds the x axis in
+the unit that spec § 4.3 gives for the kind (cm⁻¹ for IR, eV for UV/Vis), even where the
+values are energies.
 
-`spectra.nmr` is object-shaped — build it as a `qvf::Json` and use the JSON
-overload of `add_spectrum`. Its fields are typed by `$defs/NmrSpectrumPayload`
-(spec § 5.4): `isotope`, `reference`, `solvent`; `chemical_shifts` entries
-`{atom_index, symbol?, isotropic_shift_ppm, anisotropy_ppm?, asymmetry?}`;
-`shielding_tensors` entries `{atom_index, tensor (3×3, ppm), isotropic_ppm}`;
-and `j_couplings` entries `{i, j, value_hz, isotope_i?, isotope_j?}`. Shifts
-are in ppm relative to `reference`, couplings in Hz, and atom indices are
+Build the payload as a `qvf::Json` and declare the unit with `x_units` / `y_units` if you
+write another unit (UV/Vis in nm, for example), or a kind to which § 4.3 gives no unit
+(Raman, ECD, VCD). The same object carries optional `peaks`, `broadening`, and the
+`raman` / `uvvis` blocks (`$defs/SpectrumPayload`).
+
+Write `sampling` too:
+
+- `lines` for the sticks of a TDDFT or frequency calculation
+- `curve` for a broadened spectrum such as an ESD or `orca_mapspc` curve, with the line
+  shape it applied (`voigt` with `fwhm_gaussian` and `fwhm_lorentzian`, or
+  `pseudo_voigt` with `eta` and `fwhm`, all full widths)
+
+A RIXS plane is a `spectra.2d` section (provisional; spec § 5.4). The column layouts of
+these ORCA 7 files are not yet confirmed against real output.
+
+`spectra.nmr` is an object. Build it as a `qvf::Json` and use the JSON overload of
+`add_spectrum`. `$defs/NmrSpectrumPayload` defines the types of its fields (spec § 5.4):
+
+- `isotope`, `reference`, `solvent`
+- `chemical_shifts` entries
+  `{atom_index, symbol?, isotropic_shift_ppm, anisotropy_ppm?, asymmetry?}`
+- `shielding_tensors` entries `{atom_index, tensor (3×3, ppm), isotropic_ppm}`
+- `j_couplings` entries `{i, j, value_hz, isotope_i?, isotope_j?}`
+
+Shifts are in ppm relative to `reference`, couplings are in Hz, and atom indices are
 0-based.
 
 ```cpp
@@ -188,12 +205,14 @@ nmr.set("isotope", "1H").set("reference", "TMS").set("solvent", "chloroform")
 w.add_spectrum("spectra.nmr", nmr);
 ```
 
-## EPR — the canonical `spectra.epr` kind
+<a id="epr--the-canonical-spectraepr-kind"></a>
 
-EPR is a **canonical** kind (`spectra.epr`), paralleling `spectra.nmr`: a single
-object-shaped `spectrum` member carrying the g-tensor, per-nucleus hyperfine (A)
-tensors, and the zero-field-splitting (D) tensor. vibe-viewer renders it in a
-dedicated panel. Emit it like any other object-shaped spectrum:
+## EPR: the canonical `spectra.epr` kind
+
+EPR has a **canonical** kind, `spectra.epr`, parallel to `spectra.nmr`. A single
+`spectrum` member, which is an object, carries the g-tensor, the hyperfine (A) tensors of
+the nuclei and the zero-field-splitting (D) tensor. vibe-viewer shows it in a dedicated
+panel. Write it like any other spectrum that is an object:
 
 ```cpp
 Json epr = Json::object();
@@ -207,18 +226,21 @@ epr.set("zero_field_splitting", zfs);
 w.add_spectrum("spectra.epr", epr);           // Python: w.add_spectrum("spectra.epr", payload=epr)
 ```
 
-Units are fixed: g-values dimensionless, hyperfine and zero-field-splitting
-parameters in MHz. The fields are typed by `$defs/EprSpectrumPayload` (spec
-§ 5.4): `g_tensor` `{matrix (3×3), isotropic, principal}`, `hyperfine` entries
-(`atom_index` required), and `zero_field_splitting` `{d_mhz, e_mhz,
-tensor_mhz (3×3)}`, with tensors as three rows in the structure's Cartesian
-frame. The payload is permissive: every field is optional and unknown keys are
-allowed, so emit whichever subset you computed.
+Units are fixed: g-values are dimensionless, and hyperfine and zero-field-splitting
+parameters are in MHz. `$defs/EprSpectrumPayload` defines the types of the fields
+(spec § 5.4):
 
-**When to still reach for the vendor namespace.** `spectra.epr` covers the common
-g/A/D parameters. For genuinely non-standard data that has *no* canonical kind
-(a bespoke analysis, an experimental property), use `x_<vendor>.*` and declare it
-in the root `extensions` block:
+- `g_tensor` `{matrix (3×3), isotropic, principal}`
+- `hyperfine` entries (`atom_index` required)
+- `zero_field_splitting` `{d_mhz, e_mhz, tensor_mhz (3×3)}`
+
+Tensors are three rows in the structure's Cartesian frame. The payload is permissive:
+every field is optional and unknown keys are allowed, so write whichever subset you
+computed.
+
+**When to use the vendor namespace.** `spectra.epr` covers the common g/A/D parameters.
+For non-standard data that has *no* canonical kind (a special analysis, an experimental
+property), use `x_<vendor>.*` and declare it in the root `extensions` block:
 
 ```cpp
 Json ext = Json::object();
@@ -232,9 +254,9 @@ w.add_vendor_section("x_orca.my_property", members, /*critical=*/false);
 ```
 
 Set `critical: false` unless the section changes how the rest of the file must be
-interpreted. When a vendor kind stabilizes across two independent producers it
-can be promoted to canonical via the registry process (spec § 7.5) — which is
-exactly how `spectra.epr` itself was standardized.
+interpreted. When a vendor kind stabilizes across two independent producers, it can be
+promoted to canonical through the registry process (spec § 7.5). `spectra.epr` itself was
+standardized exactly this way.
 
 ## Scalar properties and provenance
 
@@ -257,23 +279,24 @@ prov.set("scf_energy", e);
 w.set_provenance(prov);
 ```
 
-Leave `hostname` out of `provenance` (it is deprecated, spec § 3.2, and
-`set_provenance` drops it by default), and note that the `.inp` / `.out` you
-embed in `run.record` commonly carry absolute paths, user names, and node
-names — see "Sharing and sanitisation" in spec § 5.8 before an archive leaves
-your machine.
+Leave `hostname` out of `provenance`: it is deprecated (spec § 3.2), and
+`set_provenance` drops it by default. The `.inp` / `.out` files that you embed in
+`run.record` commonly carry absolute paths, user names and node names. Read "Sharing and
+sanitisation" in spec § 5.8 before an archive leaves your computer.
 
-## Validate before you ship it
+<a id="validate-before-you-ship-it"></a>
 
-Run the bundled validator on every archive your integration produces, in your CI:
+## Validate every archive
+
+In your CI, run the bundled validator on every archive that your integration produces:
 
 ```sh
 python python/qvf_reader.py result.qvf
 ```
 
-It verifies sha256 integrity, binary sizing, id uniqueness, reference
-resolution, and (with `jsonschema` installed) full schema conformance. A green
-run means any QVF consumer — including vibe-viewer — will read your file.
+It verifies sha256 integrity, binary sizes, unique IDs, reference resolution and (with
+`jsonschema` installed) full schema conformance. A run without errors means that any QVF
+consumer, including vibe-viewer, will read your file.
 
 ## Checklist for an ORCA → QVF integration
 
