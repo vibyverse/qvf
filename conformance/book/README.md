@@ -38,6 +38,31 @@ PYTHONPATH=python:conformance/book python -c 'import os, test_science as t; t.wr
 PYTHONPATH= "$VIEWER_PYTHON" conformance/book/viewer.py "$BOOK_ROOT" "$LIH"
 ```
 
+### Cross-project replay
+
+Use a QVF interpreter with PySCF, NumPy, pytest and jsonschema. Set
+PRODUCER_PYTHON to the vibe-qc interpreter, VIEWER_PYTHON to the Viewer
+interpreter and BOOK_ROOT to the existing book checkout. Use absolute
+paths. Each subprocess imports its own installed libraries.
+
+```sh
+PYTHONPATH=python python -m pytest -q -rx conformance/book/exchange.py
+```
+
+The test writes temporary synthetic inputs only. Keep the output private
+because producer metadata can identify the host. It checks the arguments
+prepared for a rerun without executing the job. The shifted mesh uses
+synthetic orthonormal orbitals in a PySCF KUHF object. PySCF evaluates
+the atomic orbitals at five points. Viewer independently evaluates all
+eight k, spin and band combinations on the matching grid. The comparison
+includes the two-cell normalization and the complex phase at both ends.
+
+Two known omissions have dedicated expected failures. A missing solvent
+argument or missing plotted binary energy alone triggers that result.
+Other read failures and numerical mismatches fail normally. Add
+`--runxfail` for strict adoption checks. A corrected runtime must pass
+both cases before claiming support.
+
 On refresh, review count changes, chapter joins, source versions, failures
 and private strings before replacing the CSV. Keep old diagnostic values
 identifiable. Compare numerical projections to the originals with replay.py.

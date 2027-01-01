@@ -150,6 +150,22 @@ registry or format change follows from this census.
 The selection and collection are external examples. Neither defines
 a v1 field or establishes agreement between independent implementations.
 
+## Producer and consumer replay
+
+The [optional cross-project checks](../conformance/book/README.md#cross-project-replay)
+use separate runtimes. Results below apply to the tested versions only.
+
+| Exchange | Observed result |
+|---|---|
+| vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Check the newer producer fix before using reruns (#2957). |
+| QVF to Viewer cd23ca02 | The summary distinguishes failed optimization from converged SCF. The external selection and raw members recover the restart, changing cells and gradients. The renderer keeps 0, 2.5 and 7.5 fs. The raw reader returns binary energies but the plot omits them (Viewer #543). |
+| QVF extXYZ round trip and ASE readback | The converter preserves saved times with the explicit extXYZ key `time_fs`. A missing frame leaves a gap. |
+| PySCF 2.14.0 adapter to Viewer cd23ca02 | Complex fields agree within 1e-8 at five points per orbital for both spins and bands at fractional k = ±1/4. The frozen chain also passes the band-axis and spin check. The original Si meshes reproduce all three sampled gaps and 28 electrons. |
+
+Synthetic adapter checks and vendor restart layouts cannot establish
+a full release cycle of independent production use. Keep the canonical
+Bloch kind provisional under the existing promotion rules.
+
 ## Compatibility and adoption
 
 | Participant | Evidence | Next acceptance |
@@ -157,7 +173,7 @@ a v1 field or establishes agreement between independent implementations.
 | Python QVF | f2c39cc checks JSON extents and exports binary energies ([#65](https://github.com/vibyverse/qvf/issues/65)). | Qualify a released toolkit with the same tests. |
 | C++/C, JS, Rust | 4544b11 rejects six trajectory and reaction path count mismatches in C++, JS and Rust. | Check released consumers with missing steps and restart boundaries. |
 | vibe-qc | 0.19.15 originals. Producer issues 2091 and 2116 cover count and history defects, 2957 solvent, 2988 gradients. | Verify new writes with a released pin and the same numerical cases. Retain the old classifications. |
-| vibe-viewer | Source cd23ca02, schema pin 0.12.4. Restricted LiH original and projected §5.3.1 arrays agree exactly. Orbital sample maximum difference zero. | Check open-shell, nontrivial complex phases, mesh labels and independent convergence indicators (Viewer 542, 538). |
+| vibe-viewer | Source cd23ca02, schema pin 0.12.4. Restricted LiH original and projected §5.3.1 arrays agree exactly. Orbital sample maximum difference zero. | Verify plot support, mesh labels and convergence indicators in a released build (Viewer 542, 538). |
 | vibe-sketcher | Source 0e200c02 checks a minimum 0.10 writer. Import verification tracked in Sketcher 555. | Exercise a large unused grid and geometry return with reordered equal elements and explicit map. |
 | vibe-scheduler | Queue contract separates submission and artifact transport. Scheduler 464 tracks failed attempts. | Match attempt and artifact digests through retries without publishing rejected results. |
 | Calculation, figure and editorial review | Original logs, sidecars, ledgers and independent repeats. | Require rounded table replay and portable scene recipes. Preserve historical qualifications. |

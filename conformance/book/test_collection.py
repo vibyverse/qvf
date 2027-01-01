@@ -105,7 +105,7 @@ def test_swapped_reference(tmp_path, collection, change, reason):
         difference(tmp_path, collection)
 
 
-def test_retained_steps(tmp_path):
+def write_retained_steps(tmp_path):
     path = tmp_path / "optimization.qvf"
     x = np.zeros((4, 2, 3))
     x[:, 1, 0] = [1., 1.2, .8, .8]
@@ -114,7 +114,7 @@ def test_retained_steps(tmp_path):
     gradients[:, 1, 0] = [.003, .005, .0015, .0015]
     cells = np.stack([np.diag([a, 6., 10.]) for a in (5., 5.3, 5.2, 5.2)])
     with Writer(path, "qvf-conformance", "1", "optimization") as w:
-        w.set_provenance(run_status="failed", scf_converged=True)
+        w.set_provenance(run_status="failed", scf_converged=True, optimization={"converged": False})
         w.add_structure([{"symbol": "H", "position": pos.tolist()} for pos in x[-1]],
                         lattice_vectors=cells[-1].tolist(), pbc=[True, True, False])
         w.add_trajectory({"symbols": ["H", "H"], "kind": "optimization", "pbc": [True, True, False]},
@@ -127,6 +127,11 @@ def test_retained_steps(tmp_path):
                 "termination": "step limit", "optimizer": "BFGS"}
     sidecar = tmp_path / "selection.json"
     sidecar.write_text(json.dumps(evidence))
+    return path, sidecar
+
+
+def test_retained_steps(tmp_path):
+    path, sidecar = write_retained_steps(tmp_path)
     selection = json.loads(sidecar.read_text())
     assert selection["archive"] == digest(path.read_bytes())
     with Reader(path) as r:
