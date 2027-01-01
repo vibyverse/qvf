@@ -280,6 +280,19 @@ function trajectoryErrors(
   const coords = shapeOf(coordsSpec);
   if (coords !== null && coords.length === 3 && coords[2] === 3) {
     const [nFrames, nAtoms] = coords as [number, number, number];
+    if (meta !== null) {
+      if (has(meta, "n_frames") && meta.n_frames !== nFrames) {
+        errors.push(["metadata", `${sec}metadata.n_frames must match the frames of coords (spec § 5.5)`]);
+      }
+      for (const field of ["symbols", "atomic_numbers", "atoms", "energies"]) {
+        const frames = field === "energies";
+        if (frames && has(members, "energies")) continue; // dual arrays checked below
+        const values = meta[field];
+        if (Array.isArray(values) && values.length !== (frames ? nFrames : nAtoms)) {
+          errors.push(["metadata", `${sec}metadata.${field} must match the ${frames ? "frames" : "atoms"} of coords (spec § 5.5)`]);
+        }
+      }
+    }
     const vectors = [nFrames, nAtoms, 3];
     for (const role of ["velocities", "gradient"]) {
       const shape = shapeOf(members[role]);

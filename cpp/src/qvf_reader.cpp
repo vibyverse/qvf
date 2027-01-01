@@ -928,6 +928,19 @@ inline std::vector<std::pair<std::string, std::string>> trajectory_errors(
     // are only compared against a [n_frames, n_atoms, 3] coords.
     std::vector<int64_t> coords, shape;
     if (shape_of(coords_spec, coords) && coords.size() == 3 && coords[2] == 3) {
+        if (meta) {
+            const Json* count = get(*meta, "n_frames");
+            if (count && (!count->is_number() || count->as_double() != static_cast<double>(coords[0])))
+                errs.emplace_back("metadata", sec + "metadata.n_frames must match the frames of coords (spec § 5.5)");
+            for (const std::string field : {"symbols", "atomic_numbers", "atoms", "energies"}) {
+                const bool frames = field == "energies";
+                if (frames && get(members, "energies")) continue;  // dual arrays checked below
+                const Json* values = get(*meta, field);
+                if (values && values->is_array() && values->size() != static_cast<size_t>(coords[frames ? 0 : 1]))
+                    errs.emplace_back("metadata", sec + "metadata." + field + " must match the " +
+                                      (frames ? "frames" : "atoms") + " of coords (spec § 5.5)");
+            }
+        }
         const std::vector<int64_t> vectors = {coords[0], coords[1], 3};
         const std::vector<int64_t> scalars = {coords[0]};
         for (const char* role : {"velocities", "gradient"})

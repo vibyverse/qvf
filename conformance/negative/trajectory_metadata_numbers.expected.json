@@ -1,0 +1,10 @@
+{
+  "archive": "trajectory_metadata_numbers.qvf",
+  "description": "A trajectory with two frames and three atoms but metadata.atomic_numbers set to [8, 1] (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

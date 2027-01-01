@@ -1,0 +1,10 @@
+{
+  "archive": "reaction_path_metadata_symbols.qvf",
+  "description": "A reaction.path with two frames and three atoms but metadata.symbols set to ['O', 'H'] (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

@@ -372,6 +372,27 @@ fn trajectory_errors(
     if let Some(coords) = shape_of(members.get("coords")) {
         if coords.len() == 3 && coords[2] == 3.0 {
             let (n_frames, n_atoms) = (coords[0], coords[1]);
+            if let Some(meta) = meta {
+                if meta.get("n_frames").is_some_and(|v| v.as_f64() != Some(n_frames)) {
+                    errors
+                        .push(("metadata".into(), format!("{s}metadata.n_frames must match the frames of coords (spec § 5.5)")));
+                }
+                for field in ["symbols", "atomic_numbers", "atoms", "energies"] {
+                    let frames = field == "energies";
+                    if frames && members.contains_key("energies") {
+                        continue; // dual arrays checked below
+                    }
+                    let (count, axis) = if frames { (n_frames, "frames") } else { (n_atoms, "atoms") };
+                    if let Some(values) = meta.get(field).and_then(Value::as_array) {
+                        if values.len() as f64 != count {
+                            errors.push((
+                                "metadata".into(),
+                                format!("{s}metadata.{field} must match the {axis} of coords (spec § 5.5)"),
+                            ));
+                        }
+                    }
+                }
+            }
             let vectors = [n_frames, n_atoms, 3.0];
             for role in ["velocities", "gradient"] {
                 if let Some(shape) = shape_of(members.get(role)) {

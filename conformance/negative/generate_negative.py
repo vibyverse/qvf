@@ -1644,6 +1644,46 @@ def _():
             _err("E_MEMBER_MALFORMED"), None)
 
 
+def _metadata_extent(kind, field, value):
+    a = base_archive()
+    section = _trajectory(a, {"symbols": ["O", "H", "H"], field: value})
+    section["kind"] = kind
+    return (a.to_bytes(),
+            f"A {kind} with two frames and three atoms but metadata.{field} "
+            f"set to {value!r} (spec § 5.5).",
+            _err("E_MEMBER_MALFORMED"), None)
+
+
+@case("trajectory_metadata_short_energies")
+def _():
+    return _metadata_extent("trajectory", "energies", [-76.0])
+
+
+@case("reaction_path_metadata_long_energies")
+def _():
+    return _metadata_extent("reaction.path", "energies", [-76.0, -75.9, -76.1])
+
+
+@case("trajectory_metadata_frame_count")
+def _():
+    return _metadata_extent("trajectory", "n_frames", 3)
+
+
+@case("reaction_path_metadata_symbols")
+def _():
+    return _metadata_extent("reaction.path", "symbols", ["O", "H"])
+
+
+@case("trajectory_metadata_numbers")
+def _():
+    return _metadata_extent("trajectory", "atomic_numbers", [8, 1])
+
+
+@case("trajectory_metadata_atoms")
+def _():
+    return _metadata_extent("trajectory", "atoms", [{"symbol": "O", "atomic_number": 8}])
+
+
 @case("trajectory_energies_disagree")
 def _():
     a = base_archive()

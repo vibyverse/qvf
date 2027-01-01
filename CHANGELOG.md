@@ -18,8 +18,8 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 ### Fixed
 
 - Python extXYZ export retains binary trajectory energies. The Python writer
-  and validator check atom counts, frame counts and JSON energy lengths
-  against coordinates for trajectories and reaction paths (§5.5, #65).
+  and all four validators check atom counts, frame counts and JSON energy
+  lengths against coordinates for trajectories and reaction paths (§5.5, #65, #66).
 - `vasp-outcar` import reads an OUTCAR from which the licensed POTCAR text was
   removed before sharing. The elements then come from the `POTCAR:` lines (#37).
 

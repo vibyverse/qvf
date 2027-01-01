@@ -1,0 +1,10 @@
+{
+  "archive": "trajectory_metadata_frame_count.qvf",
+  "description": "A trajectory with two frames and three atoms but metadata.n_frames set to 3 (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}
