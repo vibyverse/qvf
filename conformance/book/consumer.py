@@ -24,6 +24,16 @@ def attempt(path):
                                    rtol=0, atol=1e-9)
 
 
+def evidence(path):
+    with QVFReader(path) as r:
+        assert r.provenance["n_electrons"] == 2
+        assert sum(r.read_wavefunction_gto("wf").occupations) == 2
+        rows = r.read_scf_history("scf_hist0").iterations
+        assert rows[0]["x_vibeqc_grad_max"] == .03
+        assert rows[1]["x_vibeqc_fock_mixing"] == 0.
+        assert rows[1]["delta_e"] == -.1
+
+
 def sparse(path):
     with QVFReader(path) as r:
         renderer = TrajectoryRenderer(r.get_section("trajectory"), r)
@@ -111,4 +121,4 @@ def shifted(path):
 
 
 if __name__ == "__main__":
-    {"attempt": attempt, "sparse": sparse, "retained": retained, "meshes": meshes, "shifted": shifted}[sys.argv[1]](Path(sys.argv[2]))
+    {"attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained, "meshes": meshes, "shifted": shifted}[sys.argv[1]](Path(sys.argv[2]))

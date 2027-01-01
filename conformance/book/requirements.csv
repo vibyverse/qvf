@@ -2,8 +2,8 @@ id,scope,priority,class,spec,kind,fixture,producer,consumer,acceptance,issue,mil
 extent,II.20 III.20,P0,3+4+7,5.5,trajectory,test_metadata_extents_match_coords,JSON frame arrays,Python fixed,reject unmatched counts for trajectory and reaction.path,65,next,1,pending
 export,II.34 III.20,P0,4,5.5,trajectory,test_binary_trajectory_energy_correspondence,binary allowed,Python fixed,retain both energies and opposite derivative signs,65,next,1,pending
 container,all,P1,7+11,2.1-2.3,container,test_compatibility,ZIP,Python,refuse bad size and truncation and read withdrawn version with warning,1,phase4,1,pending
-ecp,I.20 II.15 III.23,P0,5+8,3.2+5.3,wavefunction.gto,wavefunction_ecp,25 count conflicts,Python rejects,Au2 38 explicit electrons after two 60-electron cores,67,next,1,pending
-history,III.7 III.10 III.11,P1,5+8,5.7,scf_history,inventory,5 invalid histories,Python rejects,retain extra diagnostics under extension keys,67,next,1,pending
+ecp,I.20 II.3 II.10 II.15 III.23,P0,5+8,3.2+5.3,wavefunction.gto,test_historical_conflicts,25 count conflicts,explicit counts checked,Au2 38 explicit electrons after two 60-electron cores,67,next,1,pending
+history,III.7 III.10 III.11,P1,5+8,5.7,scf_history,test_historical_conflicts,5 invalid histories,34 projected iterations,retain extra diagnostics under extension keys,67,next,1,pending
 settings,all,P1,1+5+11,3.2+5.8+5.9,job.spec,job_spec_full,resolved_settings open,compare normalized values,detect changed mesh cutoff or seed even for equal method,67,next,1,pending
 verdict,I.19 II.26 II.28 II.32,P1,1+7,3.2+5.8,run.record,test_molecular,producer verdict,review external,keep unstable unsupported and unknown distinct,67,next,1,pending
 restart,II.20 III.20,P1,1+5,3.2+5.5,trajectory,test_partial_optimization,steps not standardized,scheduler pending,retain failed terminal and running checkpoint despite SCF success,66,next,1,pending
@@ -17,7 +17,7 @@ cell,III.3-14 III.23,P1,11,4.3+5.1+5.7,structure,structure_slab_2d,mixed dimensi
 mesh,III.1 III.3 III.8,P1,9+11,5.3.1,wavefunction.bloch,test_mesh,vendor blocks,Viewer restricted,Si sampled gaps within 1e-6 eV and LiH count 4,68,phase4,1,pending
 path,III.4 III.7 III.9,P1,7+11,5.6,bands,bloch,no canonical bands in census,Viewer pending,keep weighted samples distinct from dispersion path and align Fermi zero,68,phase4,1,pending
 phase,III.15,P1,7+11,5.2+5.3.1,volume.orbital,test_midpoint,signed field,fragment analysis,retain relative phase and fixed and relaxed midpoint cross terms,68,phase4,1,pending
-embedding,III.10-11,P1,1+11,5.1+7.3,x_vibeqc.cyclic_cluster,inventory,vendor,qualification pending,identify physical repeat and embedding separately,68,phase4,1,pending
+embedding,III.10-11,P1,1+11,5.1+7.3,x_vibeqc.cyclic_cluster,test_historical_conflicts,vendor,four clusters replayed,identify physical repeat and embedding separately,68,phase4,1,pending
 modes,II.22-23,P2,11,5.5+5.11,vibrations,water_freq,displacements and Hessian,book checks,three nonzero frequencies within 0.05 inverse cm and translation sum rule,1,phase4,1,pending
 excitation,II.28-29,P2,7+11,5.4+5.12,excited_states,ch2o_hf_tda,raw states,Python reconstruction,length gauge oscillator strength within 1e-8 retain instability,1,phase4,1,pending
 response,II.10 II.30 II.36,P2,7+11,5.13,properties.electric,properties_molecular,method dependent,review,compare tensor units and dipole norms,1,phase4,1,pending
@@ -28,7 +28,7 @@ geometry,II.20-21 III.17-18,P2,9+11,5.1+5.5,reaction.path,neb_pt_F,9 images,Sket
 large,III.14,P2,4+11,6.1,volume.density,inventory,137025756 byte grid,Sketcher qualification pending,read selected geometry without loading grid,1,phase4,1,pending
 conversion,I.14 II.34 III.5 III.9 III.12,P2,11,4.3+5.10,forces,forces_hessian,CP2K conversions,Python,compare force signs and units with original,37,unassigned,1,pending
 preservation,all,P3,9+11,3.5+7.3,metadata,test_sources,21 originals,Python repack,retain all declared members and provenance including extensions,1,phase4,1,pending
-solvent,II.32,P0,5,5.9,job.spec,test_geometry_and_basis_identity,0.19.15 omits solvent,replay unsafe,match original settings before rerun and preserve water continuum,67,next,1,pending
+solvent,II.32,P0,5,5.9,job.spec,test_geometry_and_basis_identity,0.19.15 omits solvent,development rerun arguments checked,match original settings before rerun and preserve water continuum,67,next,1,pending
 selection,II.20 III.20,P1,1+5,5.5+5.10,trajectory,test_retained_steps,external selection,Python replay,recover rejected step and restart with changing cell and free gradient,66,next,1,pending
 comparison,III.20,P1,1+11,3.2+5.8+5.9,run.record,test_swapped_reference,synthetic attempts,external pilot,reject swapped water even with updated digest,67,next,1,pending
 fold,III.3,P1,9+11,5.3.1+5.6,wavefunction.bloch,test_bloch_metric,finite overlap cutoff,independent Gaussian sum,reproduce normalization at source cutoff and detect extended drift,68,phase4,1,pending

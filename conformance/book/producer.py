@@ -17,9 +17,28 @@ def write_attempt(stem):
               run_record={"program": "example", "input_text": "synthetic", "exit_status": 1})
 
 
+def write_evidence(stem):
+    """Synthetic LiH. Exercise serialization without an electronic structure job."""
+    import numpy as np
+
+    molecule = vq.Molecule([vq.Atom(3, [0., 0., 0.]), vq.Atom(1, [0., 0., 3.])])
+    plan = OutputPlan(stem, "molecular_scf", "rhf", "example", None, ())
+    wf = {"basis": [{"center": i, "l": 0, "exponents": [1.], "coefficients": [1.]} for i in range(2)],
+          "ecp": [{"center": 0, "n_core_electrons": 2}], "n_electrons": 2,
+          "mo_metadata": {"n_ao": 2, "n_mo": 2, "spin": "restricted", "orbital_kind": "canonical",
+                          "occupation_semantics": "electron_occupation", "occupations": [2., 0.],
+                          "energies": [-.5, .2]},
+          "mo_coefficients": np.eye(2)}
+    write_qvf(stem, plan, molecule=molecule, wf_data=wf, ecp_total_ncore=2,
+              scf_history_data=[{"iter": 1, "energy_eh": -1., "grad_max": .03},
+                                {"iter": 2, "energy_eh": -1.1, "delta_e": -.1, "fock_mixing": 0.}])
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "write":
         write_attempt(Path(sys.argv[2]))
+    elif sys.argv[1] == "evidence":
+        write_evidence(Path(sys.argv[2]))
     else:
         from vibeqc.qvf_job import _runner_kwargs, load_job_container
 

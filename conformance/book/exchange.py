@@ -98,3 +98,17 @@ def test_shifted_mesh(tmp_path):
     fields = np.einsum("kxa,skam->ksmx", ao, mf.mo_coeff) / np.sqrt(2)
     np.save(path.with_suffix(".npy"), fields)
     invoke("VIEWER_PYTHON", "consumer.py", "shifted", path)
+
+
+def test_producer_evidence(tmp_path):
+    invoke("PRODUCER_PYTHON", "producer.py", "evidence", tmp_path / "lih")
+    path = tmp_path / "lih.qvf"
+    assert validate_qvf(path)["ok"]
+    with Reader(path) as reader:
+        basis = reader.json("wf", "basis")
+        assert basis["ecp"] == [{"center": 0, "n_core_electrons": 2}]
+        assert basis["n_electrons"] == reader.raw_manifest["provenance"]["n_electrons"] == 2
+        assert reader.json("scf_hist0", "iterations") == {"iterations": [
+            {"iter": 1, "energy_eh": -1., "x_vibeqc_grad_max": .03},
+            {"iter": 2, "energy_eh": -1.1, "delta_e": -.1, "x_vibeqc_fock_mixing": 0.}]}
+    invoke("VIEWER_PYTHON", "consumer.py", "evidence", path)

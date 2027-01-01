@@ -16,6 +16,24 @@ schema. Preserve these original files and record the reason for rejection.
 Use the producer fixes for new results. Do not silently repair archived
 energies or loosen the schema.
 
+The read-only replay verifies each rejection against its expected error
+code. For the 25 count conflicts, the occupation sums match the explicit
+electrons in every basis. The provenance includes the replaced cores.
+
+| System | Files | Electrons before core replacement | Explicit electrons |
+|---|---:|---:|---:|
+| Au | 6 | 79 | 19 |
+| Au₂ | 11 | 158 | 38 |
+| Au₄ | 4 | 316 | 76 |
+| Cu₄ | 4 | 116 | 76 |
+
+The five rejected histories contain 34 iterations. Temporary projections
+keep the standard fields and prefix extra diagnostics with `x_vibeqc_`.
+All five projections validate. For four cyclic clusters the supercell
+determinant gives 1, 1, 2 and 8 repeats. The atom counts, lattice vectors
+and volumes agree. At each iteration, dividing the cyclic energy by the
+repeat count recovers the stored per-repeat energy within 1e-10 hartree.
+
 The separate observable audit covers 514 outputs, including 98 correlated
 energy sums, 31 sampled gap and occupation checks and seven oscillator
 strength checks. Each comparison qualifies only that observable. The
@@ -145,7 +163,10 @@ registry or format change follows from this census.
   For relaxed Fe-N the alpha and beta cross terms are +0.0129362 and
   +0.0106112. The two-coordinate relaxation lowers electronic free energy
   by 0.0009212929 hartree. The stored SCF energy is internal energy.
-  The unrestricted vendor restart holds spin densities only.
+  The unrestricted vendor restart holds spin densities only. The companion
+  orbitals lack a k label. For each geometry and spin, the density rebuilt
+  from those orbitals matches only the Γ block within 1e-8 per element.
+  Keep this numerical inference separate from a producer-declared link.
 
 The selection and collection are external examples. Neither defines
 a v1 field or establishes agreement between independent implementations.
@@ -157,7 +178,8 @@ use separate runtimes. Results below apply to the tested versions only.
 
 | Exchange | Observed result |
 |---|---|
-| vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Check the newer producer fix before using reruns (#2957). |
+| vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Verify rerun arguments before executing a job (#2957). |
+| vibe-qc development bc30ca34d to QVF to Viewer cd23ca02 | The explicit water request reaches the rerun arguments. No calculation was launched. A synthetic LiH archive gives two explicit electrons in provenance, basis and occupations. Viewer retains the extra SCF diagnostics, including zero mixing. |
 | QVF to Viewer cd23ca02 | The summary distinguishes failed optimization from converged SCF. The external selection and raw members recover the restart, changing cells and gradients. The renderer keeps 0, 2.5 and 7.5 fs. The raw reader returns binary energies but the plot omits them (Viewer #543). |
 | QVF extXYZ round trip and ASE readback | The converter preserves saved times with the explicit extXYZ key `time_fs`. A missing frame leaves a gap. |
 | PySCF 2.14.0 adapter to Viewer cd23ca02 | Complex fields agree within 1e-8 at five points per orbital for both spins and bands at fractional k = ±1/4. The frozen chain also passes the band-axis and spin check. The original Si meshes reproduce all three sampled gaps and 28 electrons. |

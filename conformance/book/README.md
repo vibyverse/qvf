@@ -57,6 +57,16 @@ the atomic orbitals at five points. Viewer independently evaluates all
 eight k, spin and band combinations on the matching grid. The comparison
 includes the two-cell normalization and the complex phase at both ends.
 
+Use a producer with the fixes for #2091 and #2116 to run
+`test_producer_evidence`. This passes a two-electron LiH model and two
+iteration records through the producer, reference reader and Viewer.
+The installed 0.19.15 predates those fixes. To check a newer producer
+against the typed solvent request and electron counts, run
+
+```sh
+PYTHONPATH=python python -m pytest -q --runxfail conformance/book/exchange.py -k 'attempt or rerun or producer_evidence'
+```
+
 Two known omissions have dedicated expected failures. A missing solvent
 argument or missing plotted binary energy alone triggers that result.
 Other read failures and numerical mismatches fail normally. Add
@@ -91,7 +101,8 @@ No guarantee extends to an untested consumer.
 | test_bloch_metric | Analytic s/p Gaussian overlaps with positive lattice phase. Compare spin and band axes, reject paths as meshes and distinguish finite cutoff normalization from convergence. |
 | test_retained_steps | A digest-linked external selection records the rejected step and repeated restart. Compare free gradients with the stop criterion. |
 | test_matched_collection, test_swapped_reference | Synthetic water and slab attempts. Require digest, role, series, exit, settings, geometry and cell agreement before subtraction. |
-| test_slab_energy | Replay internal and free energies for both Fe sites. The spin density restart cannot supply orbital coefficients. |
+| test_slab_energy | Replay internal and free energies for both Fe sites. Compare the companion GTO density against every restart block independently for each spin. |
+| test_historical_conflicts | Check all 25 ECP count errors against cores and occupations. Write only the 34 iteration rows of the five rejected histories into scratch projections with namespaced diagnostics. Check four cyclic cell and energy conventions. |
 | test_midpoint, test_adsorption | Signed fragment samples and two console subtractions are scalar evidence only. No original archive is claimed for a lost endpoint. |
 | test_gradients, test_sampling | Replay archived ASE trajectories, water CSV and methanol XYZ. Generated trajectory projections must validate and retain numerical associations through extXYZ. |
 | test_partial_optimization, test_selective_md | Synthetic qvf-conformance/1 v1, trajectory only. Read back status, gradients or nonuniform times. A failed job validates, its truncated container fails. |

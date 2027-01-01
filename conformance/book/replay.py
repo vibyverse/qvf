@@ -178,9 +178,27 @@ def test_slab_energy():
             assert meta["schema_version"] == "1.1"
             assert meta["restart_kind"] == "spin_density_bloch_kpoints"
             assert meta["spin"] == "unrestricted"
-            for block in meta["blocks"]:
-                assert {"density_alpha", "density_beta"} <= block.keys()
-                assert "mo_coefficients" not in block
+            # These legacy companion orbitals lack a k label. Check numerical
+            # consistency against every block without assigning by position.
+            assert r.json("wf", "basis") == r.json("wf_bloch_kpoints", "basis")
+            mo = r.json("wf", "mo_metadata")
+            assert mo["occupation_semantics"] == "electron_occupation"
+            assert "k_point" not in mo and "companion_orbitals" not in meta
+            assert meta["density_layout"] == "ao_row_ao_column"
+            assert meta["density_components"] == ["real", "imag"]
+            for spin in ("alpha", "beta"):
+                c = r.tensor("wf", "mo_coefficients_" + spin).numpy()
+                density = (c.T * mo[spin]["occupations"]) @ c.conj()
+                matches = []
+                for block in meta["blocks"]:
+                    assert "mo_coefficients" not in block
+                    d = r.tensor("wf_bloch_kpoints", block["density_" + spin]).numpy()
+                    error = np.max(abs(density - (d[..., 0] + 1j * d[..., 1])))
+                    if error <= 1e-8:
+                        matches.append(block["k_point"])
+                    else:
+                        assert error > .2
+                assert matches == [[0., 0., 0.]]
             m = r.raw_manifest
             run = next(s for s in m["sections"] if s["kind"] == "run.record")
             log = r.read_member(run["members"]["log"]).decode()
@@ -191,3 +209,98 @@ def test_slab_energy():
             assert abs(m["provenance"]["scf_energy"]["value"] - e) < 1e-9
             free.append(f)
     assert abs(free[0] - free[1] - .0009212929) < 1e-9
+
+
+def check_cluster(cluster, payload, rows, provenance):
+    assert cluster["schema_version"] == 1
+    primitive = payload(cluster["primitive_structure_ref"], "structure")
+    repeated = payload(cluster["structure_ref"], "structure")
+    transform = np.array(cluster["supercell_matrix"])
+    np.testing.assert_array_equal(transform, np.diag(cluster["nrep"]))
+    cells = cluster["n_cells"]
+    assert abs(np.linalg.det(transform) - cells) < 1e-10
+    assert len(primitive["atoms"]) == cluster["n_atoms_unit_cell"]
+    assert len(repeated["atoms"]) == cluster["n_atoms"] == cells * len(primitive["atoms"])
+    lattice = np.array(repeated["lattice_vectors"])
+    np.testing.assert_allclose(lattice, transform @ primitive["lattice_vectors"], rtol=0, atol=1e-10)
+    np.testing.assert_allclose(lattice, np.array(cluster["cluster_lattice_bohr"]).T * .529177210903,
+                               rtol=0, atol=1e-10)
+    assert abs(abs(np.linalg.det(lattice / .529177210903)) - cluster["wssc_volume_bohr3"]) < 1e-8
+    for row in rows:
+        assert row["energy_normalization"] == "per_repeat_cell" and row["n_cells"] == cells
+        assert abs(row["energy_cyclic_eh"] / cells - row["energy_eh"]) < 1e-10
+    assert provenance["scf_energy"] == {"units": "hartree", "value": rows[-1]["energy_eh"]}
+    return cells
+
+
+def test_historical_conflicts(tmp_path):
+    """Classify each original. Project only iteration rows into new scratch archives."""
+    import subprocess
+    from collections import Counter
+
+    import jsonschema
+
+    schema = json.loads((Path(__file__).parents[2] / "spec/qvf_manifest.schema.json").read_text())
+    history = schema["$defs"]["ScfHistoryPayload"]
+    fields = history["properties"]["iterations"]["items"]["properties"]
+    counts, clusters, histories = Counter(), [], []
+    names = subprocess.check_output(["git", "ls-files", "-z", "*.qvf"], cwd=ROOT)
+    for name in names.decode().split("\0"):
+        if not name:
+            continue
+        path = ROOT / name
+        with zipfile.ZipFile(path) as archive:
+            m = json.loads(archive.read("manifest.json"))
+            sections = {s["id"]: s for s in m["sections"]}
+            p = m.get("provenance", {})
+
+            def payload(sid, role):
+                return json.loads(archive.read(sections[sid]["members"][role]["path"]))
+
+            for sid, section in sections.items():
+                if section["kind"] == "wavefunction.gto":
+                    basis = payload(sid, "basis")
+                    n = basis.get("n_electrons")
+                    if n is None or p.get("n_electrons", n) == n:
+                        continue
+                    atoms = payload(basis["structure_ref"], "structure")["atoms"]
+                    full = sum(a["atomic_number"] for a in atoms) - p["charge"]
+                    cores = {e["center"]: e["n_core_electrons"] for e in basis["ecp"]}
+                    assert len(cores) == len(basis["ecp"])
+                    assert all(0 <= i < len(atoms) and 0 < c <= atoms[i]["atomic_number"]
+                               for i, c in cores.items())
+                    assert full == p["n_electrons"] and full - sum(cores.values()) == n
+                    mo = payload(sid, "mo_metadata")
+                    assert mo["occupation_semantics"] == "electron_occupation"
+                    channels = [mo] if "occupations" in mo else [mo["alpha"], mo["beta"]]
+                    assert abs(sum(sum(c["occupations"]) for c in channels) - n) < 1e-6
+                    counts[full, n] += 1
+                    expected = "E_ROOT_INCONSISTENT"
+                elif section["kind"] == "scf_history":
+                    raw = payload(sid, "iterations")
+                    rows = raw["iterations"]
+                    if all(k in fields or k.startswith("x_") for row in rows for k in row):
+                        continue
+                    renamed = [{k if k in fields or k.startswith("x_") else "x_vibeqc_" + k: v
+                                for k, v in row.items()} for row in rows]
+                    assert all(len(a) == len(b) for a, b in zip(rows, renamed, strict=True))
+                    jsonschema.validate({"iterations": renamed}, history)
+                    dest = tmp_path / f"history-{len(histories)}.qvf"
+                    with Writer(dest, "qvf-conformance", "1", "history projection") as w:
+                        w.add_scf_history(renamed)
+                    with Reader(dest) as reader:
+                        assert reader.validate()["ok"]
+                        assert reader.json("scf_history", "iterations") == {"iterations": renamed}
+                    histories.append(len(rows))
+                    for ref, entry in sections.items():
+                        if entry["kind"] == "x_vibeqc.cyclic_cluster":
+                            clusters.append(check_cluster(payload(ref, "cluster"), payload, rows, p))
+                    expected = "E_PAYLOAD_SCHEMA"
+                else:
+                    continue
+                report = validate_qvf(path)
+                assert not report["ok"]
+                assert {f["code"] for f in report["findings"] if f["code"].startswith("E_")} == {expected}
+    assert counts == {(79, 19): 6, (158, 38): 11, (316, 76): 4, (116, 76): 4}
+    assert sorted(histories) == [3, 3, 7, 10, 11]
+    assert sorted(clusters) == [1, 1, 2, 8]
