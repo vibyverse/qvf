@@ -695,6 +695,22 @@ these typed fields and raises `ValueError` on a wrong one:
 `None` removes a key. `add_job_spec(..., structure_ref=, solvation=, dispersion=,
 relativistic=, scf=, geometry=, resources=)` does the same for the job request.
 
+For both Python writers, pass the explicit electron count after subtracting
+ECP cores and charge. When you supply `n_electrons` to both
+`add_wavefunction_gto` and `set_provenance`, the counts must agree in
+either call order. This check covers newly added typed wavefunctions.
+Run full validation for existing members when editing an archive.
+
+`add_scf_history` checks each iteration before writing the member. Use
+`iter` and `energy_eh` for the required fields and prefix additional
+producer diagnostics with `x_`. Supply `converged=False` for a known
+SCF failure. Omit the argument for an unknown outcome.
+
+```python
+w.add_scf_history([{"iter": 1, "energy_eh": -1.0, "x_example_grad_max": 0.03},
+                   {"iter": 2, "energy_eh": -1.1, "delta_e": -0.1}], converged=False)
+```
+
 **Energies and their derivatives:**
 
 ```python

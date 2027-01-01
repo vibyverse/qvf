@@ -20,6 +20,10 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Fixed
 
+- Python writers catch conflicting explicit electron counts in new GTO
+  sections and provenance in either call order. `add_scf_history` checks
+  iteration records and accepts the optional `converged` flag (#67).
+
 - Python extXYZ export retains binary trajectory energies. The Python writer
   and all four validators check atom counts, frame counts and JSON energy
   lengths against coordinates for trajectories and reaction paths (§5.5, #65, #66).

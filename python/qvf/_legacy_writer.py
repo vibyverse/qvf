@@ -1894,6 +1894,8 @@ class QvfWriter:
         #: Member paths written uncompressed (already compressed images).
         self._stored: set[str] = set()
         self._ids: set[str] = set()
+        # Streaming writers cannot reread a basis after emitting it.
+        self._gto_electrons: dict[str, int] = {}
         self._root: dict[str, Any] = {}
         #: Add ``created_utc`` and ``uuid`` to the root ``metadata`` (spec § 3.5).
         self.auto_metadata = bool(auto_metadata)
@@ -1946,7 +1948,16 @@ class QvfWriter:
                 prov.pop(key, None)
             else:
                 prov[key] = value
+        for sid, count in self._gto_electrons.items():
+            self._check_electron_count(sid, count, prov)
         self._root["provenance"] = prov
+
+    @staticmethod
+    def _check_electron_count(sid, count, provenance):
+        stated = provenance.get("n_electrons")
+        if stated is not None and stated != count:
+            raise ValueError(f"section {sid!r}: basis.n_electrons is {count} but "
+                             f"provenance.n_electrons is {stated} (spec § 5.3)")
 
     def set_metadata(self, **fields: Any) -> None:
         """Set fields of the root ``metadata`` block (spec § 3.5).
@@ -2238,6 +2249,7 @@ class QvfWriter:
             raise ValueError(f"remove_section: no section with id "
                              f"{section_id!r}")
         del self._sections[index]
+        self._gto_electrons.pop(section_id, None)
         self._ids.discard(section_id)
         members = section.get("members")
         for member in (members.values() if isinstance(members, dict) else ()):
@@ -2965,6 +2977,7 @@ class QvfWriter:
                     f"n_electrons is {n_electrons} but the occupations sum to "
                     f"{total:.10g}; they must agree (spec § 5.3)")
             basis_json["n_electrons"] = int(n_electrons)
+            self._check_electron_count(section_id, int(n_electrons), self._root.get("provenance", {}))
 
         matrices: dict[str, np.ndarray] = {}
         if overlap is not None:
@@ -3000,8 +3013,11 @@ class QvfWriter:
         for role, matrix in matrices.items():
             members[role] = self._binary_member(f"{sid}/{role}.dat", matrix,
                                                 "float64")
-        return self._push({"id": sid, "kind": "wavefunction.gto",
-                           "members": members}, label=label)
+        self._push({"id": sid, "kind": "wavefunction.gto",
+                    "members": members}, label=label)
+        if n_electrons is not None:
+            self._gto_electrons[sid] = int(n_electrons)
+        return sid
 
     def add_wavefunction_bloch(self, shells: Sequence[Mapping[str, Any]],
                                kpoints: Sequence[Sequence[float]],
@@ -5737,14 +5753,32 @@ class QvfWriter:
         return self._push(section, label=label)
 
     def add_scf_history(self, iterations: Sequence[Mapping[str, Any]], *,
+                       converged: bool | None = None,
                        label: str | None = None,
                        section_id: str = "scf_history") -> str:
         """Add an ``scf_history`` section (``$defs/ScfHistoryPayload``, spec
         § 5.7). Each iteration is ``{iter, energy_eh, delta_e?, diis_error?,
-        rms_density_change?}``."""
+        rms_density_change?}``. Extra diagnostics require an ``x_`` prefix.
+        Omit ``converged`` when the outcome is unknown."""
         self._check_new_id(section_id)
-        member = self._json_member(f"{section_id}/iterations.json",
-                                   {"iterations": [dict(i) for i in iterations]})
+        numeric = {"energy_eh", "delta_e", "diis_error", "rms_density_change"}
+        rows = []
+        for index, row in enumerate(iterations):
+            where = f"scf_history.iterations[{index}]"
+            _check_keys(row, numeric | {"iter"}, where)
+            if not _is_int(row.get("iter")) or row["iter"] < 0:
+                raise ValueError(f"{where}.iter must be a non-negative integer")
+            if "energy_eh" not in row:
+                raise ValueError(f"{where}.energy_eh is required")
+            for key in numeric.intersection(row):
+                _checked_number(row[key], f"{where}.{key}")
+            rows.append(dict(row))
+        payload: dict[str, Any] = {"iterations": rows}
+        if converged is not None:
+            if not isinstance(converged, bool):
+                raise ValueError("scf_history.converged must be a boolean")
+            payload["converged"] = converged
+        member = self._json_member(f"{section_id}/iterations.json", payload)
         return self._push({"id": self._reserve_id(section_id), "kind": "scf_history",
                           "members": {"iterations": member}}, label=label)
 
