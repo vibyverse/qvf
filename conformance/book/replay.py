@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import tomllib
 import zipfile
 from pathlib import Path
@@ -46,6 +47,14 @@ def test_sources(tmp_path):
             p = m["provenance"]
             assert p["scf_energy"] == {"units": "hartree", "value": case["energy"]}
             assert p.get("verdict", {}).get("stability") == case["stability"]
+            if name == "CH2_uhf":
+                verdict = p["verdict"]
+                assert verdict["scf"] == "converged" and verdict["stability"] == "verified_stable"
+                assert verdict["stability_matvec_used"] == 20
+                assert verdict["stability_wall_s"] < verdict["stability_wall_budget_s"] == 600
+                # Ignore numeric placeholders for unreported channels.
+                for channel in ("internal", "external"):
+                    assert verdict[channel + "_stability"] == "not_reported"
             if "occupations" in case:
                 mo = a.json("wf", "mo_metadata")
                 assert mo["occupation_semantics"] == "electron_occupation"
@@ -61,7 +70,16 @@ def test_sources(tmp_path):
                     assert [[t["excitation_energy"]["value"], t["oscillator_strength"],
                              t["transition_dipole"]] for t in states] == case["lines"]
                 if s.kind == "x_vibeqc.bloch_wavefunction":
-                    blocks = a.json(s.id, "mo_metadata")["blocks"]
+                    meta = a.json(s.id, "mo_metadata")
+                    assert meta["schema_version"] == "1.0"
+                    assert meta["restart_kind"] == "closed_shell_bloch_kpoints"
+                    assert meta["spin"] == "restricted"
+                    assert meta["k_point_units"] == "fractional_reciprocal"
+                    assert meta["coefficient_encoding"] == "complex_split_last_axis"
+                    assert meta["coefficient_components"] == ["real", "imag"]
+                    blocks = meta["blocks"]
+                    assert [x["k_index"] for x in blocks] == list(range(meta["n_kpoints"]))
+                    np.testing.assert_array_equal([x["k_point"] for x in blocks], a.tensor(s.id, "kpoints").numpy())
                     assert [x["k_weight"] for x in blocks] == case["weights"]
                     for role, key in [("occupations", "occupations_k"), ("mo_energies", "eigenvalues"),
                                       ("mo_coefficients", "coefficients")]:
@@ -149,3 +167,27 @@ def test_geometry_and_basis_identity():
                ["job"]["options"] for r in pair]
     assert [o.get("solvent") for o in options] == [None, "water"]
     assert pair[0]["sha256"] != pair[1]["sha256"]
+
+
+def test_slab_energy():
+    free = []
+    for suffix in ("", "-relaxed"):
+        path = CALC / "Volume-III/Chapter-15" / ("N2-Fe111" + suffix) / "fehb.qvf"
+        with Reader(path) as r:
+            meta = r.json("wf_bloch_kpoints", "mo_metadata")
+            assert meta["schema_version"] == "1.1"
+            assert meta["restart_kind"] == "spin_density_bloch_kpoints"
+            assert meta["spin"] == "unrestricted"
+            for block in meta["blocks"]:
+                assert {"density_alpha", "density_beta"} <= block.keys()
+                assert "mo_coefficients" not in block
+            m = r.raw_manifest
+            run = next(s for s in m["sections"] if s["kind"] == "run.record")
+            log = r.read_member(run["members"]["log"]).decode()
+            f, e = map(float, re.findall(r"F = ([-.\d]+) Ha \(free energy\); E = ([-.\d]+) Ha", log)[-1])
+            kt = float(re.findall(r"kBT_smearing \(Ha\) =\s*([.\d]+)", log)[-1])
+            entropy = float(re.findall(r"entropy S/kB =\s*([.\d]+)", log)[-1])
+            assert kt == .015 and abs(f - (e - kt * entropy)) < 1e-9
+            assert abs(m["provenance"]["scf_energy"]["value"] - e) < 1e-9
+            free.append(f)
+    assert abs(free[0] - free[1] - .0009212929) < 1e-9

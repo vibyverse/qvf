@@ -8,7 +8,7 @@ not impose textbook chemistry on another producer.
 
 ## Scope and refresh
 
-The source snapshot is edition repository commit `ed71271`. The inventory
+The source snapshot is edition repository commit `1da7960`. The inventory
 counts tracked QVF paths once each, including supplements and repeated files
 under distinct paths. Ignore untracked build outputs. For the calculation
 index only, count every file by suffix after checking its SHA-256. A dash
@@ -16,7 +16,7 @@ means no indexed series or chapter supplement. Other unindexed material is
 grouped by top-level directory. A missing count means zero in this census.
 Each kind or provenance key counts archives containing it, regardless of
 section multiplicity. `producer=` counts source.version, `format=` counts
-qvf_version. The Python validator at f2c39cc used schema blob b73889c4.
+qvf_version. The Python validator at 4544b11 used schema blob b73889c4.
 A producer version equal to a toolkit version need not identify the toolkit.
 
 Run in the QVF checkout with Python 3.11+, NumPy, jsonschema and pytest.
@@ -25,7 +25,7 @@ use ASE and an existing source checkout selected through BOOK_ROOT.
 
 ```sh
 export PYTHONPATH=python
-python -m pytest -q conformance/book/test_science.py
+python -m pytest -q conformance/book/test_*.py
 python conformance/book/inventory.py "$BOOK_ROOT" | diff -u conformance/book/inventory.csv -
 python -m pytest -q conformance/book/replay.py
 ```
@@ -63,6 +63,10 @@ No guarantee extends to an untested consumer.
 | dimer_gas, dimer_water, cp_* | Solvent and ghost-basis comparisons. Job identity is checked against the input sidecars. Keep corrected and uncorrected subtractions separate. |
 | neb_pt_F | Nine ordered image energies in hartree. The maximum is an image, with no saddle verification implied. |
 | si1–3, lih_rhf_k222 | Unweighted occupations and eigenvalues in hartree per k. LiH additionally keeps the cell in Å, fractional reciprocal points, basis and real/imaginary coefficient pairs. The writer projects these to provisional Bloch v1. Viewer checks both layouts. |
+| test_bloch_metric | Analytic s/p Gaussian overlaps with positive lattice phase. Compare spin and band axes, reject paths as meshes and distinguish finite cutoff normalization from convergence. |
+| test_retained_steps | A digest-linked external selection records the rejected step and repeated restart. Compare free gradients with the stop criterion. |
+| test_matched_collection, test_swapped_reference | Synthetic water and slab attempts. Require digest, role, series, exit, settings, geometry and cell agreement before subtraction. |
+| test_slab_energy | Replay internal and free energies for both Fe sites. The spin density restart cannot supply orbital coefficients. |
 | test_midpoint, test_adsorption | Signed fragment samples and two console subtractions are scalar evidence only. No original archive is claimed for a lost endpoint. |
 | test_gradients, test_sampling | Replay archived ASE trajectories, water CSV and methanol XYZ. Generated trajectory projections must validate and retain numerical associations through extXYZ. |
 | test_partial_optimization, test_selective_md | Synthetic qvf-conformance/1 v1, trajectory only. Read back status, gradients or nonuniform times. A failed job validates, its truncated container fails. |

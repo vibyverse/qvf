@@ -82,7 +82,8 @@ def test_lih(tmp_path):
 
 
 @pytest.mark.parametrize("slab,adsorbate,cross", [
-    (.05065, .12588, .012750803620661718), (.04072, .12892, .01050041823308)])
+    (.05065, .12588, .012750803620661718), (.04072, .12892, .01050041823308),
+    (.05058, .12788, .012936165185300592), (.04051, .13097, .010611226223195942)])
 def test_midpoint(slab, adsorbate, cross):
     # Signed fragment samples at the same point, rounded to five decimals.
     phase = np.exp(.7j)
@@ -134,11 +135,17 @@ def test_selective_md(tmp_path):
     steps = np.array([0, 5, 15])
     path = tmp_path / "md.qvf"
     with Writer(path, "qvf-conformance", "1", "md") as writer:
+        writer.set_provenance(resolved_settings={"integration_dt_fs": .5, "save_stride": 5})
         writer.add_trajectory({"kind": "md", "symbols": ["He"], "ensemble": "nvt"},
                               np.zeros((3, 1, 3)), times=steps * .5, temperatures=[300, 310, 290])
     assert validate_qvf(path)["ok"]
     with Reader(path) as reader:
-        assert reader.tensor("trajectory", "times").tolist() == [0, 2.5, 7.5]
+        settings = reader.raw_manifest["provenance"]["resolved_settings"]
+        times = reader.tensor("trajectory", "times").numpy()
+        assert times.tolist() == [0, 2.5, 7.5]
+        saved = times / settings["integration_dt_fs"]
+        np.testing.assert_array_equal(saved, steps)
+        assert set(range(0, 16, settings["save_stride"])) - set(saved) == {10}
 
 
 def test_inventory():
@@ -156,7 +163,7 @@ def test_inventory():
             assert counts["accepted"] + counts["rejected"] == counts[".qvf"]
             totals.update(counts)
     assert len(chapters) == 83
-    assert (totals[".qvf"], totals["accepted"], totals["rejected"]) == (1211, 1181, 30)
+    assert (totals[".qvf"], totals["accepted"], totals["rejected"]) == (1212, 1182, 30)
 
 
 def test_requirement_links():
@@ -171,6 +178,6 @@ def test_requirement_links():
         assert (name in OBS or name in globals() or
                 (HERE.parent / "corpus" / (name + ".qvf")).is_file() or
                 any(f"def {name}(" in path.read_text() for path in [
-                    HERE / "replay.py", HERE / "inventory.py",
+                    HERE / "replay.py", HERE / "inventory.py", HERE / "test_collection.py", HERE / "test_periodic.py",
                     HERE.parents[1] / "python/tests/test_convert_extxyz.py",
                     HERE.parents[1] / "python/tests/test_trajectory_extensions.py"]))

@@ -9,14 +9,14 @@ verdict,I.19 II.26 II.28 II.32,P1,1+7,3.2+5.8,run.record,test_molecular,producer
 restart,II.20 III.20,P1,1+5,3.2+5.5,trajectory,test_partial_optimization,steps not standardized,scheduler pending,retain failed terminal and running checkpoint despite SCF success,66,next,1,pending
 gradient,III.13 III.20,P1,5+11,5.5+5.10,trajectory,test_gradients,ASE only intermediate forces,ASE replay,649 signed vector sets within 1e-9 eV per angstrom,66,next,1,pending
 slab,III.20,P1,10+5,3.6+5.10,forces,test_adsorption,console only,external arithmetic,both diagnostics above target and no reconstructed vectors,67,next,1,pending
-links,II.32 III.17 III.20,P1,1+11,5.9+5.14,reaction.scheme,test_molecular,separate runs,collection needed,keep gas solvent fragment ghost and slab identities distinct,67,next,1,pending
+links,II.32 III.17 III.20,P1,1+11,5.9+5.14,reaction.scheme,test_molecular,separate runs,external pilot,keep gas solvent fragment ghost and slab identities distinct,67,next,1,pending
 spin,I.19 I.21 II.26,P1,11,5.3,wavefunction.gto,CH2_uhf,explicit occupations,Python and book repeat,5 alpha 3 beta and S2 2.016298,1,phase4,1,pending
 metric,I.22 II.27 II.35,P1,7+11,5.3+A,wavefunction.gto,test_metric,overlap optional,NumPy,C S C transpose identity and trace PS 14 on real corpus,1,phase4,1,pending
 correlation,II.24-27,P1,1+11,3.6+5.16,energy_decomposition,energy_decomposition_led_trimer,method dependent,review sums,do not add included correction twice or confuse active count with total,67,next,1,pending
 cell,III.3-14 III.23,P1,11,4.3+5.1+5.7,structure,structure_slab_2d,mixed dimensions,reader,nonperiodic row ignored and volume normalized per declared cell,68,phase4,1,pending
 mesh,III.1 III.3 III.8,P1,9+11,5.3.1,wavefunction.bloch,test_mesh,vendor blocks,Viewer restricted,Si sampled gaps within 1e-6 eV and LiH count 4,68,phase4,1,pending
 path,III.4 III.7 III.9,P1,7+11,5.6,bands,bloch,no canonical bands in census,Viewer pending,keep weighted samples distinct from dispersion path and align Fermi zero,68,phase4,1,pending
-phase,III.15,P1,7+11,5.2+5.3.1,volume.orbital,test_midpoint,signed field,fragment analysis,retain relative phase and both midpoint cross terms,68,phase4,1,pending
+phase,III.15,P1,7+11,5.2+5.3.1,volume.orbital,test_midpoint,signed field,fragment analysis,retain relative phase and fixed and relaxed midpoint cross terms,68,phase4,1,pending
 embedding,III.10-11,P1,1+11,5.1+7.3,x_vibeqc.cyclic_cluster,inventory,vendor,qualification pending,identify physical repeat and embedding separately,68,phase4,1,pending
 modes,II.22-23,P2,11,5.5+5.11,vibrations,water_freq,displacements and Hessian,book checks,three nonzero frequencies within 0.05 inverse cm and translation sum rule,1,phase4,1,pending
 excitation,II.28-29,P2,7+11,5.4+5.12,excited_states,ch2o_hf_tda,raw states,Python reconstruction,length gauge oscillator strength within 1e-8 retain instability,1,phase4,1,pending
@@ -29,3 +29,7 @@ large,III.14,P2,4+11,6.1,volume.density,inventory,137025756 byte grid,Sketcher q
 conversion,I.14 II.34 III.5 III.9 III.12,P2,11,4.3+5.10,forces,forces_hessian,CP2K conversions,Python,compare force signs and units with original,37,unassigned,1,pending
 preservation,all,P3,9+11,3.5+7.3,metadata,test_sources,21 originals,Python repack,retain all declared members and provenance including extensions,1,phase4,1,pending
 solvent,II.32,P0,5,5.9,job.spec,test_geometry_and_basis_identity,0.19.15 omits solvent,replay unsafe,match original settings before rerun and preserve water continuum,67,next,1,pending
+selection,II.20 III.20,P1,1+5,5.5+5.10,trajectory,test_retained_steps,external selection,Python replay,recover rejected step and restart with changing cell and free gradient,66,next,1,pending
+comparison,III.20,P1,1+11,3.2+5.8+5.9,run.record,test_swapped_reference,synthetic attempts,external pilot,reject swapped water even with updated digest,67,next,1,pending
+fold,III.3,P1,9+11,5.3.1+5.6,wavefunction.bloch,test_bloch_metric,finite overlap cutoff,independent Gaussian sum,reproduce normalization at source cutoff and detect extended drift,68,phase4,1,pending
+smearing,III.15,P1,5+11,3.2+5.8,run.record,test_slab_energy,log only free energy,Python replay,resolve F from E and entropy within 1e-9 hartree,68,phase4,1,pending
