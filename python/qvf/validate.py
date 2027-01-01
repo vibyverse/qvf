@@ -58,6 +58,7 @@ from . import _regions
 from . import _spectra
 from . import _spinor_profile
 from . import _surface
+from . import _trajectory
 
 
 def _find_schema() -> str:
@@ -939,6 +940,10 @@ def _trajectory_errors(sid: str, kind: str, members: Any, metadata: Any,
     # are only compared against a [n_frames, n_atoms, 3] coords.
     if coords is not None and len(coords) == 3 and coords[2] == 3:
         n_frames, n_atoms = coords[0], coords[1]
+        if meta is not None:
+            for msg in _trajectory.extent_errors(
+                    meta, n_frames, n_atoms, binary_energies="energies" in members):
+                errors.append(("metadata", sec + msg + " (spec § 5.5)"))
         for role in _TRAJECTORY_FRAME_VECTORS:
             shape = _shape_of(members.get(role))
             if shape is not None and shape != [n_frames, n_atoms, 3]:

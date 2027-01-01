@@ -1210,7 +1210,12 @@ def _trajectory_frame_arrays(kind: str, coords: np.ndarray,
     ``energies`` must agree with ``meta["energies"]`` within 1e-10 hartree
     when both are given. Anything else raises ``ValueError``.
     """
+    from ._trajectory import extent_errors
+
     n_frames, n_atoms = coords.shape[0], coords.shape[1]
+    for msg in extent_errors(meta, n_frames, n_atoms,
+                             binary_energies=arrays.get("energies") is not None):
+        raise ValueError(f"{kind} {msg} (spec § 5.5)")
     out: list[tuple[str, np.ndarray]] = []
     for role, vector in _TRAJECTORY_FRAME_ROLES.items():
         data = arrays.get(role)

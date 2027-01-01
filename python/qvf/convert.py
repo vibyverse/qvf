@@ -1737,7 +1737,7 @@ def export_xyz(source, destination, *, section=None, extended=True):
 
     extXYZ also writes the energy (eV), forces (eV/A) and stress (eV/A^3)
     of a structure (root energies when it is the archive's first structure,
-    and its forces section) or of a trajectory (metadata energies and the
+    and its forces section) or of a trajectory (binary or metadata energies and the
     gradient member).
     """
     _validated(source)
@@ -1772,8 +1772,12 @@ def export_xyz(source, destination, *, section=None, extended=True):
             coords = reader.tensor(selected.id, "coords").tolist()
             lattice = reader.tensor(selected.id, "lattice") if selected.member("lattice") else None
             cells = lattice.tolist() if lattice else None
-            if extended and metadata.get("energies") is not None:
-                energies = [_number(e) * HARTREE_IN_EV for e in metadata["energies"]]
+            if extended:
+                values = metadata.get("energies")
+                if selected.member("energies"):
+                    values = reader.tensor(selected.id, "energies").tolist()
+                if values is not None:
+                    energies = [_number(e) * HARTREE_IN_EV for e in values]
             if extended and selected.member("gradient"):
                 gradients = reader.tensor(selected.id, "gradient").tolist()
             frames = []

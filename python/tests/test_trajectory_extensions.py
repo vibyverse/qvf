@@ -466,3 +466,19 @@ def test_schema_members(tmp_path):
     assert ok("reaction.path", shared)
     assert not ok("reaction.path", {**shared, "cell_volumes": ("float64", [4])})
     assert not ok("reaction.path", {**shared, "temperatures": ("float64", [4])})
+
+
+@pytest.mark.parametrize("kind", ["trajectory", "reaction.path"])
+@pytest.mark.parametrize("field,value", [
+    ("energies", [-1.0] * 3), ("energies", [-1.0] * 5), ("n_frames", 3),
+    ("symbols", ["H"]), ("atomic_numbers", [8, 1]), ("atoms", []),
+])
+def test_metadata_extents_match_coords(tmp_path, kind, field, value):
+    meta = {"symbols": SYMBOLS, field: value}
+    path = _raw_archive(tmp_path / "bad.qvf", kind=kind, meta=meta)
+    assert _where(validate_qvf(path)) == ["/sections/0/members/metadata"]
+    writer = QvfWriter("t", "1", "md", auto_metadata=False)
+    add = writer.add_trajectory if kind == "trajectory" else writer.add_reaction_path
+    with pytest.raises(ValueError, match=field):
+        add(meta, COORDS)
+    add({"symbols": SYMBOLS, "n_frames": 4, "energies": [0.] * 4}, COORDS)

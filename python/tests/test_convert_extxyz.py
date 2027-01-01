@@ -88,3 +88,22 @@ def test_independent_ase(tmp_path):
     assert back.get_potential_energy() == pytest.approx(-12.5)
     assert back.get_forces().ravel().tolist() == pytest.approx([0.5, -1, 2, -0.5, 1, -2])
     assert back.get_stress().tolist() == pytest.approx([0.1, 0.2, 0.3, 0, 0, 0])
+
+
+def test_binary_trajectory_energy_correspondence(tmp_path):
+    from qvf_writer import QvfWriter
+
+    writer = QvfWriter("example", "1", "optimization", auto_metadata=False)
+    writer.add_trajectory({"symbols": ["H"], "kind": "optimization"},
+                          [[[0, 0, 1]], [[0, 0, 2]]],
+                          energies=[-0.5, -0.75], gradient=[[[0, 0, 0.1]], [[0, 0, -0.2]]])
+    source = tmp_path / "binary.qvf"
+    writer.write(str(source))
+    dest = tmp_path / "frames.xyz"
+    report = export_xyz(source, dest)
+    assert report["energy"] and report["forces"]
+    _, back = imported(tmp_path, dest.read_text(), "roundtrip.xyz")
+    with Reader(back) as reader:
+        assert reader.json("trajectory", "metadata")["energies"] == pytest.approx([-0.5, -0.75])
+        assert reader.tensor("trajectory", "coords").tolist() == [[[0, 0, 1]], [[0, 0, 2]]]
+        assert reader.tensor("trajectory", "gradient").numpy()[:, 0, 2] == pytest.approx([0.1, -0.2])

@@ -61,7 +61,8 @@ refused. Plain XYZ export refuses cells or periodicity; extXYZ retains them.
 extXYZ export also writes `energy`, a `forces` column and `stress` in eV
 units: for a structure, from the root energies when it is the archive's
 first structure and from the one `forces` section assigned to it; for a
-trajectory, from its metadata `energies` and `gradient` member. ASE reads
+trajectory, from the binary `energies` member (or `metadata.energies` when
+absent) and the negative of the `gradient` member. ASE reads
 them back with the same values.
 
 An archive with more than one structure/trajectory candidate requires
