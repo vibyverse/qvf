@@ -65,6 +65,12 @@ trajectory, from the binary `energies` member (or `metadata.energies` when
 absent) and the negative of the `gradient` member. ASE reads
 them back with the same values.
 
+For trajectories the converter uses the extXYZ header key `time_fs` for
+frame times in femtoseconds. Explicit `times` take precedence over the
+frame interval `timestep_fs`. Import requires a value on every frame of a
+multi-frame file. A partial series or a unitless `Time` key is reported
+as omitted. The converter never infers an integration step from saved times.
+
 An archive with more than one structure/trajectory candidate requires
 `--section ID`, including an imported multi-frame archive. This avoids
 silently exporting its initial structure in place of its full trajectory.

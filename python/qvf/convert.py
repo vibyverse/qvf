@@ -494,8 +494,8 @@ def _xyz_frames(text):
         comment = lines[index]; index += 1
         lattice = None; pbc = [False] * 3
         props, columns = [("species", "S", 1, 0), ("pos", "R", 3, 1)], 4
-        energy = stress = None; omitted_keys = []
-        if re.search(r'\b(?:Properties|Lattice|pbc|energy|stress)\s*=', comment):
+        energy = stress = time_fs = None; omitted_keys = []
+        if re.search(r'\b(?:Properties|Lattice|pbc|energy|stress|time_fs)\s*=', comment):
             attrs = {}
             # key=value pairs, with quoted space-separated vectors.
             try:
@@ -509,6 +509,8 @@ def _xyz_frames(text):
                 attrs[key] = value
             omitted_keys = sorted(k for k in attrs
                                   if k not in {"Properties", "Lattice", "pbc", "energy", "stress"})
+            if "time_fs" in attrs:
+                time_fs = _number(attrs["time_fs"])
             if "Properties" in attrs:
                 props, columns = _xyz_properties(attrs["Properties"])
             if "Lattice" in attrs:
@@ -551,7 +553,7 @@ def _xyz_frames(text):
         index += n
         frames.append({"atoms": atoms, "pbc": pbc, "lattice_vectors": lattice,
                        "energy": energy, "forces": forces, "stress": stress,
-                       "omitted_keys": omitted_keys,
+                       "time_fs": time_fs, "omitted_keys": omitted_keys,
                        "omitted_properties": [p[0] for p in props
                                               if p[0] not in ("species", "pos", "forces", "Z")]})
     if not frames:
@@ -576,6 +578,7 @@ def import_xyz(source, destination):
     energies = all(f["energy"] is not None for f in frames)
     forces = all(f["forces"] is not None for f in frames)
     single = len(frames) == 1
+    times = not single and all(f["time_fs"] is not None for f in frames)
     stress = single and first["stress"] is not None and any(first["pbc"])
     with _new_output(destination) as temporary:
         with Writer(temporary, "qvf.convert", __version__, "XYZ geometry import") as writer:
@@ -596,6 +599,8 @@ def import_xyz(source, destination):
                 if energies:
                     metadata["energies"] = [f["energy"] / HARTREE_IN_EV for f in frames]
                 writer.add_json("trajectory", "metadata", metadata)
+                if times:
+                    _binary(writer, "trajectory", "times", (f["time_fs"] for f in frames), [len(frames)])
                 if forces:
                     _binary(writer, "trajectory", "gradient",
                             (-v * _EV_PER_ANGSTROM for f in frames for row in f["forces"]
@@ -616,7 +621,8 @@ def import_xyz(source, destination):
             "omitted": {"energies": with_energy if not energies else 0,
                         "forces": with_forces if not forces else 0,
                         "stress": with_stress - int(stress),
-                        "header_keys": sorted({k for f in frames for k in f["omitted_keys"]}),
+                        "header_keys": sorted({k for f in frames for k in f["omitted_keys"]
+                                               if k != "time_fs" or not times}),
                         "properties": sorted({p for f in frames
                                               for p in f["omitted_properties"]})}}
 
@@ -1743,7 +1749,7 @@ def export_xyz(source, destination, *, section=None, extended=True):
     _validated(source)
     with Reader(source) as reader:
         selected = _select(reader, section, {"structure", "trajectory"})
-        energies = gradients = stresses = None
+        energies = gradients = stresses = times = None
         used = {selected.id}
         if selected.kind == "structure":
             frames = [reader.json(selected.id, "structure")]
@@ -1773,6 +1779,10 @@ def export_xyz(source, destination, *, section=None, extended=True):
             lattice = reader.tensor(selected.id, "lattice") if selected.member("lattice") else None
             cells = lattice.tolist() if lattice else None
             if extended:
+                if selected.member("times"):
+                    times = reader.tensor(selected.id, "times").tolist()
+                elif "timestep_fs" in metadata:
+                    times = [k * _number(metadata["timestep_fs"]) for k in range(len(coords))]
                 values = metadata.get("energies")
                 if selected.member("energies"):
                     values = reader.tensor(selected.id, "energies").tolist()
@@ -1799,6 +1809,8 @@ def export_xyz(source, destination, *, section=None, extended=True):
                 header = f'Properties={properties} pbc="' + ' '.join('T' if x else 'F' for x in pbc) + '"'
                 if cell is not None:
                     header += ' Lattice="' + ' '.join(format(_number(v), '.17g') for row in cell for v in row) + '"'
+                if times is not None:
+                    header += f" time_fs={_number(times[k]):.17g}"
                 if energies:
                     header += f" energy={energies[k]:.17g}"
                 if stresses:

@@ -11,6 +11,9 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Added
 
+- Python extXYZ conversion preserves trajectory frame times in a `time_fs`
+  header, including nonuniform samples (#66).
+
 - `qvf drop-vendor` and `qvf.operations.drop_vendor` copy an archive without
   selected vendor sections, for example a large stored potential that other
   programs do not use. No format, schema or validator change.

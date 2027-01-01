@@ -107,3 +107,28 @@ def test_binary_trajectory_energy_correspondence(tmp_path):
         assert reader.json("trajectory", "metadata")["energies"] == pytest.approx([-0.5, -0.75])
         assert reader.tensor("trajectory", "coords").tolist() == [[[0, 0, 1]], [[0, 0, 2]]]
         assert reader.tensor("trajectory", "gradient").numpy()[:, 0, 2] == pytest.approx([0.1, -0.2])
+
+
+@pytest.mark.parametrize("times, expected", [(None, [0., 2.5, 5.]), ([0., 2.5, 7.5], [0., 2.5, 7.5])])
+def test_saved_times(tmp_path, times, expected):
+    from qvf import Writer
+
+    source = tmp_path / "md.qvf"
+    with Writer(source, "example", "1", "md") as writer:
+        writer.add_trajectory({"symbols": ["He"], "kind": "md", "timestep_fs": 2.5},
+                              [[[x, 0., 0.]] for x in range(3)], times=times)
+    xyz = tmp_path / "frames.xyz"
+    export_xyz(source, xyz)
+    report, back = imported(tmp_path, xyz.read_text())
+    assert report["omitted"]["header_keys"] == []
+    with Reader(back) as reader:
+        assert reader.tensor("trajectory", "times").tolist() == expected
+    ase_io = pytest.importorskip("ase.io")
+    assert [a.info["time_fs"] for a in ase_io.read(xyz, index=":")] == expected
+
+
+def test_partial_times(tmp_path):
+    report, back = imported(tmp_path, "1\ntime_fs=0\nHe 0 0 0\n1\nProperties=species:S:1:pos:R:3 Time=5\nHe 1 0 0\n")
+    assert report["omitted"]["header_keys"] == ["Time", "time_fs"]
+    with Reader(back) as reader:
+        assert "times" not in reader.raw_manifest["sections"][-1]["members"]
