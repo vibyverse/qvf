@@ -5,6 +5,12 @@ consumers (can you read QVF right?) and producers (do you write conforming QVF?)
 This is what turns *"two implementations that happen to agree"* into *"you can
 certify against the standard."*
 
+## Scientific examples
+
+The [book checks](book/README.md) pair numerical projections with selected
+frozen vectors. They distinguish format acceptance, producer evidence and
+scientific review. The optional source replay is independent of release CI.
+
 ## What's here
 
 - **`corpus/`** — a set of frozen reference archives (`*.qvf`) paired with

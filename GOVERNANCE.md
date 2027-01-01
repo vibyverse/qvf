@@ -440,8 +440,8 @@ below, and stay open for that period. No release carries the fields yet.
   ORCA 7.0.0 VPT2 output and `.vpt2` file, which the request says are still
   needed. No converter is part of this change, so nothing depends on it yet.
 * *The convention of the constants* is stated, E(v) = E₀ + Σ ω_i (v_i + ½)
-  + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½), with x_ij stored at both [i][j] and
-  [j][i]. Programs differ by factors of ½ on the off-diagonal terms; a
+  + Σ_{i≤j} x_ij (v_i + ½)(v_j + ½), with x_ij stored at both `[i][j]` and
+  `[j][i]`. Programs differ by factors of ½ on the off-diagonal terms; a
   producer converts. Which convention ORCA prints is unconfirmed.
 * *Rotational and vibration-rotation constants, centrifugal distortion,
   vibrationally averaged properties (open question 2)* are left out. They
@@ -1154,7 +1154,7 @@ section `structure_ref` is optional, by the existing mechanism.
    `differential_conductance`, `fermi_level_hartree`, `temperature_kelvin`,
    `spin_degeneracy`, `bias_model`.
    *Sketch:* `transport.transmission` with energies in eV relative to a
-   stated reference, `transmission` as [bias][spin][energy] with an optional
+   stated reference, `transmission` as `[bias][spin][energy]` with an optional
    `biases_v` axis, `chemical_potentials` (left and right, and the
    convention: symmetric ±V/2 or one-sided), `broadening_ev`, the method
    and a required `origin`; `transport.iv` with `bias_v`, `current_a`,
@@ -1761,7 +1761,7 @@ program output; checks against real calculations remain open in #37.
 This is an additive converter API, not a new on-disk contract. QVF v1, the
 schema, registry, generated tables, validators, finding codes and
 conformance corpus are unchanged; a toolkit release remains separate. See
-the [VASP](docs/converters.md#vasp-results-locpot-elfcar-outcar-and-vasprunxml-unreleased)
+the [VASP](docs/converters.md#vasp-results-locpot-elfcar-outcar-and-vasprunxml)
 and [CP2K](docs/converters.md#cp2k-results-cube-files-xyz-trajectories-and-the-output-unreleased)
 sections of the converter guide.
 

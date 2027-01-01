@@ -1788,7 +1788,7 @@ row is a `$defs/StructureRegion` (strict; keys beginning `x_` are allowed):
 | `label` | string, non-empty | no | Display label. |
 | `charge` | integer | no | Net charge of the region as its calculation used it, in units of e. |
 | `multiplicity` | integer ≥ 1 | no | Spin multiplicity 2S + 1 of the region as its calculation used it. |
-| `boundary_bonds` | integer[2][] | no, `link` only | The cut bonds of a structure that does not hold the link atoms (below). |
+| `boundary_bonds` | `integer[2][]` | no, `link` only | The cut bonds of a structure that does not hold the link atoms (below). |
 
 | Role | The region's atoms |
 |---|---|
@@ -3149,6 +3149,12 @@ checks them (§ 6):
 (columns, bohr); *Lattice conventions* in § 4.3 states both. A validator reads
 each in its own convention and never mixes them.
 
+**Sampling example (informative).** A 0.5 fs integrator saving every fifth
+step starting at zero has a frame interval of 2.5 fs. If steps 0, 5 and 15
+survive, `times` is [0, 2.5, 7.5] fs. Frame index 2 alone does not identify
+step 15. For an optimization a converged SCF on a retained frame does not
+establish geometry convergence. See the [worked examples](../conformance/book/README.md).
+
 **`reaction.path` members.** A `reaction.path` has the `metadata` and `coords`
 of a trajectory, with the same rules, and may carry the per-frame members
 `velocities`, `gradient`, `times` and `energies` of the table above, with the
@@ -3299,7 +3305,7 @@ stand beside it. `method` is required, and so is at least one of
 | `method` | string, **required** | `vpt2`; `gvpt2` (VPT2 with the resonant terms removed and the resonances treated variationally); `vscf`; `vci`; or a producer-defined name beginning `x_`. | — |
 | `fundamentals` | (number or null)[n_modes] | Anharmonic fundamental (0 → 1) of each mode; `null` for a mode the method did not treat, and for every imaginary mode. | cm⁻¹ |
 | `fundamental_ir_intensities` | (number or null)[n_modes] | Anharmonic IR intensity of each fundamental; `null` where none was computed. | km·mol⁻¹ |
-| `constants` | (number or null)[n_modes][n_modes] | The anharmonic constants x_ij, a symmetric matrix as rows; `null` for a pair not treated. | cm⁻¹ |
+| `constants` | `(number or null)[n_modes][n_modes]` | The anharmonic constants x_ij, a symmetric matrix as rows; `null` for a pair not treated. | cm⁻¹ |
 | `zpve` | `{value, units}` | Anharmonic zero-point vibrational energy. | as `units` says |
 | `bands` | object[] (`$defs/AnharmonicBand`) | Overtone and combination bands: `modes` (**required**, `{mode_index, quanta}` objects, `$defs/VibrationalQuantum`), `wavenumber_cm` (**required**), `ir_intensity_km_mol` (number or null), `label` (string, e.g. `"2ν3"`). | cm⁻¹, km·mol⁻¹ |
 | `resonances` | object[] (`$defs/AnharmonicResonance`) | Resonances treated: `type` (**required**: `fermi`, `darling_dennison` or an `x_` name) and `modes` (**required**, two or more distinct mode indices; for a Fermi resonance the resonant fundamental first: ν_i ≈ ν_j + ν_k is `[i, j, k]`, ν_i ≈ 2ν_j is `[i, j]`). | — |
@@ -5113,7 +5119,7 @@ Each row, `$defs/DiffractionReflection`, **strict**:
 | `d_angstrom` | number > 0 | **yes** | d spacing. | Å |
 | `two_theta_deg` | (number \| null)[] | no | 2θ at each line of `radiation.lines`, in their order; `null` for a line that cannot reach the reflection (λ > 2d). | degrees |
 | `multiplicity` | integer ≥ 1 | no | Number of reflections the row stands for: those of the same d spacing and the same \|F\|² in the model, Friedel mates included. | — |
-| `equivalents` | integer[3][] | no | Their indices, `hkl` included, in the same basis. | — |
+| `equivalents` | `integer[3][]` | no | Their indices, `hkl` included, in the same basis. | — |
 | `f_squared` | number ≥ 0 | no | \|F\|² of one reflection of the row, per cell of the basis. | electrons² for X-rays, fm² for neutrons |
 | `lp_factor` | number ≥ 0 | no | The Lorentz-polarization factor used, at the first line. | — |
 | `intensity` | number ≥ 0 | no | Integrated intensity of the row at the first line: multiplicity × \|F\|² × the factors `calculation` states. | arbitrary, one scale per table |
@@ -5379,7 +5385,7 @@ al.):
 | Field | Type | Required | Meaning | Unit |
 |---|---|:--:|---|---|
 | `dimensionality` | integer in [0, 3] | **yes** | Number of independent lattice directions along which the probe can cross the structure in this system: 0 for an isolated cavity, 1 to 3 for a channel system. | — |
-| `windings` | integer[3][] | no | Lattice translations that closed paths of the system accumulate; their rank is `dimensionality`. Absent for a cavity. | — |
+| `windings` | `integer[3][]` | no | Lattice translations that closed paths of the system accumulate; their rank is `dimensionality`. Absent for a cavity. | — |
 | `largest_included_angstrom` | number ≥ 0 | no | Diameter of the largest included sphere of the system. | Å |
 | `largest_free_angstrom` | number ≥ 0 | no | Diameter of the largest sphere that can cross the structure in this system. Absent for a cavity. | Å |
 | `label` | string | no | Name for display. | — |
