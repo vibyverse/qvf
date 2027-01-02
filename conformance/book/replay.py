@@ -320,3 +320,67 @@ def test_chain_curves(tmp_path):
         energy = reader.tensor("dos_total", "energies").numpy() + kpath["fermi"]
         values = reader.tensor("dos_total", "dos").numpy()
         np.testing.assert_allclose(np.column_stack((energy, values)), dos, rtol=0, atol=1e-11)
+
+
+def test_counterpoise_centres():
+    """The historical producer used X/0 plus separate element fields for ghosts."""
+    directory = CALC / "Volume-III/Chapter-20/Lab-18-adsorption-linkers-extended"
+    sites, real, energies = {}, {}, {}
+    for name in ("C", "A", "B", "A_ghostB", "B_ghostA"):
+        with Reader(directory / f"cp_{name}.qvf") as reader:
+            p = reader.raw_manifest["provenance"]
+            assert [p[k] for k in ("method", "functional", "basis", "charge", "multiplicity")] == [
+                "rks", "pbe0", "def2-svp", 0, 1]
+            atoms = reader.json("structure", "structure")["atoms"]
+            sites[name] = [(a.get("element", a["symbol"]), a.get("element_atomic_number", a["atomic_number"]),
+                            a["position"]) for a in atoms]
+            real[name] = [i for i, a in enumerate(atoms) if not a.get("ghost")]
+            assert sum(sites[name][i][1] for i in real[name]) == p["n_electrons"]
+            assert p["scf_energy"]["units"] == "hartree"
+            energies[name] = p["scf_energy"]["value"]
+    assert sites["C"] == sites["A"] + sites["B"] == sites["A_ghostB"] == sites["B_ghostA"]
+    assert real["A_ghostB"] == list(range(9))
+    assert real["B_ghostA"] == [9, 10, 11]
+    cp = energies["C"] - energies["A_ghostB"] - energies["B_ghostA"]
+    bare = energies["C"] - energies["A"] - energies["B"]
+    assert abs(cp + .0102058948473) < 1e-11
+    assert abs(bare + .0157971967028) < 1e-11
+
+
+def test_correlation_ledger():
+    with (CALC / "review/observable-checks.csv").open() as stream:
+        rows = [r for r in csv.DictReader(stream) if "correlated energy sum" in r["additional_checks"]]
+    assert len(rows) == 98
+    for row in rows:
+        path = (CALC / row["file"]).with_suffix(".qvf")
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == row["qvf_sha256"]
+        with Reader(path) as reader:
+            m = reader.raw_manifest
+            e = m["energies"]
+            assert row["energy_scope"] == "total" and e["method"] == row["method"].lower()
+            # This subset defines one additive correction. Other archives
+            # can contain overlapping terms and need a separate convention.
+            assert set(e["components"]) == {"correlation"}
+            ref, corr, total = m["provenance"]["scf_energy"], e["components"]["correlation"], e["total"]
+            assert ref["units"] == corr["units"] == total["units"] == "hartree"
+            assert abs(ref["value"] + corr["value"] - total["value"]) < 1e-10
+            assert abs(total["value"] - float(row["energy_Ha"])) < 1e-11
+
+
+def test_correlation_programs():
+    volume = CALC / "Volume-II"
+    comparison = volume / "Chapter-05/Hydrogen-method-comparison/h2-curve.txt"
+    ci = np.loadtxt(volume / "Chapter-04/Python-CI/h2-ci.txt", skiprows=2, max_rows=8)
+    curves = np.loadtxt(comparison, skiprows=3, max_rows=8)
+    # R, RHF and FCI on the same grid. The last curve column is production MP2.
+    np.testing.assert_allclose(ci[:, :3], curves[:, [0, 1, 6]], atol=2e-10, rtol=0)
+    np.testing.assert_allclose(curves[:, 5], curves[:, 8], atol=2e-10, rtol=0)
+    np.testing.assert_allclose(ci[:, 1] + ci[:, 3], ci[:, 2], atol=2e-10, rtol=0)
+    np.testing.assert_allclose(2 * ci[:, 4:6] ** 2, ci[:, 6:8], atol=3e-10, rtol=0)
+    np.testing.assert_allclose(ci[:, 6:8].sum(axis=1), 2., atol=2e-10, rtol=0)
+    water = (volume / "Chapter-05/Python-MP2/water-mp2.txt").read_text()
+    ref, os_term, ss_term, corr, total = map(float, re.findall(r"=\s+(-[\d.]+) Eh", water))
+    assert abs(os_term + ss_term - corr) < 2e-10 and abs(ref + corr - total) < 2e-10
+    production = comparison.read_text().splitlines()[1].split()[-4:]
+    np.testing.assert_allclose([ref, os_term, ss_term, total], np.array(production, float),
+                               atol=2e-10, rtol=0)

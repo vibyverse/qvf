@@ -7,7 +7,7 @@ contract from observed behavior and tracks the first verified release.
 [Reproduction instructions](../conformance/book/README.md) include public
 checks and an optional replay against the source collection.
 
-At book revision `1da7960`, all 4,508 indexed file hashes matched. The
+At book revision `0477a5a`, all 4,514 indexed file hashes matched. The
 index contains 1,059 QVFs. Scanning the tracked tree extends this to
 1,212 v1 archives. Python with schema checks accepted 1,182. In 25 ECP
 archives the provenance and basis disagree on the explicit electron
@@ -39,6 +39,23 @@ energy sums, 31 sampled gap and occupation checks and seven oscillator
 strength checks. Each comparison qualifies only that observable. The
 diagnostic ledger covers 118 outputs, including series warnings. Only 38
 were classified as unstable references in the book review.
+
+For the 98 correlated results, replay matches each QVF digest and
+reconstructs the total from the SCF reference and the single correlation
+term. The largest difference from the rounded ledger is below 5e-13
+hartree. That sum rule applies only to these records. In the new water
+MP2 example the opposite-spin and same-spin terms already make up the
+correlation energy. Adding all three would count the correction twice.
+The H₂ teaching programs agree on the RHF and FCI curves at all eight
+separations. Their occupations also agree with twice the squared CI
+coefficients in this two-configuration model.
+
+The historical counterpoise fragments store X and zero charge for ghosts,
+with the element in separate producer fields. Both masks reproduce the
+same twelve ordered sites as the complex. Their real fragments have 50
+and 10 electrons. Using isolated monomers gives −0.0157971967028 hartree,
+compared with −0.0102058948473 hartree in the full basis. New archives
+should retain the element on every ghost as specified in §5.1.
 
 ## Scientific coverage and interpretation
 
@@ -180,7 +197,9 @@ use separate runtimes. Results below apply to the tested versions only.
 |---|---|
 | vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Verify rerun arguments before executing a job (#2957). |
 | vibe-qc development bc30ca34d to QVF to Viewer cd23ca02 | The explicit water request reaches the rerun arguments. No calculation was launched. A synthetic LiH archive gives two explicit electrons in provenance, basis and occupations. Viewer retains the extra SCF diagnostics, including zero mixing. |
+| vibe-qc development f496ba9d3 | The water rerun arguments retain the solvent. For both Fe geometries the companion checker leaves an absent k label unknown. Given a reciprocal equivalent of Γ in memory, it finds the matching block after reordering and detects a 0.001 perturbation in the beta density (#2987). |
 | QVF to Viewer cd23ca02 | The summary distinguishes failed optimization from converged SCF. The external selection and raw members recover the restart, changing cells and gradients. The renderer keeps 0, 2.5 and 7.5 fs. The raw reader returns binary energies but the plot omits them (Viewer #543). |
+| Two-site chain to Viewer cd23ca02 | The 101-point path uses the site energy as zero. The DOS uses a separate 1024-point full-zone mesh and a 0.08 eV Gaussian width. The projection chooses midgap at 10/99 eV as the Fermi reference. After restoring the site-energy scale, both bands and all 1001 DOS samples agree with the archived curves within 1e-11 in eV and states/eV respectively. The DOS integrates to four states per cell. |
 | QVF extXYZ round trip and ASE readback | The converter preserves saved times with the explicit extXYZ key `time_fs`. A missing frame leaves a gap. |
 | PySCF 2.14.0 adapter to Viewer cd23ca02 | Complex fields agree within 1e-8 at five points per orbital for both spins and bands at fractional k = ±1/4. The frozen chain also passes the band-axis and spin check. The original Si meshes reproduce all three sampled gaps and 28 electrons. |
 

@@ -28,8 +28,10 @@ I,22,tutorial03,.out:4 .py:4 .qvf:4 .toml:4 .txt:4 .xyz:4 .zip:1 accepted:4 atom
 II,1,-,
 II,2,-,
 II,3,second,.out:27 .qvf:27 .toml:27 .txt:1 .xyz:27 .zip:1 E_ROOT_INCONSISTENT:4 accepted:23 atom_properties:22 bond_orders:12 citations:27 format=1:27 job.spec:27 p.n_electrons:27 p.resolved_settings:27 p.run_status:27 p.scf_converged:27 p.verdict:27 producer=0.19.15:27 rejected:4 run.record:27 scf_history:22 structure:27 wavefunction.gto:22
-II,4,-,
+II,4,h2-ci,.csv:1 .txt:1
+II,5,h2-curve,.csv:1 .txt:1
 II,5,second-pairs,.out:22 .qvf:22 .toml:22 .txt:1 .xyz:22 .zip:1 accepted:22 atom_properties:16 bond_orders:16 citations:22 format=1:22 job.spec:22 p.n_electrons:22 p.resolved_settings:22 p.run_status:22 p.scf_converged:22 p.verdict:22 producer=0.19.15:22 run.record:22 scf_history:16 structure:22 wavefunction.gto:16
+II,5,water-mp2,.csv:1 .txt:1
 II,6,-,
 II,7,-,
 II,8,-,

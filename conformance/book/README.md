@@ -8,7 +8,7 @@ not impose textbook chemistry on another producer.
 
 ## Scope and refresh
 
-The source snapshot is edition repository commit `1da7960`. The inventory
+The source snapshot is edition repository commit `0477a5a`. The inventory
 counts tracked QVF paths once each, including supplements and repeated files
 under distinct paths. Ignore untracked build outputs. For the calculation
 index only, count every file by suffix after checking its SHA-256. A dash
@@ -16,7 +16,7 @@ means no indexed series or chapter supplement. Other unindexed material is
 grouped by top-level directory. A missing count means zero in this census.
 Each kind or provenance key counts archives containing it, regardless of
 section multiplicity. `producer=` counts source.version, `format=` counts
-qvf_version. The Python validator at 4544b11 used schema blob b73889c4.
+qvf_version. The Python validator at e6a1661 used schema blob b73889c4.
 A producer version equal to a toolkit version need not identify the toolkit.
 
 Run in the QVF checkout with Python 3.11+, NumPy, jsonschema and pytest.
@@ -49,13 +49,19 @@ paths. Each subprocess imports its own installed libraries.
 PYTHONPATH=python python -m pytest -q -rx conformance/book/exchange.py
 ```
 
-The test writes temporary synthetic inputs only. Keep the output private
+The tests use temporary synthetic inputs and selected numerical arrays
+from the book. Keep the output private
 because producer metadata can identify the host. It checks the arguments
 prepared for a rerun without executing the job. The shifted mesh uses
 synthetic orthonormal orbitals in a PySCF KUHF object. PySCF evaluates
 the atomic orbitals at five points. Viewer independently evaluates all
 eight k, spin and band combinations on the matching grid. The comparison
 includes the two-cell normalization and the complex phase at both ends.
+
+The companion check requires producer support for #2987. It passes
+temporary numerical extracts of both Fe geometries through the link
+checker with reversed storage order. Only the in-memory test supplies
+a hypothetical Γ label. Source archives remain unchanged.
 
 Use a producer with the fixes for #2091 and #2116 to run
 `test_producer_evidence`. This passes a two-electron LiH model and two
@@ -98,6 +104,9 @@ No guarantee extends to an untested consumer.
 | dimer_gas, dimer_water, cp_* | Solvent and ghost-basis comparisons. Job identity is checked against the input sidecars. Keep corrected and uncorrected subtractions separate. |
 | neb_pt_F | Nine ordered image energies in hartree. The maximum is an image, with no saddle verification implied. |
 | si1–3, lih_rhf_k222 | Unweighted occupations and eigenvalues in hartree per k. LiH additionally keeps the cell in Å, fractional reciprocal points, basis and real/imaginary coefficient pairs. The writer projects these to provisional Bloch v1. Viewer checks both layouts. |
+| test_chain_reference, test_chain_curves, test_chain_viewer | Compare the analytical two-site bands and integrated DOS with both original CSV files. Viewer reads the path and the Fermi-relative grid separately. |
+| test_correlation_ledger, test_correlation_programs | Match 98 archived energy totals by digest. Check eight printed hydrogen CI and MP2 points and both water spin components. |
+| test_counterpoise_centres | Compare ordered coordinates and basis elements across the complex and fragments. Use separate nuclear counts for the two complementary ghost masks. |
 | test_bloch_metric | Analytic s/p Gaussian overlaps with positive lattice phase. Compare spin and band axes, reject paths as meshes and distinguish finite cutoff normalization from convergence. |
 | test_retained_steps | A digest-linked external selection records the rejected step and repeated restart. Compare free gradients with the stop criterion. |
 | test_matched_collection, test_swapped_reference | Synthetic water and slab attempts. Require digest, role, series, exit, settings, geometry and cell agreement before subtraction. |

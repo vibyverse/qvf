@@ -34,9 +34,35 @@ def write_evidence(stem):
                                 {"iter": 2, "energy_eh": -1.1, "delta_e": -.1, "fock_mixing": 0.}])
 
 
+def check_companions(directory):
+    import numpy as np
+    from vibeqc.output.formats.qvf import qvf_link_companion_orbitals
+
+    for index in range(2):
+        with np.load(directory / f"{index}.npz", allow_pickle=False) as arrays:
+            blocks = [{"k_index": i, "k_point": point.tolist()} for i, point in enumerate(arrays["points"])]
+            wf = {"mo_metadata": {"spin": "unrestricted"}}
+            bloch = {"mo_metadata": {"blocks": blocks}}
+            for spin in ("alpha", "beta"):
+                wf["mo_metadata"][spin] = {"occupations": arrays[spin].tolist()}
+                wf["mo_coefficients_" + spin] = arrays["mo_coefficients_" + spin]
+                bloch["density_" + spin] = arrays["density_" + spin]
+        # An absent source label stays unknown. Test the Gamma hypothesis
+        # only on this in-memory projection, including a reciprocal shift.
+        assert qvf_link_companion_orbitals(wf, bloch)["k_index"] is None
+        wf["mo_metadata"]["k_point"] = [1., 0., 0.]
+        link = qvf_link_companion_orbitals(wf, bloch)
+        assert link["k_index"] == 3 and link["matches_density"]
+        assert link["max_density_difference"] <= 1e-8
+        bloch["density_beta"][3, 0, 0, 0] += .001
+        assert not qvf_link_companion_orbitals(wf, bloch)["matches_density"]
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "write":
         write_attempt(Path(sys.argv[2]))
+    elif sys.argv[1] == "companion":
+        check_companions(Path(sys.argv[2]))
     elif sys.argv[1] == "evidence":
         write_evidence(Path(sys.argv[2]))
     else:

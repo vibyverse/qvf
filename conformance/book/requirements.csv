@@ -15,7 +15,7 @@ metric,I.22 II.27 II.35,P1,7+11,5.3+A,wavefunction.gto,test_metric,overlap optio
 correlation,II.24-27,P1,1+11,3.6+5.16,energy_decomposition,energy_decomposition_led_trimer,method dependent,review sums,do not add included correction twice or confuse active count with total,67,next,1,pending
 cell,III.3-14 III.23,P1,11,4.3+5.1+5.7,structure,structure_slab_2d,mixed dimensions,reader,nonperiodic row ignored and volume normalized per declared cell,68,phase4,1,pending
 mesh,III.1 III.3 III.8,P1,9+11,5.3.1,wavefunction.bloch,test_mesh,vendor blocks,Viewer restricted,Si sampled gaps within 1e-6 eV and LiH count 4,68,phase4,1,pending
-path,III.4 III.7 III.9,P1,7+11,5.6,bands,bloch,no canonical bands in census,Viewer pending,keep weighted samples distinct from dispersion path and align Fermi zero,68,phase4,1,pending
+path,III.2 III.4 III.7 III.9,P1,7+11,5.6,bands,test_chain_reference,analytical chain,Viewer readback,keep weighted samples distinct from dispersion path and align Fermi zero,68,phase4,1,pending
 phase,III.15,P1,7+11,5.2+5.3.1,volume.orbital,test_midpoint,signed field,fragment analysis,retain relative phase and fixed and relaxed midpoint cross terms,68,phase4,1,pending
 embedding,III.10-11,P1,1+11,5.1+7.3,x_vibeqc.cyclic_cluster,test_historical_conflicts,vendor,four clusters replayed,identify physical repeat and embedding separately,68,phase4,1,pending
 modes,II.22-23,P2,11,5.5+5.11,vibrations,water_freq,displacements and Hessian,book checks,three nonzero frequencies within 0.05 inverse cm and translation sum rule,1,phase4,1,pending
@@ -33,3 +33,6 @@ selection,II.20 III.20,P1,1+5,5.5+5.10,trajectory,test_retained_steps,external s
 comparison,III.20,P1,1+11,3.2+5.8+5.9,run.record,test_swapped_reference,synthetic attempts,external pilot,reject swapped water even with updated digest,67,next,1,pending
 fold,III.3,P1,9+11,5.3.1+5.6,wavefunction.bloch,test_bloch_metric,finite overlap cutoff,independent Gaussian sum,reproduce normalization at source cutoff and detect extended drift,68,phase4,1,pending
 smearing,III.15,P1,5+11,3.2+5.8,run.record,test_slab_energy,log only free energy,Python replay,resolve F from E and entropy within 1e-9 hartree,68,phase4,1,pending
+counterpoise,III.20,P1,4+11,5.1,structure,test_counterpoise_centres,legacy X ghosts,Python job and export,retain centre order and exclude ghost charges,67,next,1,pending
+sums,I.11 II.24-27,P1,11,3.6,energies,test_correlation_ledger,98 linked results,Python replay,check total against reference plus a single correlation term,67,next,1,pending
+spin-components,II.4-5,P1,11,3.6,energies,test_correlation_programs,teaching transcripts,Python replay,match hydrogen CI and MP2 curves and water spin components,67,next,1,pending
