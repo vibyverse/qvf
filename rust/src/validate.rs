@@ -992,6 +992,7 @@ struct StructureIndex<'a> {
     kinds_by_id: &'a HashMap<String, String>,
     n_atoms_of: &'a HashMap<String, f64>,
     only_structure: Option<&'a str>,
+    first_structure: Option<&'a str>,
 }
 
 impl StructureIndex<'_> {
@@ -1148,12 +1149,15 @@ fn bonds_errors(sid: &str, section: &Obj, payload: Option<&Value>, st: &Structur
 
 /// The structure a standalone `bonds`, `bond_orders` or `structure.symmetry`
 /// section describes, for the periodic-image and site-map rules (spec § 5.1,
-/// § 5.7): the one its `structure_ref` names, else the archive's only
-/// structure. `None` when neither resolves; an unresolved reference is the
+/// § 5.7): the named structure, else the first for bonds and the only
+/// structure for other kinds. `None` when neither resolves; an unresolved reference is the
 /// reference check's finding.
 fn bonds_structure<'a>(section: &'a Obj, st: &StructureIndex<'a>) -> Option<&'a str> {
     if section.contains_key("structure_ref") {
         return str_of(section.get("structure_ref")).filter(|r| st.is_structure(r));
+    }
+    if str_of(section.get("kind")) == Some("bonds") {
+        return st.first_structure;
     }
     st.only_structure
 }
@@ -3933,7 +3937,15 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         }
     }
 
-    let structures = StructureIndex { kinds_by_id: &kinds_by_id, n_atoms_of: &n_atoms_of, only_structure };
+    // §4.1: a display preference is not a substitute for an explicit reference.
+    let first_structure = manifest
+        .get("viewer_defaults")
+        .and_then(|v| v.get("auto_open"))
+        .and_then(Value::as_array)
+        .filter(|ids| ids.iter().all(Value::is_string))
+        .and_then(|ids| ids.iter().filter_map(Value::as_str).find(|id| kinds_by_id.get(*id).is_some_and(|k| k == "structure")))
+        .or_else(|| structure_ids.first().copied());
+    let structures = StructureIndex { kinds_by_id: &kinds_by_id, n_atoms_of: &n_atoms_of, only_structure, first_structure };
     let structures_opt = if level >= Level::References { Some(&structures) } else { None };
     for (d, kind) in &derivative_sections {
         let members = d.s.get("members").and_then(Value::as_object).unwrap_or(&empty);
@@ -4004,7 +4016,6 @@ fn run(zip: &ZipArchive, lim: &Limits, level: Level, references: bool, schema_ch
         }
     }
     // Energy decompositions and their difference densities (spec § 5.2, § 5.16).
-    let first_structure = structure_ids.first().copied();
     for d in &eda_sections {
         let refs = if level >= Level::References { Some(&kinds_by_id) } else { None };
         let structure = if d.s.contains_key("structure_ref") { str_of(d.s.get("structure_ref")) } else { first_structure };

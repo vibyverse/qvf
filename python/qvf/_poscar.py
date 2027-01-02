@@ -11,7 +11,7 @@ import math
 import re
 
 from . import __version__
-from .convert import _export_structure
+from .convert import _export_structure, _first_structure
 from .convert import (_atom, _export_report, _lattice_inverse, _new_output, _number, _select,
                       _text, _validated)
 from ._legacy_writer import _ELEMENT_SYMBOLS
@@ -199,7 +199,7 @@ def _structure_lines(reader, selected, geometry, label):
             runs[-1][1] += 1
         else:
             runs.append([symbol, 1])
-    first = next(s.id for s in reader.sections if s.kind == "structure")
+    first = _first_structure(reader)
     constraints = reader.raw_manifest.get("constraints") or {}
     frozen = set(constraints.get("frozen_atoms", [])) if selected.id == first else set()
     if any(not 0 <= i < len(atoms) for i in frozen):

@@ -59,6 +59,7 @@ from . import _spectra
 from . import _spinor_profile
 from . import _surface
 from . import _trajectory
+from .model import _first_structure_id
 
 
 def _find_schema() -> str:
@@ -1147,16 +1148,16 @@ def _bonds_errors(sid: str, section: dict, payload: Any,
 
 
 def _bonds_structure(section: dict, kinds_by_id: dict[str, str],
-                     only_structure: Optional[str]) -> Optional[str]:
+                     fallback: Optional[str]) -> Optional[str]:
     """The structure a standalone ``bonds`` or ``bond_orders`` section
     describes, for the periodic-image rules (spec § 5.1): the one its
-    ``structure_ref`` names, else the archive's only structure. ``None`` when
+    ``structure_ref`` names, else the kind-specific default. ``None`` when
     neither resolves; an unresolved reference is the reference check's
     finding."""
     if "structure_ref" in section:
         ref = section["structure_ref"]
         return ref if isinstance(ref, str) and kinds_by_id.get(ref) == "structure" else None
-    return only_structure
+    return fallback
 
 
 def _pbc_of(structure: Any) -> Optional[list[bool]]:
@@ -2992,6 +2993,7 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
     structure_ids = [s["id"] for s in sections
                      if isinstance(s, dict) and s.get("kind") == "structure"
                      and isinstance(s.get("id"), str)]
+    first_structure = _first_structure_id(manifest, structure_ids)
     only_structure = structure_ids[0] if len(structure_ids) == 1 else None
     n_atoms_of: dict[str, int] = {}    # structure id -> atom count
     sum_z_of: dict[str, int] = {}      # structure id -> sum of atomic numbers
@@ -3381,9 +3383,8 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
             if kind == "structure" and "bonds" in docs:
                 image_sections.append((i, sid, "bonds", sid, docs["bonds"]))
             elif kind in ("bonds", "bond_orders") and kind in docs:
-                image_sections.append((i, sid, kind,
-                                       _bonds_structure(s, kinds_by_id, only_structure),
-                                       docs[kind]))
+                fallback = first_structure if kind == "bonds" else only_structure
+                image_sections.append((i, sid, kind, _bonds_structure(s, kinds_by_id, fallback), docs[kind]))
             elif kind == "structure.symmetry" and "data" in docs:
                 symmetry_sections.append((i, sid, _bonds_structure(
                     s, kinds_by_id, only_structure), docs["data"]))
@@ -3530,7 +3531,6 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                 out.error("E_REF_UNRESOLVED", _pointer("sections", i, field), msg)
         # Energy decompositions and their difference densities (spec § 5.2,
         # § 5.16): the structure and the sections they name may come later.
-        first_structure = structure_ids[0] if structure_ids else None
         for i, sid, s, payload in eda_sections:
             for code, field, msg in _eda_errors(sid, s, payload, kinds_by_id,
                                                 n_atoms_of, first_structure,

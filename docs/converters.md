@@ -74,6 +74,14 @@ trajectory, from the binary `energies` member (or `metadata.energies` when
 absent) and the negative of the `gradient` member. ASE reads
 them back with the same values.
 
+For conversions that use the first structure, the first structure listed
+in `viewer_defaults.auto_open` takes priority. If the list names no
+structure, the converter uses the first structure in section order.
+This affects root energy in extXYZ, standalone connectivity in PDB and
+frozen atoms in POSCAR, FHI-aims and Quantum ESPRESSO. An explicit
+`structure_ref` takes precedence. Selecting a structure for export does
+not reassign a forces section.
+
 For trajectories the converter uses the extXYZ header key `time_fs` for
 frame times in femtoseconds. Explicit `times` take precedence over the
 frame interval `timestep_fs`. Import requires a value on every frame of a

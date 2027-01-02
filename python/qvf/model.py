@@ -35,6 +35,20 @@ __all__ = ["MemberSpec", "Section", "Manifest", "Source"]
 _FORMATS = ("json", "binary")
 
 
+def _first_structure_id(manifest: dict, structure_ids: List[str]) -> Optional[str]:
+    """Resolve the §4.1 default only for operations using the first structure."""
+    if not structure_ids:
+        return None
+    defaults = manifest.get("viewer_defaults")
+    hints = defaults.get("auto_open") if isinstance(defaults, dict) else None
+    if isinstance(hints, list) and all(isinstance(sid, str) for sid in hints):
+        structures = set(structure_ids)
+        for sid in hints:
+            if sid in structures:
+                return sid
+    return structure_ids[0]
+
+
 def _is_int(v: Any) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 

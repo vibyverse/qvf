@@ -29040,19 +29040,19 @@ inline std::vector<std::string> bonds_errors(
 // The structure a standalone `bonds`, a `bond_orders` or a
 // `structure.symmetry` section describes, for the periodic-image and site-map
 // rules (spec § 5.1, § 5.7): the one its structure_ref names, else the
-// archive's only structure. Empty when neither resolves; an unresolved
+// kind-specific default. Empty when neither resolves; an unresolved
 // reference is the reference check's finding. Mirrors _bonds_structure() in
 // python/qvf/validate.py.
 inline std::string bonds_structure(const Json& section,
                                    const std::map<std::string, std::string>& kinds_by_id,
-                                   const std::string* only_structure) {
+                                   const std::string* fallback) {
     if (section.is_object() && section.has("structure_ref")) {
         const Json* ref = get(section, "structure_ref");
         if (!ref || !ref->is_string()) return "";
         auto it = kinds_by_id.find(ref->as_string());
         return it != kinds_by_id.end() && it->second == "structure" ? ref->as_string() : "";
     }
-    return only_structure ? *only_structure : "";
+    return fallback ? *fallback : "";
 }
 
 // `pbc` of a structure payload as three booleans: all false when absent (a
@@ -30653,6 +30653,20 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
     }
     const std::string* only_structure =
         structure_ids.size() == 1 ? &structure_ids.front() : nullptr;
+    // §4.1: only operations defined on the first structure use this default.
+    const std::string* first_structure = structure_ids.empty() ? nullptr : &structure_ids.front();
+    const auto* defaults = get(manifest, "viewer_defaults");
+    const auto* hints = defaults ? get(*defaults, "auto_open") : nullptr;
+    if (hints && hints->is_array()) {
+        const std::string* preferred = nullptr;
+        for (const auto& hint : hints->elements()) {
+            if (!hint.is_string()) { preferred = nullptr; break; }
+            auto entry = kinds_by_id.find(hint.as_string());
+            if (!preferred && entry != kinds_by_id.end() && entry->second == "structure")
+                preferred = &entry->first;
+        }
+        if (preferred) first_structure = preferred;
+    }
     std::map<std::string, int64_t> n_atoms_of;  // structure id -> atom count
     std::map<std::string, int64_t> sum_z_of;    // structure id -> sum of atomic numbers
     std::vector<DeferredSection> identity_sections;   // structure sections, checked last
@@ -31140,7 +31154,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
                 image_sections.push_back(ImageSection{i, sid, "bonds", sid, docs.at("bonds")});
             } else if ((kind == "bonds" || kind == "bond_orders") && docs.count(kind)) {
                 image_sections.push_back(ImageSection{
-                    i, sid, kind, bonds_structure(s, kinds_by_id, only_structure),
+                    i, sid, kind, bonds_structure(s, kinds_by_id, kind == "bonds" ? first_structure : only_structure),
                     docs.at(kind)});
             } else if (kind == "structure.symmetry" && docs.count("data")) {
                 symmetry_sections.push_back(ImageSection{
@@ -31322,7 +31336,7 @@ inline void run_validation(const ZipReader& zip, const Limits& lim,
     // Energy decompositions and their difference densities (spec § 5.2, § 5.16).
     for (const auto& d : eda_sections)
         for (const auto& e : eda_errors(d.sid, *d.section, d.has_doc ? &d.doc : nullptr, kinds_by_id,
-                                        n_atoms_of, structure_ids.empty() ? nullptr : &structure_ids[0],
+                                        n_atoms_of, first_structure,
                                         cells))
             f.error(e.code,
                     e.field.empty() ? member_pointer(d.index, "decomposition")

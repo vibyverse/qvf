@@ -20,6 +20,12 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Fixed
 
+- When several structures share an archive, the validators honor
+  `viewer_defaults.auto_open` for standalone bond images and energy
+  decomposition fragments without an explicit structure reference.
+  Python converters use the same first-structure rule for connectivity,
+  root energy and frozen atoms (§4.1).
+
 - Python, C++, JavaScript and Rust writers and validators reject
   conflicting atom identities in trajectories and reaction paths
   (§5.5, #66). This prevents XYZ export from selecting the wrong element.

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ._legacy_writer import _ELEMENT_SYMBOLS
-from .convert import _export_structure
+from .convert import _export_structure, _first_structure
 from .convert import _atom, _lattice_inverse, _number
 
 
@@ -71,7 +71,7 @@ def export_geometry(reader, selected, fmt, *, periodic_only):
         atoms.append((atom["symbol"], [_number(v) for v in atom["position"]]))
     if not atoms:
         raise ValueError(f"{fmt} export requires at least one atom")
-    first = next(s.id for s in reader.sections if s.kind == "structure")
+    first = _first_structure(reader)
     constraints = reader.raw_manifest.get("constraints") or {}
     frozen = set(constraints.get("frozen_atoms", [])) if selected.id == first else set()
     if any(not 0 <= i < len(atoms) for i in frozen):

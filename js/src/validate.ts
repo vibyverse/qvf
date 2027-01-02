@@ -700,6 +700,7 @@ interface StructureIndex {
   kindsById: ReadonlyMap<string, string>;
   nAtomsOf: ReadonlyMap<string, number>;
   onlyStructure: string | null;
+  firstStructure: string | null;
 }
 
 /**
@@ -920,8 +921,8 @@ function electrochemistryPayloadErrors(sid: string, kind: string, docs: Map<stri
 /**
  * The structure a standalone `bonds`, `bond_orders` or `structure.symmetry`
  * section describes, for the periodic-image and site-map rules (spec § 5.1,
- * § 5.7): the one its `structure_ref` names, else the archive's only
- * structure. `null` when neither resolves; an unresolved reference is the
+ * § 5.7): the named structure, else the first for bonds and the only
+ * structure for other kinds. `null` when neither resolves; an unresolved reference is the
  * reference check's finding.
  */
 function describedStructure(section: Obj, structures: StructureIndex): string | null {
@@ -929,7 +930,7 @@ function describedStructure(section: Obj, structures: StructureIndex): string | 
     const ref = section.structure_ref;
     return typeof ref === "string" && structures.kindsById.get(ref) === "structure" ? ref : null;
   }
-  return structures.onlyStructure;
+  return section.kind === "bonds" ? structures.firstStructure : structures.onlyStructure;
 }
 
 /**
@@ -3381,9 +3382,14 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
   }
 
   // forces / hessian: shapes against the structure, which may come later.
+  // §4.1: invalid hints do not change the default structure.
+  const hints = isObject(manifest.viewer_defaults) ? manifest.viewer_defaults.auto_open : undefined;
+  const preferred = Array.isArray(hints) && hints.every(id => typeof id === "string")
+    ? hints.find(id => kindsById.get(id) === "structure") : undefined;
+  const firstStructure = preferred ?? structureIds[0] ?? null;
   const structures: StructureIndex | null =
     rank >= AT_REFERENCES
-      ? { kindsById, nAtomsOf, onlyStructure: structureIds.length === 1 ? (structureIds[0] as string) : null }
+      ? { kindsById, nAtomsOf, firstStructure, onlyStructure: structureIds.length === 1 ? (structureIds[0] as string) : null }
       : null;
   for (const d of derivativeSections) {
     for (const [code, role, msg] of derivativeErrors(d.sid, d.kind, d.s, d.members, d.meta, structures)) {
@@ -3442,7 +3448,7 @@ async function run(zip: ZipArchive, lim: Limits, rank: number, schemaCheck: bool
   // Energy decompositions and their difference densities (spec § 5.2, § 5.16).
   for (const d of edaSections) {
     for (const [code, field, msg] of edaErrors(d.sid, d.s, d.payload, rank >= AT_REFERENCES ? kindsById : null,
-      nAtomsOf, structureIds.length > 0 ? (structureIds[0] as string) : null, cellsOf)) {
+      nAtomsOf, firstStructure, cellsOf)) {
       out.error(code, field ? `${sectionPointer(d.i)}/${field}` : memberPointer(d.i, "decomposition"), msg);
     }
   }

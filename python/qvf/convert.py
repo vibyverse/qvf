@@ -17,6 +17,7 @@ from . import __version__
 from ._legacy_writer import BOHR_PER_ANGSTROM, _ELEMENT_SYMBOLS
 from .units import HARTREE_IN_EV
 from .operations import _new_output
+from .model import _first_structure_id
 from .reader import Reader
 from .writer import Writer
 from .validate import run
@@ -625,6 +626,10 @@ def import_xyz(source, destination):
                                                if k != "time_fs" or not times}),
                         "properties": sorted({p for f in frames
                                               for p in f["omitted_properties"]})}}
+
+
+def _first_structure(reader):
+    return _first_structure_id(reader.raw_manifest, [s.id for s in reader.sections if s.kind == "structure"])
 
 
 def _assigned_forces(reader, structure_id):
@@ -1542,7 +1547,7 @@ def _pdb_assigned_bonds(reader, selected, n_atoms):
     sources = []
     if "bonds" in (selected.members or {}):
         sources.append((selected.id, selected.id))
-    first = next(s.id for s in reader.sections if s.kind == "structure")
+    first = _first_structure(reader)
     raw = {s["id"]: s for s in reader.raw_manifest["sections"]}
     for s in reader.sections:
         if s.kind == "bonds" and raw[s.id].get("structure_ref", first) == selected.id:
@@ -1575,7 +1580,7 @@ def _pdb_cell_records(reader, selected, lattice):
 
     values = lengths + [angle(1, 2), angle(0, 2), angle(0, 1)]
     raw = {s["id"]: s for s in reader.raw_manifest["sections"]}
-    first = next(s.id for s in reader.sections if s.kind == "structure")
+    first = _first_structure(reader)
     group = "P 1"
     for s in reader.sections:
         if s.kind == "structure.symmetry" and raw[s.id].get("structure_ref", first) == selected.id:
@@ -1768,9 +1773,8 @@ def export_xyz(source, destination, *, section=None, extended=True):
             frames = [_export_structure(reader, selected.id)]
             if extended:
                 from .units import convert as convert_units
-                structures = [x.id for x in reader.sections if x.kind == "structure"]
                 total = (reader.raw_manifest.get("energies") or {}).get("total")
-                if total is not None and structures[0] == selected.id:
+                if total is not None and _first_structure(reader) == selected.id:
                     energies = [convert_units(_number(total["value"]), total["units"], "ev")]
                 forces = _assigned_forces(reader, selected.id)
                 if forces is not None:
