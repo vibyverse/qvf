@@ -29,6 +29,7 @@ import math
 import re
 
 from . import __version__
+from .convert import _export_structure
 from .convert import _MAX_VALUES, _atom, _binary, _new_output, _number, _select, _structure, _text, _validated
 from ._legacy_writer import BOHR_PER_ANGSTROM, _ELEMENT_SYMBOLS
 from .adapters.pyscf import cartesian_powers, real_solid_harmonics
@@ -525,7 +526,7 @@ def export_fchk(source, destination, *, section=None):
         selected = _select(reader, section, {"wavefunction.gto"})
         basis = reader.json(selected.id, "basis"); metadata = reader.json(selected.id, "mo_metadata")
         sid = selected.to_json().get("structure_ref") or basis["structure_ref"]
-        geometry = reader.json(sid, "structure")
+        geometry = _export_structure(reader, sid)
         if geometry.get("lattice_vectors") is not None or any(geometry.get("pbc", [False] * 3)):
             raise ValueError("fchk export supports molecular geometry only")
         spin = metadata["spin"]

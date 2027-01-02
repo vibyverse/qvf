@@ -654,6 +654,19 @@ def _select(reader, section, kinds):
     return choices[0]
 
 
+def _check_export_atoms(atoms):
+    # A ghost retains its element in QVF. Writing that element alone turns
+    # a basis centre into a nucleus, while skipping it changes atom indices.
+    if any(atom.get("ghost") is True for atom in atoms):
+        raise ValueError("text export cannot preserve ghost atoms; keep the QVF structure")
+
+
+def _export_structure(reader, sid):
+    geometry = reader.json(sid, "structure")
+    _check_export_atoms(geometry["atoms"])
+    return geometry
+
+
 def _export_report(reader, selected, used, destination, fmt):
     return {"format": fmt, "section": selected.id, "output": str(destination),
             "omitted_sections": [s.id for s in reader.sections if s.id not in used],
@@ -1673,7 +1686,7 @@ def export_pdb(source, destination, *, section=None):
         selected = _select(reader, section, {"structure", "trajectory"})
         if selected.kind != "structure":
             raise ValueError("PDB export requires one structure, not a trajectory")
-        geometry = reader.json(selected.id, "structure")
+        geometry = _export_structure(reader, selected.id)
         pbc = geometry.get("pbc", [False] * 3)
         periodic = all(pbc) and geometry.get("lattice_vectors") is not None
         if not periodic and (geometry.get("lattice_vectors") is not None or any(pbc)):
@@ -1752,7 +1765,7 @@ def export_xyz(source, destination, *, section=None, extended=True):
         energies = gradients = stresses = times = None
         used = {selected.id}
         if selected.kind == "structure":
-            frames = [reader.json(selected.id, "structure")]
+            frames = [_export_structure(reader, selected.id)]
             if extended:
                 from .units import convert as convert_units
                 structures = [x.id for x in reader.sections if x.kind == "structure"]
@@ -1767,6 +1780,10 @@ def export_xyz(source, destination, *, section=None, extended=True):
                         stresses = [reader.tensor(forces.id, "stress").tolist()]
         else:
             metadata = reader.json(selected.id, "metadata")
+            _check_export_atoms(metadata.get("atoms", []))
+            ref = selected.to_json().get("structure_ref")
+            if ref is not None:
+                _export_structure(reader, ref)
             symbols = metadata.get("symbols")
             if symbols is None:
                 numbers = metadata.get("atomic_numbers")
@@ -1900,7 +1917,7 @@ def export_cube(source, destination, *, section=None):
             raise ValueError("cube needs a scalar three-dimensional grid")
         sid = selected.to_json().get("structure_ref") or grid.get("structure_ref")
         structure = _select(reader, sid, {"structure"})
-        atoms = reader.json(structure.id, "structure")["atoms"]
+        atoms = _export_structure(reader, structure.id)["atoms"]
         if not atoms:
             raise ValueError("cube requires at least one atom")
         rows = ["QVF scalar grid export (bohr)", "OUTER LOOP: X, MIDDLE LOOP: Y, INNER LOOP: Z"]
@@ -2122,7 +2139,7 @@ def export_xsf(source, destination, *, section=None):
             structure = _select(reader, sid, {"structure"})
         else:
             structure = selected
-        payload = reader.json(structure.id, "structure")
+        payload = _export_structure(reader, structure.id)
         pbc = payload.get("pbc", [False] * 3); cell = payload.get("lattice_vectors")
         _check_cell(pbc, cell)
         headers = {(True, True, True): "CRYSTAL", (True, True, False): "SLAB", (True, False, False): "POLYMER"}

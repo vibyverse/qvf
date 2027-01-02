@@ -13,6 +13,7 @@ import re
 from . import __version__
 from ._cif import _blocks, _cif_number, _missing
 from ._legacy_writer import _ELEMENT_SYMBOLS
+from .convert import _export_structure
 from .convert import (_atom, _binary, _export_report, _new_output, _number, _pdb_cell,
                       _pdb_link_bonds, _pdb_structure, _select, _text, _validated)
 from .reader import Reader
@@ -263,7 +264,7 @@ def export_mmcif(source, destination, *, section=None):
     _validated(source)
     with Reader(source) as reader:
         selected = _select(reader, section, {"structure"})
-        geometry = reader.json(selected.id, "structure")
+        geometry = _export_structure(reader, selected.id)
         atoms = geometry["atoms"]
         if not atoms:
             raise ValueError("mmCIF export requires at least one atom")

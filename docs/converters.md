@@ -15,6 +15,15 @@ grid or orbitals, not a complete calculation. The report lists unselected
 sections and explains the metadata that the text format cannot carry. This is not a
 lossless archive edit; use `qvf repack` or `Editor` for that.
 
+For counterpoise calculations, keep fragments with ghost centres in QVF.
+A ghost retains its element and basis functions but contributes no nuclear
+charge. The Python text exporters refuse a selected geometry containing
+ghosts because their output subsets cannot preserve that distinction.
+This includes the structure referenced by a grid, wavefunction or
+trajectory. Other structures in the same archive remain exportable.
+`prepare_job` keeps the ghost centres in place and checks charge and
+multiplicity using the real atoms.
+
 ## XYZ and geometry-only extended XYZ
 
 ```sh

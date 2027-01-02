@@ -110,7 +110,8 @@ def prepare_job(source, destination, *, job_type, method, task,
                    if a.get("symbol") in _ELEMENT_SYMBOLS else 0) for a in atoms]
         if any(n < 1 for n in numbers):
             raise ValueError("prepare_job requires known atomic numbers, without dummy atoms")
-        problem = _charge_multiplicity_problem(sum(numbers), charge, multiplicity)
+        sum_z = sum(z for z, atom in zip(numbers, atoms) if not atom.get("ghost"))
+        problem = _charge_multiplicity_problem(sum_z, charge, multiplicity)
         if problem:
             raise ValueError(problem)
 

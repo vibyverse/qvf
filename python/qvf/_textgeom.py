@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from ._legacy_writer import _ELEMENT_SYMBOLS
+from .convert import _export_structure
 from .convert import _atom, _lattice_inverse, _number
 
 
@@ -52,7 +53,7 @@ def export_geometry(reader, selected, fmt, *, periodic_only):
 
     ``periodic_only`` refuses a molecule; a structure periodic on only some
     axes is always refused."""
-    geometry = reader.json(selected.id, "structure")
+    geometry = _export_structure(reader, selected.id)
     pbc = geometry.get("pbc", [False] * 3)
     lattice = geometry.get("lattice_vectors")
     if all(pbc) and lattice is not None:

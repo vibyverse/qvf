@@ -14,6 +14,7 @@ import struct
 from . import __version__
 from ._legacy_writer import BOHR_PER_ANGSTROM
 from ._poscar import _header, _header_report, _structure_lines, _write_structure
+from .convert import _export_structure
 from .convert import (_MAX_VALUES, _binary, _export_report, _new_output, _number, _select,
                       _text, _validated)
 from .reader import Reader
@@ -133,7 +134,7 @@ def export_chgcar(source, destination, *, section=None):
         selected = _select(reader, section, {"volume.density"})
         grid, sid = _grid_of(reader, selected)
         structure = _select(reader, sid, {"structure"})
-        geometry = reader.json(structure.id, "structure")
+        geometry = _export_structure(reader, structure.id)
         lines, fields = _structure_lines(reader, structure, geometry, "CHGCAR")
         shape = [int(v) for v in grid["shape"]]
         lattice = [[_number(v) for v in row] for row in geometry["lattice_vectors"]]

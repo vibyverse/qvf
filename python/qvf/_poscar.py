@@ -11,6 +11,7 @@ import math
 import re
 
 from . import __version__
+from .convert import _export_structure
 from .convert import (_atom, _export_report, _lattice_inverse, _new_output, _number, _select,
                       _text, _validated)
 from ._legacy_writer import _ELEMENT_SYMBOLS
@@ -236,7 +237,7 @@ def export_poscar(source, destination, *, section=None):
     _validated(source)
     with Reader(source) as reader:
         selected = _select(reader, section, {"structure"})
-        geometry = reader.json(selected.id, "structure")
+        geometry = _export_structure(reader, selected.id)
         lines, fields = _structure_lines(reader, selected, geometry, "POSCAR")
         with _new_output(destination) as temporary:
             temporary.write_text("\n".join(lines) + "\n", encoding="ascii")

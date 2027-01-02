@@ -20,6 +20,10 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Fixed
 
+- Python job preparation excludes ghost centres from the charge and spin
+  check. Text exporters refuse to turn ghost basis centres into nuclei
+  in counterpoise fragments (§5.1, #67).
+
 - Python writers catch conflicting explicit electron counts in new GTO
   sections and provenance in either call order. `add_scf_history` checks
   iteration records and accepts the optional `converged` flag (#67).

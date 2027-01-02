@@ -11,6 +11,7 @@ import math
 import re
 
 from . import __version__
+from .convert import _export_structure
 from .convert import (_atom, _export_report, _lattice_inverse, _new_output, _number,
                       _pdb_cell_vectors, _pdb_scale, _select, _text, _validated)
 from ._legacy_writer import _ELEMENT_SYMBOLS
@@ -502,7 +503,7 @@ def export_cif(source, destination, *, section=None):
     _validated(source)
     with Reader(source) as reader:
         selected = _select(reader, section, {"structure"})
-        geometry = reader.json(selected.id, "structure")
+        geometry = _export_structure(reader, selected.id)
         lattice = geometry.get("lattice_vectors")
         if not all(geometry.get("pbc", [False] * 3)) or lattice is None:
             raise ValueError("CIF export requires a structure periodic on all three axes")
