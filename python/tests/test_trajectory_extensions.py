@@ -482,3 +482,28 @@ def test_metadata_extents_match_coords(tmp_path, kind, field, value):
     with pytest.raises(ValueError, match=field):
         add(meta, COORDS)
     add({"symbols": SYMBOLS, "n_frames": 4, "energies": [0.] * 4}, COORDS)
+
+
+@pytest.mark.parametrize("kind", ["trajectory", "reaction.path"])
+@pytest.mark.parametrize("change", [
+    {"symbols": SYMBOLS, "atomic_numbers": [1, 8, 1]},
+    {"symbols": SYMBOLS, "atoms": [{"symbol": "H", "atomic_number": 1}] * 3},
+    {"atomic_numbers": [8, 1, 1], "atoms": [{"symbol": "H", "atomic_number": 1}] * 3},
+    {"atoms": [{"symbol": "H", "atomic_number": 8}] * 3},
+])
+def test_conflicting_atom_identities(tmp_path, kind, change):
+    from qvf.convert import export_xyz
+
+    path = _raw_archive(tmp_path / "conflict.qvf", kind=kind, meta=change)
+    assert _where(validate_qvf(path)) == ["/sections/0/members/metadata"]
+    if kind == "trajectory":
+        with pytest.raises(ValueError, match="E_MEMBER_MALFORMED"):
+            export_xyz(path, tmp_path / "out.xyz")
+        assert not (tmp_path / "out.xyz").exists()
+    writer = QvfWriter("t", "1", "md", auto_metadata=False)
+    add = writer.add_trajectory if kind == "trajectory" else writer.add_reaction_path
+    with pytest.raises(ValueError, match="atom 0 has conflicting"):
+        add(change, COORDS)
+    numbers = [8, 1, 1]
+    add({"symbols": SYMBOLS, "atomic_numbers": numbers,
+         "atoms": [{"symbol": s, "atomic_number": z} for s, z in zip(SYMBOLS, numbers)]}, COORDS)

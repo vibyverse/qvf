@@ -20,6 +20,10 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Fixed
 
+- Python writers and validation reject conflicting atom identities in
+  trajectories and reaction paths before XYZ export can select the wrong
+  element (§5.5, #66).
+
 - Python band and DOS writers and validation check path lengths, declared
   dimensions, conflicting Fermi references and DOS grid sizes (§5.6, #68).
 
