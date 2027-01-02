@@ -281,3 +281,51 @@ def test_writer_refuses_dos_projection_shapes():
         w.add_dos_projected([0, 1], np.zeros((2, 1, 2)), [{"label": "s"}])
     with pytest.raises(ValueError):          # rank 1
         w.add_dos_projected([0, 1], np.zeros(2), [{"label": "s"}])
+
+
+@pytest.mark.parametrize("metadata", [
+    {"n_spin": 2}, {"n_kpoints": 3}, {"n_bands": 1}, {"kpoints": [[0., 0., 0.]]},
+    {"labels": ["G"]}, {"fermi": 0., "fermi_energy_ev": 1.},
+])
+def test_path_disagrees_with_levels(tmp_path, metadata):
+    from qvf import Writer
+
+    path = tmp_path / "bands.qvf"
+    eig = np.zeros((1, 2, 2))
+    with Writer(path, "example", "1") as writer:
+        with pytest.raises(ValueError, match="kpath"):
+            writer.add_bands(metadata, eig)
+        writer.add_section({"id": "bands", "kind": "bands"})
+        writer.add_json("bands", "kpath", metadata)
+        writer.add_binary("bands", "eigenvalues", eig, "float64", eig.shape)
+    report = validate_qvf(path)
+    assert "E_MEMBER_MALFORMED" in _codes(report)
+
+
+@pytest.mark.parametrize("role, shape", [
+    ("dos", (3,)), ("dos", (2, 4)), ("projections", (1, 3)), ("projections", (2, 1, 4))])
+def test_dos_extents(tmp_path, role, shape):
+    from qvf import Writer
+
+    path = tmp_path / "dos.qvf"
+    grid, values = np.arange(4.), np.zeros(shape)
+    with Writer(path, "example", "1") as writer:
+        with pytest.raises(ValueError, match="spin axis|samples"):
+            if role == "dos":
+                writer.add_dos_total(grid, values)
+            else:
+                writer.add_dos_projected(grid, values, [{"label": "s"}])
+        kind = "dos.total" if role == "dos" else "dos.projected"
+        writer.add_section({"id": "d", "kind": kind, "n_spin": 1})
+        writer.add_binary("d", "energies", grid, "float64", grid.shape)
+        writer.add_binary("d", role, values, "float64", shape)
+    assert "E_MEMBER_MALFORMED" in _codes(validate_qvf(path))
+
+
+
+def test_spinor_path_and_equal_fermi_aliases():
+    w = QvfWriter("example", "1")
+    path = {"spinor": True, "fermi": 0.1, "fermi_energy_ev": 0.1}
+    with pytest.raises(ValueError, match="spinor"):
+        w.add_bands(path, np.zeros((2, 3, 4)))
+    w.add_bands(path, np.zeros((1, 3, 4)))

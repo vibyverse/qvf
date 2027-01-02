@@ -112,3 +112,9 @@ def test_producer_evidence(tmp_path):
             {"iter": 1, "energy_eh": -1., "x_vibeqc_grad_max": .03},
             {"iter": 2, "energy_eh": -1.1, "delta_e": -.1, "x_vibeqc_fock_mixing": 0.}]}
     invoke("VIEWER_PYTHON", "consumer.py", "evidence", path)
+
+
+def test_chain_viewer(tmp_path):
+    from test_periodic import write_chain
+
+    invoke("VIEWER_PYTHON", "consumer.py", "chain", write_chain(tmp_path / "chain.qvf"))

@@ -20,6 +20,9 @@ The toolkit version is in [`VERSION`](VERSION) and the format version
 
 ### Fixed
 
+- Python band and DOS writers and validation check path lengths, declared
+  dimensions, conflicting Fermi references and DOS grid sizes (§5.6, #68).
+
 - Python job preparation excludes ghost centres from the charge and spin
   check. Text exporters refuse to turn ghost basis centres into nuclei
   in counterpoise fragments (§5.1, #67).

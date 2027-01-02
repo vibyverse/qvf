@@ -304,3 +304,19 @@ def test_historical_conflicts(tmp_path):
     assert counts == {(79, 19): 6, (158, 38): 11, (316, 76): 4, (116, 76): 4}
     assert sorted(histories) == [3, 3, 7, 10, 11]
     assert sorted(clusters) == [1, 1, 2, 8]
+
+
+def test_chain_curves(tmp_path):
+    from test_periodic import write_chain
+
+    directory = CALC / "Volume-III/Chapter-02/Python-chain"
+    bands = np.loadtxt(directory / "bands.csv", delimiter=",")
+    dos = np.loadtxt(directory / "dos.csv", delimiter=",")
+    with Reader(write_chain(tmp_path / "chain.qvf")) as reader:
+        kpath = reader.json("bands", "kpath")
+        ka = np.asarray(kpath["kpoints"])[:, 0] * (2 * np.pi)
+        levels = reader.tensor("bands", "eigenvalues").numpy()[0]
+        np.testing.assert_allclose(np.column_stack((ka, levels)), bands, rtol=0, atol=1e-11)
+        energy = reader.tensor("dos_total", "energies").numpy() + kpath["fermi"]
+        values = reader.tensor("dos_total", "dos").numpy()
+        np.testing.assert_allclose(np.column_stack((energy, values)), dos, rtol=0, atol=1e-11)

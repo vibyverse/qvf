@@ -828,6 +828,38 @@ def _shape_of(member: Any) -> Optional[list[int]]:
     return shape
 
 
+def _kpath_problem(path, shape):
+    """Check optional § 5.6 path metadata against [spin, point, band]."""
+    if not isinstance(path, dict) or shape is None or len(shape) != 3:
+        return None
+    for key, size in zip(("n_spin", "n_kpoints", "n_bands"), shape):
+        value = path.get(key)
+        if not isinstance(value, int) or value < 1 or (key == "n_spin" and value > 2):
+            continue  # Let the schema report invalid metadata types and ranges.
+        if value != size:
+            return f"kpath.{key} is {value}, expected {size} from eigenvalues"
+    for key in ("kpoints", "labels"):
+        if isinstance(path.get(key), list) and len(path[key]) != shape[1]:
+            return f"kpath.{key} must have one entry per k-point ({shape[1]})"
+    if path.get("spinor") is True and shape[0] != 1:
+        return "spinor bands require one spin channel"
+    if "fermi" in path and "fermi_energy_ev" in path and path["fermi"] != path["fermi_energy_ev"]:
+        return "kpath.fermi and kpath.fermi_energy_ev disagree"
+    return None
+
+
+def _dos_problem(kind, grid, values, n_spin):
+    """Keep the spin axis optional for legacy DOS arrays."""
+    rank = 2 if kind == "dos.total" else 3
+    if grid is None or values is None or len(grid) != 1 or len(values) not in (rank - 1, rank):
+        return None  # Invalid ranks belong to schema validation.
+    if grid[0] != values[-1]:
+        return f"{kind} has {grid[0]} energies but {values[-1]} samples"
+    if len(values) == rank and n_spin is not None and n_spin != values[0]:
+        return f"{kind} has a spin axis of {values[0]}, but n_spin is {n_spin}"
+    return None
+
+
 def _bands_shape_errors(sid: str, members: Any) -> list[tuple[str, str]]:
     """Spin-axis agreement of a ``bands`` section's binary members (spec § 5.6).
 
@@ -3304,10 +3336,19 @@ def _validate_open_zip(zf: zipfile.ZipFile, lim: Limits, out: _Findings,
                           f"section {sid!r}: {field} {ref!r} names a section "
                           f"of kind {section_kinds[ref]!r}, not {target!r} "
                           f"(spec § 4.1)")
-        if kind == "bands":
+        if kind == "bands" and isinstance(members, dict):
+            problem = _kpath_problem(docs.get("kpath"), _shape_of(members.get("eigenvalues")))
+            if problem:
+                out.error("E_MEMBER_MALFORMED", here + "/members/kpath", problem)
             for role, msg in _bands_shape_errors(sid, members):
                 out.error("E_MEMBER_MALFORMED",
                           _pointer("sections", i, "members", role), msg)
+        if kind in ("dos.total", "dos.projected") and isinstance(members, dict):
+            role = "dos" if kind == "dos.total" else "projections"
+            problem = _dos_problem(kind, _shape_of(members.get("energies")),
+                                   _shape_of(members.get(role)), s.get("n_spin"))
+            if problem:
+                out.error("E_MEMBER_MALFORMED", here + "/members/" + role, problem)
         if kind == "dos.projected":
             for below, msg in _dos_projected_channel_warnings(sid, s, members):
                 out.warning("W_DOS_CHANNELS_EMPTY", here + "/" + below, msg)

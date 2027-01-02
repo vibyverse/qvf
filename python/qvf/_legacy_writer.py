@@ -5608,6 +5608,10 @@ class QvfWriter:
         eig = np.asarray(eigenvalues, dtype=np.float64)
         if eig.ndim != 3:
             raise ValueError("eigenvalues must be [n_spin, n_kpoints, n_bands]")
+        from .validate import _kpath_problem
+        problem = _kpath_problem(dict(kpath), eig.shape)
+        if problem:
+            raise ValueError(problem)
         proj = occ = None
         if projections is not None:
             proj = np.asarray(projections, dtype=np.float64)
@@ -5653,11 +5657,18 @@ class QvfWriter:
         ``smearing`` (broadening width in eV, ≥ 0), ``smearing_type`` (e.g.
         ``"gaussian"``), ``fermi_energy_ev`` and ``n_electrons``."""
         self._check_new_id(section_id)
+        from .validate import _dos_problem
+        grid, values = np.asarray(energies), np.asarray(dos)
+        if grid.ndim != 1 or values.ndim not in (1, 2):
+            raise ValueError("dos.total requires energies [n_points] and dos [n_points] or [n_spin, n_points]")
+        problem = _dos_problem("dos.total", grid.shape, values.shape, n_spin)
+        if problem:
+            raise ValueError(problem)
         members = {
             "energies": self._binary_member(f"dos/{section_id}_energies.bin",
-                                            np.asarray(energies), "float64"),
+                                            grid, "float64"),
             "dos": self._binary_member(f"dos/{section_id}.bin",
-                                       np.asarray(dos), "float64"),
+                                       values, "float64"),
         }
         section: dict[str, Any] = {"id": self._reserve_id(section_id),
                                    "kind": "dos.total", "members": members,
@@ -5686,12 +5697,16 @@ class QvfWriter:
         if proj.ndim not in (2, 3):
             raise ValueError("projections must be [n_spin, n_channels, n_points] "
                              "or [n_channels, n_points]")
-        if proj.ndim == 3 and proj.shape[0] != int(n_spin):
-            raise ValueError(f"projections {proj.shape} has a spin axis of "
-                             f"{proj.shape[0]}, but n_spin is {n_spin}")
+        from .validate import _dos_problem
+        grid = np.asarray(energies)
+        if grid.ndim != 1:
+            raise ValueError("dos.projected requires energies [n_points]")
+        problem = _dos_problem("dos.projected", grid.shape, proj.shape, n_spin)
+        if problem:
+            raise ValueError(problem)
         members = {
             "energies": self._binary_member(f"dos/{section_id}_energies.bin",
-                                            np.asarray(energies), "float64"),
+                                            grid, "float64"),
             "projections": self._binary_member(f"dos/{section_id}_projections.bin",
                                                proj, "float64"),
         }

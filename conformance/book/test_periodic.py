@@ -110,3 +110,51 @@ def test_phase_direction():
     expected = np.exp(-.5) + 1j * (np.exp(-12.5) - np.exp(-4.5))
     assert abs(s[0, 1] - expected) < 1e-14
     assert abs(s[1, 0] - expected.conjugate()) < 1e-14
+
+
+def chain_levels(ka):
+    # The two-site model has proportional off-diagonal hopping and overlap.
+    # Solve det(H - E S) = 0 analytically on the common site-energy scale.
+    hopping = np.sqrt(5 + 4 * np.cos(ka))
+    return np.column_stack((-hopping / (1 + .1 * hopping), hopping / (1 - .1 * hopping)))
+
+
+def write_chain(path):
+    from qvf import Writer
+
+    ka = np.linspace(0., np.pi, 101)
+    bands = chain_levels(ka)
+    mesh = chain_levels(2 * np.pi * np.arange(1024) / 1024)
+    # Choose the middle of the insulating gap as a reproducible Fermi reference.
+    fermi = (mesh[:, 0].max() + mesh[:, 1].min()) / 2
+    grid, sigma = np.linspace(-4., 6., 1001), .08
+    dos = np.zeros_like(grid)
+    for level in mesh.ravel():
+        dos += np.exp(-.5 * ((grid - level) / sigma) ** 2)
+    dos *= 2 / (len(mesh) * sigma * np.sqrt(2 * np.pi))
+    assert abs(2 * mesh[:, 0].mean() + 3.453576105357) < 1e-11
+    kpath = {"kpoints": [[float(x), 0., 0.] for x in ka / (2 * np.pi)],
+             "segments": [{"start": 0, "end": 100, "label_start": "G", "label_end": "X"}],
+             "fermi": fermi, "n_spin": 1, "n_kpoints": len(ka), "n_bands": 2}
+    with Writer(path, "example", "1", "two-site chain") as writer:
+        writer.set_provenance(resolved_settings={"dos_mesh": [1024, 1, 1], "fermi_reference": "midgap"})
+        writer.add_bands(kpath, bands[None], occupations=np.tile([2., 0.], (1, len(ka), 1)))
+        writer.add_dos_total(grid - fermi, dos, smearing=sigma, smearing_type="gaussian",
+                             fermi_energy_ev=fermi, n_electrons=2)
+    return path
+
+
+def test_chain_reference(tmp_path):
+    with Reader(write_chain(tmp_path / "chain.qvf")) as reader:
+        assert reader.validate()["ok"]
+        kpath = reader.json("bands", "kpath")
+        levels = reader.tensor("bands", "eigenvalues").numpy()[0]
+        with pytest.raises(ValueError, match="weighted mesh"):
+            electron_count(kpath, reader.tensor("bands", "occupations").numpy())
+        meta = reader.section("dos_total").to_json()
+        assert kpath["fermi"] == meta["fermi_energy_ev"] == pytest.approx(10 / 99)
+        grid = reader.tensor("dos_total", "energies").numpy()
+        dos = reader.tensor("dos_total", "dos").numpy()
+        assert len(grid) == len(dos) == 1001
+        assert np.dot(np.diff(grid), (dos[1:] + dos[:-1]) / 2) == pytest.approx(4., abs=1e-10)
+        np.testing.assert_allclose(levels[-1] - kpath["fermi"], [-100 / 99, 100 / 99], atol=1e-12, rtol=0)

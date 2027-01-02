@@ -120,5 +120,18 @@ def shifted(path):
             assert abs(axis[-1] - (1j if k == 0 else -1j) * axis[0]) < 1e-8
 
 
+def chain(path):
+    with QVFReader(path) as r:
+        bands, dos = r.read_bands("bands"), r.read_dos("dos_total")
+        assert bands.eigenvalues.shape == (1, 101, 2)
+        assert abs(bands.fermi - 10 / 99) < 1e-12
+        np.testing.assert_allclose(bands.eigenvalues[0, -1] - bands.fermi,
+                                   [-100 / 99, 100 / 99], atol=1e-12, rtol=0)
+        np.testing.assert_allclose(dos.energies + bands.fermi, np.linspace(-4., 6., 1001), atol=1e-12, rtol=0)
+        assert abs(np.dot(np.diff(dos.energies), (dos.values[:-1] + dos.values[1:]) / 2) - 4.) < 1e-10
+
+
 if __name__ == "__main__":
-    {"attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained, "meshes": meshes, "shifted": shifted}[sys.argv[1]](Path(sys.argv[2]))
+    checks = {"attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained,
+              "meshes": meshes, "shifted": shifted, "chain": chain}
+    checks[sys.argv[1]](Path(sys.argv[2]))
