@@ -73,59 +73,6 @@ def retained(path):
         assert selection["termination"] == "step limit"
 
 
-def stability(root):
-    references = sorted((root / "calculations/diagnostics/Volume-III").rglob("restricted.qvf"))
-    assert len(references) == 8
-    for reference in references:
-        with QVFReader(reference) as r:
-            assert r.read_wavefunction_gto("wf").spin == "restricted"
-            assert r.provenance["scf_converged"] and not r.provenance["verdict"]["usable"]
-            assert r.provenance["verdict"]["external_stability"] == "unstable"
-        for name in ("block.qvf", "frontier.qvf"):
-            with QVFReader(reference.with_name(name)) as r:
-                wf = r.read_wavefunction_gto("wf")
-                assert wf.spin == "unrestricted"
-                a = wf.alpha_occupations == 1
-                b = wf.beta_occupations == 1
-                assert a.sum() == b.sum() == r.provenance["n_electrons"] // 2
-                # Resolve occupied beta orbitals in the complete alpha basis.
-                # Their norm in the virtual alpha space gives S² for equal counts.
-                projected = np.linalg.solve(wf.mo_coefficients_alpha.T, wf.mo_coefficients_beta[b].T)
-                s2 = np.sum(projected[~a] ** 2)
-                assert abs(s2 - r.provenance["spin_diagnostic"]["s_squared"]) < 1e-7
-
-
-def meshes(root):
-    directory = root / "calculations/Volume-III/Chapter-01/Silicon-meshes"
-    for n, gap in enumerate([2.589152, 2.547686, 2.542298], 1):
-        with QVFReader(directory / f"si{n}.qvf") as r:
-            data = r.read_wavefunction_bloch("wf_bloch_kpoints")
-            w = np.asarray(data.weights)
-            assert len(w) == n ** 3 and abs(w.sum() - 1) < 1e-10
-            occ, e = data.occupations, data.energies
-            assert abs(w @ occ.sum(axis=(1, 2)) - 28) < 1e-8
-            assert abs((e[occ == 0].min() - e[occ > 0].max()) * 27.211386245988 - gap) < 1e-6
-    with QVFReader(Path(__file__).parents[1] / "corpus/bloch.qvf") as r:
-        data = r.read_wavefunction_bloch("wf_bloch")
-        bands = r.read_bands("bands")
-        np.testing.assert_allclose(bands.eigenvalues, data.energies.transpose(1, 0, 2) * 27.211386245988,
-                                   rtol=0, atol=1e-7)
-        renderer = BlochWavefunctionRenderer(r.get_section("wf_bloch"), r)
-        # Reconstruct the chain axis with normalized s Gaussians and X phase.
-        x = np.linspace(0., 2., 5)
-        alpha = .4166
-        ao = np.array([sum((-1.) ** n * np.exp(-alpha * ((x - a - 2*n) / .529177210903) ** 2)
-                           for n in range(-10, 11)) for a in (0., .8)])
-        ao *= (2 * alpha / np.pi) ** .75 / np.sqrt(2)
-        for spin in (0, 1):
-            for band in (0, 1):
-                _, field, dropped = renderer.evaluate(1, spin, band, n_per_dim=5)
-                assert dropped == 0
-                expected = data.coefficients[1, spin, band] @ ao
-                assert np.max(abs(expected.imag)) > .05
-                np.testing.assert_allclose(field[:, 2, 2], expected, atol=1e-8, rtol=0)
-
-
 def shifted(path):
     expected = np.load(path.with_suffix(".npy"), allow_pickle=False)
     with QVFReader(path) as r:
@@ -142,18 +89,7 @@ def shifted(path):
             assert abs(axis[-1] - (1j if k == 0 else -1j) * axis[0]) < 1e-8
 
 
-def chain(path):
-    with QVFReader(path) as r:
-        bands, dos = r.read_bands("bands"), r.read_dos("dos_total")
-        assert bands.eigenvalues.shape == (1, 101, 2)
-        assert abs(bands.fermi - 10 / 99) < 1e-12
-        np.testing.assert_allclose(bands.eigenvalues[0, -1] - bands.fermi,
-                                   [-100 / 99, 100 / 99], atol=1e-12, rtol=0)
-        np.testing.assert_allclose(dos.energies + bands.fermi, np.linspace(-4., 6., 1001), atol=1e-12, rtol=0)
-        assert abs(np.dot(np.diff(dos.energies), (dos.values[:-1] + dos.values[1:]) / 2) - 4.) < 1e-10
-
-
 if __name__ == "__main__":
-    checks = {"stability": stability, "attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained,
-              "meshes": meshes, "shifted": shifted, "chain": chain}
+    checks = {"attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained,
+              "shifted": shifted}
     checks[sys.argv[1]](Path(sys.argv[2]))

@@ -7,9 +7,9 @@ certify against the standard."*
 
 ## Scientific examples
 
-The [book checks](book/README.md) pair numerical projections with selected
-frozen vectors. They distinguish format acceptance, producer evidence and
-scientific review. The optional source replay is independent of release CI.
+The [interoperability checks](book/README.md) use synthetic inputs and
+public conformance vectors. Keep external data and replay results in
+their source project.
 
 ## What's here
 

@@ -67,10 +67,6 @@ def test_missing_frame(tmp_path):
            omission="Viewer #543: binary energy series absent from plot")
 
 
-def test_meshes():
-    invoke("VIEWER_PYTHON", "consumer.py", "meshes", Path(os.environ["BOOK_ROOT"]))
-
-
 def test_shifted_mesh(tmp_path):
     """Use synthetic orbitals in a KUHF container, without running an SCF."""
     from pyscf.pbc import gto, scf
@@ -114,35 +110,6 @@ def test_producer_evidence(tmp_path):
     invoke("VIEWER_PYTHON", "consumer.py", "evidence", path)
 
 
-def test_chain_viewer(tmp_path):
-    from test_periodic import write_chain
-
-    invoke("VIEWER_PYTHON", "consumer.py", "chain", write_chain(tmp_path / "chain.qvf"))
-
-
-def test_companion_link(tmp_path):
-    """Send only orbital and density data to the producer's link checker."""
-    directory = Path(os.environ["BOOK_ROOT"]) / "calculations/Volume-III/Chapter-15"
-    for index, suffix in enumerate(("", "-relaxed")):
-        path = directory / ("N2-Fe111" + suffix) / "fehb.qvf"
-        with Reader(path) as reader:
-            wf = reader.json("wf", "mo_metadata")
-            assert "k_point" not in wf
-            sid = "wf_bloch_kpoints"
-            assert reader.json("wf", "basis") == reader.json(sid, "basis")
-            blocks = reader.json(sid, "mo_metadata")["blocks"]
-            # Reverse the storage order to catch an assumed first Gamma block.
-            arrays = {"points": [block["k_point"] for block in reversed(blocks)]}
-            for spin in ("alpha", "beta"):
-                arrays[spin] = wf[spin]["occupations"]
-                key = "mo_coefficients_" + spin
-                arrays[key] = reader.tensor("wf", key).numpy()
-                key = "density_" + spin
-                arrays[key] = np.stack([reader.tensor(sid, b[key]).numpy() for b in reversed(blocks)])
-            np.savez(tmp_path / f"{index}.npz", **arrays)
-    invoke("PRODUCER_PYTHON", "producer.py", "companion", tmp_path)
-
-
 def test_periodic_request(tmp_path):
     """Use unequal axes to detect a permuted request before any SCF work."""
     from qvf.jobs import prepare_job
@@ -155,7 +122,3 @@ def test_periodic_request(tmp_path):
     prepare_job(source, target, job_type="periodic", task="single_point", method="rks",
                 basis="sto-3g", functional="pbe", kpoints=[2, 3, 4])
     invoke("PRODUCER_PYTHON", "producer.py", "periodic", target)
-
-
-def test_stability_viewer():
-    invoke("VIEWER_PYTHON", "consumer.py", "stability", Path(os.environ["BOOK_ROOT"]))

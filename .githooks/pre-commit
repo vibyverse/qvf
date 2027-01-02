@@ -4,6 +4,16 @@
 # Enable with: git config --local core.hooksPath .githooks
 set -e
 
+# The scientific examples are source-only. Include binary files and
+# rename destinations, which cannot be screened by reading added lines.
+EXAMPLE_DATA=$(git diff --cached --no-renames --name-only --diff-filter=AMT -- \
+    conformance/book/ ':(exclude,glob)conformance/book/*.py' \
+    ':(exclude)conformance/book/README.md')
+if [ -n "$EXAMPLE_DATA" ]; then
+    echo "ERROR: conformance/book accepts only Python source and README.md. Keep external data outside QVF." >&2
+    exit 1
+fi
+
 PATH_PATTERN='/(Users|home)/[A-Za-z][A-Za-z0-9_.-]*'
 # Explicit placeholders and system roles only; exact username matches.
 ALLOWED_USERS='USER|Shared|runner|root|user'

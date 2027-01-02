@@ -17,15 +17,16 @@ def home_path(user):
 
 
 class PrivacyHookTests(unittest.TestCase):
-    def check_staged(self, content, expected, policy=None, local=False):
+    def check_staged(self, content, expected, policy=None, local=False, filename="example.txt"):
         with tempfile.TemporaryDirectory(prefix="privacy-hook-") as temporary:
             repo = Path(temporary)
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             shutil.copytree(
                 HOOKS, repo / ".githooks", ignore=shutil.ignore_patterns("__pycache__")
             )
-            (repo / "example.txt").write_text(content + "\n")
-            subprocess.run(["git", "-C", str(repo), "add", "example.txt"], check=True)
+            (repo / filename).parent.mkdir(parents=True, exist_ok=True)
+            (repo / filename).write_text(content + "\n")
+            subprocess.run(["git", "-C", str(repo), "add", filename], check=True)
             env = os.environ.copy()
             env.pop("VIBE_PRIVACY_TERMS_FILE", None)
             if policy is not None:
@@ -47,6 +48,13 @@ class PrivacyHookTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode == 0, expected, result.stderr)
             return result
+
+    def test_scientific_example_directory_is_source_only(self):
+        for name in ("README.md", "test_model.py"):
+            self.check_staged("example", True, filename="conformance/book/" + name)
+        for name in ("output.qvf", "derived.json", "values.csv", "run/log.txt"):
+            result = self.check_staged("example\0binary", False, filename="conformance/book/" + name)
+            self.assertNotIn(name, result.stderr)
 
     def test_documented_placeholders_are_allowed(self):
         self.check_staged(
