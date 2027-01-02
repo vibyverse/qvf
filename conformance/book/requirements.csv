@@ -36,6 +36,6 @@ smearing,III.15,P1,5+11,3.2+5.8,run.record,test_slab_energy,log only free energy
 counterpoise,III.20,P1,4+11,5.1,structure,test_counterpoise_centres,legacy X ghosts,Python job and export,retain centre order and exclude ghost charges,67,next,1,pending
 sums,I.11 II.24-27,P1,11,3.6,energies,test_correlation_ledger,98 linked results,Python replay,check total against reference plus a single correlation term,67,next,1,pending
 spin-components,II.4-5,P1,11,3.6,energies,test_correlation_programs,teaching transcripts,Python replay,match hydrogen CI and MP2 curves and water spin components,67,next,1,pending
-identities,II.20 III.20,P0,3+4+7,5.5,trajectory,test_conflicting_atom_identities,contradictory element arrays,Python fixed,reject same-length identity conflicts before export,66,next,1,pending
+identities,II.20 III.20,P0,3+4+7,5.5,trajectory,test_conflicting_atom_identities,contradictory element arrays,Python C++ JS Rust,reject same-length identity conflicts in trajectories and reaction paths,66,next,1,pending
 mesh-request,III.8,P1,5+8+11,5.9,job.spec,test_silicon_requests,17 historical mesh omissions,Python replay,compare input against each complete unshifted mesh,67,next,1,pending
 mesh-order,III.8,P1,7+11,5.3.1,wavefunction.bloch,test_full_mesh_identity,full unshifted mesh,Python replay,reject duplicate reciprocal images and axis swaps,68,phase4,1,pending

@@ -569,6 +569,11 @@ impl<W: Write> Writer<W> {
     /// [`Writer::add_json`] at an explicit path.
     pub fn add_json_at(&mut self, id: &str, role: &str, payload: &Value, path: &str) -> Result<Value, WriteError> {
         self.check_target(id, role)?;
+        if role == "metadata" && matches!(self.section_kind(id), Some("trajectory" | "reaction.path")) {
+            if let Some(error) = payload.as_object().and_then(|meta| crate::sections::identity_error(meta, None)) {
+                return invalid(format!("section {id:?}: {error} (spec § 5.5)"));
+            }
+        }
         let path = &self.claim_path(path)?;
         let data = json_bytes(payload);
         let method = self.method();

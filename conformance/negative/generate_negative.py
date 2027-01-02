@@ -1684,6 +1684,41 @@ def _():
     return _metadata_extent("trajectory", "atoms", [{"symbol": "O", "atomic_number": 8}])
 
 
+def _identity_conflict(kind, metadata, description):
+    a = base_archive()
+    _trajectory(a, metadata)["kind"] = kind
+    return (a.to_bytes(), description + " (spec § 5.5).",
+            _err("E_MEMBER_MALFORMED"), None)
+
+
+@case("trajectory_identity_numbers")
+def _():
+    return _identity_conflict("trajectory", {"symbols": ["O", "H", "H"], "atomic_numbers": [8, 1, 8]},
+                              "The last symbol is H but its atomic number is 8")
+
+
+@case("reaction_path_identity_atom")
+def _():
+    atoms = [{"symbol": "O", "atomic_number": 8}, {"symbol": "H", "atomic_number": 1},
+             {"symbol": "H", "atomic_number": 8}]
+    return _identity_conflict("reaction.path", {"atoms": atoms},
+                              "The last atom object pairs H with atomic number 8")
+
+
+@case("trajectory_identity_symbols")
+def _():
+    atoms = [{"symbol": "O", "atomic_number": 8}] * 3
+    return _identity_conflict("trajectory", {"symbols": ["O", "H", "O"], "atoms": atoms},
+                              "The middle symbol disagrees with the atom object")
+
+
+@case("reaction_path_identity_numbers")
+def _():
+    atoms = [{"symbol": "H", "atomic_number": 1}] * 3
+    return _identity_conflict("reaction.path", {"atomic_numbers": [8, 1, 1], "atoms": atoms},
+                              "The first atomic number disagrees with the atom object")
+
+
 @case("trajectory_energies_disagree")
 def _():
     a = base_archive()

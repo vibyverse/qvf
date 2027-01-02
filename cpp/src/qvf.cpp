@@ -14,6 +14,7 @@
 
 #include "qvf/container.hpp"
 #include "qvf_sha256.hpp"
+#include "qvf_identity.hpp"
 
 namespace qvf {
 
@@ -160,21 +161,6 @@ double Lattice::volume_angstrom3() const {
 
 double Lattice::volume_bohr3() const {
     return volume_angstrom3() * kBohrPerAngstrom * kBohrPerAngstrom * kBohrPerAngstrom;
-}
-
-// Minimal Z -> symbol table (0..118).
-static std::string symbol_for(int z) {
-    static const char* S[] = {
-        "X","H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P",
-        "S","Cl","Ar","K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn",
-        "Ga","Ge","As","Se","Br","Kr","Rb","Sr","Y","Zr","Nb","Mo","Tc","Ru","Rh",
-        "Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe","Cs","Ba","La","Ce","Pr","Nd",
-        "Pm","Sm","Eu","Gd","Tb","Dy","Ho","Er","Tm","Yb","Lu","Hf","Ta","W","Re",
-        "Os","Ir","Pt","Au","Hg","Tl","Pb","Bi","Po","At","Rn","Fr","Ra","Ac","Th",
-        "Pa","U","Np","Pu","Am","Cm","Bk","Cf","Es","Fm","Md","No","Lr","Rf","Db",
-        "Sg","Bh","Hs","Mt","Ds","Rg","Cn","Nh","Fl","Mc","Lv","Ts","Og"};
-    if (z >= 0 && z < static_cast<int>(sizeof(S) / sizeof(S[0]))) return S[z];
-    return "X";
 }
 
 static bool is_valid_id(const std::string& s) {
@@ -882,7 +868,7 @@ std::string QvfWriter::add_structure(const std::vector<Atom>& atoms,
     Json atoms_json = Json::array();
     for (const auto& a : atoms) {
         Json aj = Json::object();
-        std::string sym = a.symbol.empty() ? symbol_for(a.atomic_number) : a.symbol;
+        std::string sym = a.symbol.empty() ? detail::symbol_for(a.atomic_number) : a.symbol;
         Json pos = Json::array();
         for (double x : a.position) pos.push_back(Json(x));
         aj.set("symbol", sym).set("position", pos)
@@ -2860,6 +2846,8 @@ std::string QvfWriter::add_frames_section(const std::string& kind, const Json& m
         }
     }
     if (!meta.is_object()) throw std::runtime_error(kind + " metadata must be a JSON object");
+    const auto identity = detail::identity_error(meta, static_cast<size_t>(n_atoms));
+    if (!identity.empty()) throw std::runtime_error(kind + " " + identity + " (spec § 5.5)");
     if (trajectory)
         check_payload_units(kind, meta,
                             {{"energies", Unit::Hartree}, {"coords", Unit::Angstrom},
@@ -4326,6 +4314,12 @@ void QvfWriter::add_json_member(const std::string& id, const std::string& role, 
     Json s = sections_.elements()[index];
     Json members = s.at("members");
     if (members.has(role)) throw std::invalid_argument("duplicate member role: " + role);
+    const auto& kind = s.at("kind").as_string();
+    if (role == "metadata" && (kind == "trajectory" || kind == "reaction.path")) {
+        const auto identity = value.type() == Json::Type::Raw
+            ? detail::identity_error(Json::parse(value.as_string())) : detail::identity_error(value);
+        if (!identity.empty()) throw std::runtime_error(kind + " " + identity + " (spec § 5.5)");
+    }
     members.set(role, json_member(id + "/" + role + ".json", value));
     s.set("members", std::move(members)); replace_section(index, std::move(s));
 }

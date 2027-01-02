@@ -1,0 +1,10 @@
+{
+  "archive": "trajectory_identity_numbers.qvf",
+  "description": "The last symbol is H but its atomic number is 8 (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

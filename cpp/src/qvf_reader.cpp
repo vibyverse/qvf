@@ -17,6 +17,7 @@
 #include "qvf/units.hpp"
 #include "qvf_schema_check.hpp"
 #include "qvf_sha256.hpp"
+#include "qvf_identity.hpp"
 #include "qvf_unzip.hpp"
 
 namespace qvf {
@@ -932,14 +933,12 @@ inline std::vector<std::pair<std::string, std::string>> trajectory_errors(
             const Json* count = get(*meta, "n_frames");
             if (count && (!count->is_number() || count->as_double() != static_cast<double>(coords[0])))
                 errs.emplace_back("metadata", sec + "metadata.n_frames must match the frames of coords (spec § 5.5)");
-            for (const std::string field : {"symbols", "atomic_numbers", "atoms", "energies"}) {
-                const bool frames = field == "energies";
-                if (frames && get(members, "energies")) continue;  // dual arrays checked below
-                const Json* values = get(*meta, field);
-                if (values && values->is_array() && values->size() != static_cast<size_t>(coords[frames ? 0 : 1]))
-                    errs.emplace_back("metadata", sec + "metadata." + field + " must match the " +
-                                      (frames ? "frames" : "atoms") + " of coords (spec § 5.5)");
-            }
+            const auto identity = identity_error(*meta, static_cast<size_t>(coords[1]));
+            if (!identity.empty()) errs.emplace_back("metadata", sec + identity + " (spec § 5.5)");
+            const Json* values = get(*meta, "energies");
+            if (!get(members, "energies") && values && values->is_array() &&
+                values->size() != static_cast<size_t>(coords[0]))
+                errs.emplace_back("metadata", sec + "metadata.energies must match the frames of coords (spec § 5.5)");
         }
         const std::vector<int64_t> vectors = {coords[0], coords[1], 3};
         const std::vector<int64_t> scalars = {coords[0]};

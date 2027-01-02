@@ -36,6 +36,39 @@ pub const ELEMENTS: [&str; 119] = [
     "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og",
 ];
 
+/// Compare identities in coordinate order (§ 5.5). The schema checks field types.
+pub(crate) fn identity_error(meta: &Map<String, Value>, mut count: Option<usize>) -> Option<String> {
+    for key in ["symbols", "atomic_numbers", "atoms"] {
+        if let Some(values) = meta.get(key) {
+            let len = values.as_array()?.len();
+            if len != *count.get_or_insert(len) {
+                return Some(format!("metadata.{key} has an inconsistent atom count"));
+            }
+        }
+    }
+    let symbols = meta.get("symbols");
+    let numbers = meta.get("atomic_numbers");
+    let atoms = meta.get("atoms");
+    if atoms.is_none() && (symbols.is_none() || numbers.is_none()) {
+        return None;
+    }
+    for i in 0..count? {
+        let sym = atoms.and_then(|a| a[i]["symbol"].as_str());
+        let z = atoms.and_then(|a| a[i]["atomic_number"].as_f64());
+        let symbol = symbols.and_then(|a| a[i].as_str()).or(sym);
+        let number = numbers.and_then(|a| a[i].as_f64()).or(z);
+        if let (Some(name), Some(value)) = (symbol, number) {
+            if sym.is_some_and(|s| s != name)
+                || z.is_some_and(|n| n != value)
+                || ELEMENTS.iter().position(|&s| s == name).is_some_and(|n| n > 0 && n as f64 != value)
+            {
+                return Some(format!("metadata atom {i} has conflicting symbols or atomic numbers"));
+            }
+        }
+    }
+    None
+}
+
 fn finite(what: &str, values: &[f64]) -> Result<(), WriteError> {
     match values.iter().position(|x| !x.is_finite()) {
         Some(i) => invalid(format!("{what}[{i}] is not finite")),

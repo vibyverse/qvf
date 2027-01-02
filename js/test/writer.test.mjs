@@ -289,3 +289,20 @@ test("a refused member leaves its path and role free", async () => {
   await assert.rejects(w.addJson("x", "doc", {}), /already has a member/);
   await assertValid(await w.toBytes());
 });
+
+test("trajectory atom identities agree before the writer reserves the section", async () => {
+  const w = new Writer(SOURCE, FIXED);
+  const coords = [[[0, 0, 0], [1, 0, 0]]];
+  const symbols = ["H", "Og"];
+  await assert.rejects(w.addTrajectory({ symbols, atomic_numbers: [1, 8] }, coords), /atom 1 has conflicting/);
+  const atoms = [{ symbol: "H", atomic_number: 1 }, { symbol: "Og", atomic_number: 118 }];
+  await w.addTrajectory({ symbols, atoms, atomic_numbers: [1, 118] }, coords);
+  await assertValid(await w.toBytes());
+});
+
+test("reaction path metadata rejects conflicts before reserving the member", async () => {
+  const w = new Writer(SOURCE, FIXED);
+  w.addSection({ id: "path", kind: "reaction.path" });
+  await assert.rejects(w.addJson("path", "metadata", { atoms: [{ symbol: "H", atomic_number: 8 }] }), /atom 0 has conflicting/);
+  await w.addJson("path", "metadata", { symbols: ["X", "H"], atomic_numbers: [0, 1] });
+});

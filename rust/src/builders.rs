@@ -197,6 +197,9 @@ impl Trajectory {
             }
         }
         merge_extra(&what, &mut m, &self.extra)?;
+        if let Some(error) = crate::sections::identity_error(&m, Some(self.n_atoms())) {
+            return invalid(format!("{what}: {error} (spec § 5.5)"));
+        }
         Ok(Value::Object(m))
     }
 

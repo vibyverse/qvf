@@ -70,7 +70,7 @@ def build() -> str:
     parts.append("\n#ifdef QVF_IMPLEMENTATION\n")
     for rel in ("src/qvf_sha256.hpp", "src/qvf_crc32.hpp", "src/qvf_deflate.hpp",
                 "src/qvf_inflate.hpp", "src/qvf_zip.hpp", "src/qvf_unzip.hpp",
-                "src/qvf_schema_table.hpp", "src/qvf_schema_check.hpp"):
+                "src/qvf_identity.hpp", "src/qvf_schema_table.hpp", "src/qvf_schema_check.hpp"):
         parts.append(f"\n// ===== {rel} =====\n")
         parts.append(_strip_local_includes(_read(rel)))
     for rel in ("src/qvf_container.cpp", "src/qvf.cpp", "src/qvf_reader.cpp",

@@ -1,0 +1,10 @@
+{
+  "archive": "trajectory_identity_symbols.qvf",
+  "description": "The middle symbol disagrees with the atom object (spec \u00a7 5.5).",
+  "expect": [
+    {
+      "code": "E_MEMBER_MALFORMED",
+      "severity": "error"
+    }
+  ]
+}

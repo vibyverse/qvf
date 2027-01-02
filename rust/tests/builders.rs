@@ -315,3 +315,22 @@ fn builder_misuse_is_refused_before_writing() {
     let bytes = w.finish().unwrap();
     assert!(common::rust_findings(&bytes).is_empty());
 }
+
+#[test]
+fn trajectory_identity() {
+    let mut w = Writer::new(Vec::new(), source()).unwrap();
+    let mut t = Trajectory::new("t", vec!["H".into(), "Og".into()], vec![0.0; 6]);
+    t.extra.insert("atoms".into(), json!([{"symbol":"H","atomic_number":1},{"symbol":"O","atomic_number":8}]));
+    assert!(w.add_trajectory(&t).unwrap_err().to_string().contains("atom 1 has conflicting"));
+    t.extra["atoms"][1] = json!({"symbol":"Og","atomic_number":118});
+    w.add_trajectory(&t).unwrap();
+}
+
+#[test]
+fn reaction_path_identity() {
+    let mut w = Writer::new(Vec::new(), source()).unwrap();
+    w.add_section("path", "reaction.path", Map::new()).unwrap();
+    let bad = json!({"atoms":[{"symbol":"H","atomic_number":8}]});
+    assert!(w.add_json("path", "metadata", &bad).unwrap_err().to_string().contains("atom 0 has conflicting"));
+    w.add_json("path", "metadata", &json!({"symbols":["X","H"],"atomic_numbers":[0,1]})).unwrap();
+}

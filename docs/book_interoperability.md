@@ -42,8 +42,12 @@ were classified as unstable references in the book review.
 
 The 177 trajectory and reaction-path sections use 170 atom lists and
 seven symbol arrays. None has conflicting identities. With redundant
-arrays, equal lengths alone cannot establish identity. The Python check
-rejects, for example, H paired with atomic number 8 before XYZ export.
+arrays, equal lengths alone cannot establish identity. Python, C++,
+JavaScript and Rust compare symbols, atomic numbers and atom objects in
+coordinate order. All four reject H paired with atomic number 8, even
+within a single atom object. The validators report `E_MEMBER_MALFORMED`
+on the metadata. These checks cannot detect a swap of two atoms of the
+same element between frames.
 
 In III.8, all 17 silicon strain archives omit `job.spec.kpoints`.
 Their resolved settings cover only SCF controls. At zero strain the

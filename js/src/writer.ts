@@ -14,6 +14,7 @@
  * payload JSON keeps the snake_case field names of the specification.
  */
 
+import { ELEMENTS, identityError } from "./identity.js";
 import { QvfError } from "./errors.js";
 import { edaPayloadErrors } from "./eda.js";
 import { CANONICAL_KINDS } from "./kinds.js";
@@ -47,13 +48,6 @@ const ROOT_KEYS = [
 
 /** A root block other than `source`, `metadata` and `sections` (spec § 3.1). */
 export type RootBlock = (typeof ROOT_KEYS)[number];
-
-const ELEMENTS = (
-  "X H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr " +
-  "Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb " +
-  "Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf " +
-  "Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og"
-).split(" ");
 
 type Obj = Record<string, unknown>;
 const isObject = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -649,7 +643,14 @@ export class Writer {
     const extra = this.mediaType(options.mediaType);
     const bytes = jsonBytes(payload, what);
     const def = payloadDefinition(section.kind, role);
-    if (def !== undefined) this.checkPayload(def, JSON.parse(new TextDecoder().decode(bytes)), what, "E_PAYLOAD_SCHEMA");
+    if (def !== undefined) {
+      const doc: unknown = JSON.parse(new TextDecoder().decode(bytes));
+      this.checkPayload(def, doc, what, "E_PAYLOAD_SCHEMA");
+      if (role === "metadata" && (section.kind === "trajectory" || section.kind === "reaction.path") && isObject(doc)) {
+        const identity = identityError(doc);
+        if (identity) throw new RangeError(`${what} ${identity} (spec § 5.5)`);
+      }
+    }
     const path = this.prepareMember(section, role, options.path ?? `${sectionId}/${role}.json`);
     return this.write(section, role, path, bytes, this.method, (sha256) => ({
       path,
@@ -813,6 +814,8 @@ export class Writer {
       throw new RangeError(`trajectory coords must be [n_frames, n_atoms, 3], got shape ${JSON.stringify(c.shape)}`);
     }
     const [nFrames, nAtoms] = c.shape as [number, number, number];
+    const identity = identityError(meta, nAtoms);
+    if (identity) throw new RangeError(`trajectory ${identity} (spec § 5.5)`);
     const declared = meta.precision;
     for (const [v, what] of [
       [options.precision, "precision"],

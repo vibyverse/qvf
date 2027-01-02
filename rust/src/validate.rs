@@ -377,20 +377,14 @@ fn trajectory_errors(
                     errors
                         .push(("metadata".into(), format!("{s}metadata.n_frames must match the frames of coords (spec § 5.5)")));
                 }
-                for field in ["symbols", "atomic_numbers", "atoms", "energies"] {
-                    let frames = field == "energies";
-                    if frames && members.contains_key("energies") {
-                        continue; // dual arrays checked below
-                    }
-                    let (count, axis) = if frames { (n_frames, "frames") } else { (n_atoms, "atoms") };
-                    if let Some(values) = meta.get(field).and_then(Value::as_array) {
-                        if values.len() as f64 != count {
-                            errors.push((
-                                "metadata".into(),
-                                format!("{s}metadata.{field} must match the {axis} of coords (spec § 5.5)"),
-                            ));
-                        }
-                    }
+                if let Some(error) = crate::sections::identity_error(meta, Some(n_atoms as usize)) {
+                    errors.push(("metadata".into(), format!("{s}{error} (spec § 5.5)")));
+                }
+                if !members.contains_key("energies")
+                    && meta.get("energies").and_then(Value::as_array).is_some_and(|v| v.len() as f64 != n_frames)
+                {
+                    errors
+                        .push(("metadata".into(), format!("{s}metadata.energies must match the frames of coords (spec § 5.5)")));
                 }
             }
             let vectors = [n_frames, n_atoms, 3.0];

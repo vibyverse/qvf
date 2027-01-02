@@ -2201,7 +2201,21 @@ int main() {
         tw.add_trajectory(md_meta, coords32, cells, extras, "md");
         tw.add_trajectory(meta_with(R"(,"pbc":[true,true,false])"), coords64,
                           Lattice::from_rows_angstrom(rows), TrajectoryExtras(), "fixed");
-        tw.add_trajectory(meta_with(""), coords64, "plain");
+        QvfWriter generic({"test", "1", "path"});
+        Section path_section;
+        path_section.id = "path";
+        path_section.kind = "reaction.path";
+        generic.add_section(path_section);
+        CHECK(inner_throws([&] {
+                  generic.add_json_member("path", "metadata", Json::raw(R"({"atoms":[{"symbol":"O","atomic_number":1}]})"));
+              }), "generic path metadata rejects a contradictory atom");
+        generic.add_json_member("path", "metadata", meta_with(R"(,"atomic_numbers":[1,1])"));
+        const Json conflict = meta_with(R"(,"atomic_numbers":[1,8])");
+        CHECK(inner_throws([&] { tw.add_trajectory(conflict, coords64, "plain"); }),
+              "trajectory rejects a contradictory second atom");
+        CHECK(inner_throws([&] { tw.add_reaction_path(conflict, coords64, nullptr, TrajectoryExtras(), "path"); }),
+              "reaction path rejects a contradictory second atom");
+        tw.add_trajectory(meta_with(R"(,"atomic_numbers":[1,1])"), coords64, "plain");
         const Tensor cols = tensor_f64({1, 0, 0, 0, 1, 0, 0, 0, 1}, {3, 3});
         TrajectoryExtras shared;
         shared.velocities = &vel;
