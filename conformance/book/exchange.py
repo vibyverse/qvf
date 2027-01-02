@@ -141,3 +141,17 @@ def test_companion_link(tmp_path):
                 arrays[key] = np.stack([reader.tensor(sid, b[key]).numpy() for b in reversed(blocks)])
             np.savez(tmp_path / f"{index}.npz", **arrays)
     invoke("PRODUCER_PYTHON", "producer.py", "companion", tmp_path)
+
+
+def test_periodic_request(tmp_path):
+    """Use unequal axes to detect a permuted request before any SCF work."""
+    from qvf.jobs import prepare_job
+
+    source = tmp_path / "cell.qvf"
+    target = tmp_path / "request.qvf"
+    with Writer(source, "example", "1", "geometry") as writer:
+        writer.add_structure([{"symbol": "Si", "position": [0., 0., 0.]}],
+                             lattice_vectors=np.diag([5., 6., 7.]).tolist(), pbc=[True] * 3)
+    prepare_job(source, target, job_type="periodic", task="single_point", method="rks",
+                basis="sto-3g", functional="pbe", kpoints=[2, 3, 4])
+    invoke("PRODUCER_PYTHON", "producer.py", "periodic", target)

@@ -158,3 +158,28 @@ def test_chain_reference(tmp_path):
         assert len(grid) == len(dos) == 1001
         assert np.dot(np.diff(grid), (dos[1:] + dos[:-1]) / 2) == pytest.approx(4., abs=1e-10)
         np.testing.assert_allclose(levels[-1] - kpath["fermi"], [-100 / 99, 100 / 99], atol=1e-12, rtol=0)
+
+
+def check_full_mesh(requested, points):
+    """Check a full, unshifted fractional mesh, independent of order and image."""
+    if (not isinstance(requested, list) or len(requested) != 3
+            or any(type(n) is not int or n < 1 for n in requested)):
+        raise ValueError("missing or invalid mesh request")
+    scaled = np.asarray(points, dtype=float) * requested
+    nearest = np.rint(scaled)
+    count = requested[0] * requested[1] * requested[2]
+    if (scaled.shape != (count, 3) or not np.isfinite(scaled).all()
+            or np.any(abs(scaled - nearest) > 1e-9)
+            or len(np.unique(nearest % requested, axis=0)) != count):
+        raise ValueError("points do not cover the requested full mesh")
+
+
+def test_full_mesh_identity():
+    points = np.array([[0., 0., 0.], [-.5, 0., 0.]])
+    check_full_mesh([2, 1, 1], points[::-1] + 1)
+    for request in (None, [1, 2, 1], [1, 1, 1]):
+        with pytest.raises(ValueError, match="mesh"):
+            check_full_mesh(request, points)
+    for other in ([1., 0., 0.], [.25, 0., 0.]):
+        with pytest.raises(ValueError, match="mesh"):
+            check_full_mesh([2, 1, 1], [points[0], other])

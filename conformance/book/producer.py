@@ -65,6 +65,12 @@ if __name__ == "__main__":
         check_companions(Path(sys.argv[2]))
     elif sys.argv[1] == "evidence":
         write_evidence(Path(sys.argv[2]))
+    elif sys.argv[1] == "periodic":
+        from vibeqc.qvf_job import _runner_kwargs, load_job_container
+
+        job = load_job_container(Path(sys.argv[2]))
+        assert job.spec["kpoints"] == [2, 3, 4]
+        assert _runner_kwargs(job, vq.run_periodic_job)["kpoints"] == [2, 3, 4]
     else:
         from vibeqc.qvf_job import _runner_kwargs, load_job_container
 

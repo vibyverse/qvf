@@ -384,3 +384,36 @@ def test_correlation_programs():
     production = comparison.read_text().splitlines()[1].split()[-4:]
     np.testing.assert_allclose([ref, os_term, ss_term, total], np.array(production, float),
                                atol=2e-10, rtol=0)
+
+
+def test_silicon_requests():
+    from test_periodic import check_full_mesh
+
+    directory = CALC / "Volume-III/Chapter-08"
+    zero = {}
+    files = sorted(directory.glob("Silicon-strain-mesh-*/*.qvf"))
+    assert len(files) == 17
+    for path in files:
+        request = tomllib.loads(path.with_suffix(".input.toml").read_text())["job"]["options"]
+        with Reader(path) as reader:
+            m = reader.raw_manifest
+            p = m["provenance"]
+            assert p["scf_converged"] is True
+            spec = reader.json("job_spec", "spec")
+            assert "kpoints" not in spec and set(p["resolved_settings"]) == {"scf"}
+            meta = reader.json("wf_bloch_kpoints", "mo_metadata")
+            assert meta["k_point_units"] == "fractional_reciprocal"
+            points = [b["k_point"] for b in meta["blocks"]]
+            assert len(points) == meta["n_kpoints"]
+            check_full_mesh(request["kpoints"], points)
+            if path.stem.endswith("_+00"):
+                run = next(s for s in m["sections"] if s["kind"] == "run.record")
+                evidence = (reader.json("structure", "structure"), spec, p["resolved_settings"],
+                            reader.read_member(run["members"]["input"]))
+                assert p["scf_energy"]["units"] == "hartree"
+                zero[len(points)] = (evidence, p["scf_energy"]["value"])
+    assert sorted(zero) == [8, 27, 64]
+    assert zero[8][0] == zero[27][0] == zero[64][0]
+    np.testing.assert_allclose([zero[n][1] for n in sorted(zero)],
+                               [-571.9957152741624, -572.0616064069121, -572.072850907947],
+                               rtol=0, atol=1e-10)

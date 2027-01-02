@@ -40,6 +40,22 @@ strength checks. Each comparison qualifies only that observable. The
 diagnostic ledger covers 118 outputs, including series warnings. Only 38
 were classified as unstable references in the book review.
 
+The 177 trajectory and reaction-path sections use 170 atom lists and
+seven symbol arrays. None has conflicting identities. With redundant
+arrays, equal lengths alone cannot establish identity. The Python check
+rejects, for example, H paired with atomic number 8 before XYZ export.
+
+In III.8, all 17 silicon strain archives omit `job.spec.kpoints`.
+Their resolved settings cover only SCF controls. At zero strain the
+structure, job specification and embedded input script are identical
+across three meshes. The SCF energies for 8, 27 and 64 samples are
+−571.995715, −572.061606 and −572.072851 hartree respectively.
+Recover the requested dimensions from the matching TOML file and check
+the stored fractional points against the full unshifted grid modulo
+reciprocal translations. This works for all 17 cases. A point count
+alone cannot identify an axis permutation, a shift or a duplicate.
+Reduced meshes need their own symmetry and weight evidence.
+
 For the 98 correlated results, replay matches each QVF digest and
 reconstructs the total from the SCF reference and the single correlation
 term. The largest difference from the rounded ledger is below 5e-13
@@ -195,6 +211,7 @@ use separate runtimes. Results below apply to the tested versions only.
 
 | Exchange | Observed result |
 |---|---|
+| Python job preparation to vibe-qc 0.19.15 | An explicit 2 × 3 × 4 request reaches the periodic runner arguments in axis order. This checks request handling only. It does not establish what a subsequent result archive records. |
 | vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Verify rerun arguments before executing a job (#2957). |
 | vibe-qc development bc30ca34d to QVF to Viewer cd23ca02 | The explicit water request reaches the rerun arguments. No calculation was launched. A synthetic LiH archive gives two explicit electrons in provenance, basis and occupations. Viewer retains the extra SCF diagnostics, including zero mixing. |
 | vibe-qc development f496ba9d3 | The water rerun arguments retain the solvent. For both Fe geometries the companion checker leaves an absent k label unknown. Given a reciprocal equivalent of Γ in memory, it finds the matching block after reordering and detects a 0.001 perturbation in the beta density (#2987). |

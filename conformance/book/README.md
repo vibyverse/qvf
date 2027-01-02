@@ -51,8 +51,9 @@ PYTHONPATH=python python -m pytest -q -rx conformance/book/exchange.py
 
 The tests use temporary synthetic inputs and selected numerical arrays
 from the book. Keep the output private
-because producer metadata can identify the host. It checks the arguments
-prepared for a rerun without executing the job. The shifted mesh uses
+because producer metadata can identify the host. The tests inspect rerun
+arguments without executing a job. In particular, `test_periodic_request`
+passes a 2 × 3 × 4 mesh through job preparation to the periodic runner. The shifted mesh uses
 synthetic orthonormal orbitals in a PySCF KUHF object. PySCF evaluates
 the atomic orbitals at five points. Viewer independently evaluates all
 eight k, spin and band combinations on the matching grid. The comparison
@@ -104,6 +105,7 @@ No guarantee extends to an untested consumer.
 | dimer_gas, dimer_water, cp_* | Solvent and ghost-basis comparisons. Job identity is checked against the input sidecars. Keep corrected and uncorrected subtractions separate. |
 | neb_pt_F | Nine ordered image energies in hartree. The maximum is an image, with no saddle verification implied. |
 | si1–3, lih_rhf_k222 | Unweighted occupations and eigenvalues in hartree per k. LiH additionally keeps the cell in Å, fractional reciprocal points, basis and real/imaginary coefficient pairs. The writer projects these to provisional Bloch v1. Viewer checks both layouts. |
+| test_full_mesh_identity, test_silicon_requests | Check all 17 silicon meshes against the TOML requests. Compare fractional coordinates modulo reciprocal translations and reject duplicate samples. |
 | test_chain_reference, test_chain_curves, test_chain_viewer | Compare the analytical two-site bands and integrated DOS with both original CSV files. Viewer reads the path and the Fermi-relative grid separately. |
 | test_correlation_ledger, test_correlation_programs | Match 98 archived energy totals by digest. Check eight printed hydrogen CI and MP2 points and both water spin components. |
 | test_counterpoise_centres | Compare ordered coordinates and basis elements across the complex and fragments. Use separate nuclear counts for the two complementary ghost masks. |
