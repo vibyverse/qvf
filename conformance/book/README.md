@@ -8,15 +8,16 @@ not impose textbook chemistry on another producer.
 
 ## Scope and refresh
 
-The source snapshot is edition repository commit `0477a5a`. The inventory
+The source snapshot is edition repository commit `e5a8ae4`. The inventory
 counts tracked QVF paths once each, including supplements and repeated files
 under distinct paths. Ignore untracked build outputs. For the calculation
 index only, count every file by suffix after checking its SHA-256. A dash
-means no indexed series or chapter supplement. Other unindexed material is
+means no indexed series or chapter supplement. Diagnostic QVFs with a
+volume and chapter are counted separately under `diagnostics`. Other unindexed material is
 grouped by top-level directory. A missing count means zero in this census.
 Each kind or provenance key counts archives containing it, regardless of
 section multiplicity. `producer=` counts source.version, `format=` counts
-qvf_version. The Python validator at e6a1661 used schema blob b73889c4.
+qvf_version. The Python validator at 0b0aba7 used schema blob b73889c4.
 A producer version equal to a toolkit version need not identify the toolkit.
 
 Run in the QVF checkout with Python 3.11+, NumPy, jsonschema and pytest.
@@ -115,6 +116,8 @@ No guarantee extends to an untested consumer.
 | test_slab_energy | Replay internal and free energies for both Fe sites. Compare the companion GTO density against every restart block independently for each spin. |
 | test_historical_conflicts | Check all 25 ECP count errors against cores and occupations. Write only the 34 iteration rows of the five rejected histories into scratch projections with namespaced diagnostics. Check four cyclic cell and energy conventions. |
 | test_midpoint, test_adsorption | Signed fragment samples and two console subtractions are scalar evidence only. No original archive is claimed for a lost endpoint. |
+| test_diagnostic_digests, test_stability_trials, test_broken_symmetry, test_stability_viewer | Verify 288 diagnostic digests. Check the restricted verdicts, both unrestricted starts, orbital overlap, spin populations and fixed-correction estimates. Viewer uses the complementary virtual projection. |
+| test_slab_refinements, test_local_derivative | Project the five independent slab optimizations into temporary trajectories. Compare free gradients with central differences at the same endpoint. Keep cutoff crossings and changes of reference visible. |
 | test_gradients, test_sampling | Replay archived ASE trajectories, water CSV and methanol XYZ. Generated trajectory projections must validate and retain numerical associations through extXYZ. |
 | test_partial_optimization, test_selective_md | Synthetic qvf-conformance/1 v1, trajectory only. Read back status, gradients or nonuniform times. A failed job validates, its truncated container fails. |
 | test_metric, test_compatibility | Reuse the frozen overlap and negative/legacy vectors with their adjacent expected files. Require the withdrawn-version warning, wrong-size, missing-manifest and byte-order errors. |

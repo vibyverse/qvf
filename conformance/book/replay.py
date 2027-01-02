@@ -417,3 +417,189 @@ def test_silicon_requests():
     np.testing.assert_allclose([zero[n][1] for n in sorted(zero)],
                                [-571.9957152741624, -572.0616064069121, -572.072850907947],
                                rtol=0, atol=1e-10)
+
+
+DIAGNOSTICS = CALC / "diagnostics/Volume-III"
+
+
+def test_diagnostic_digests():
+    hashes = (DIAGNOSTICS / "SHA256SUMS").read_text().splitlines()
+    assert len(hashes) == 288
+    for line in hashes:
+        expected, name = line.split(maxsplit=1)
+        assert hashlib.sha256((DIAGNOSTICS / name).read_bytes()).hexdigest() == expected
+
+
+def test_stability_trials():
+    from test_science import occupied_spin
+
+    with (DIAGNOSTICS / "states.csv").open() as stream:
+        rows = {(r["case"], r["seed"]): r for r in csv.DictReader(stream)}
+    references = sorted(DIAGNOSTICS.rglob("restricted.qvf"))
+    assert len(references) == 8 and len(rows) == 16
+    restarts = 0
+    for path in references:
+        profiles, shifts = [], []
+        for seed in ("restricted", "frontier", "block"):
+            with Reader(path.with_name(seed + ".qvf")) as r:
+                p = r.raw_manifest["provenance"]
+                verdict = p["verdict"]
+                assert p["scf_converged"] and p["multiplicity"] == 1 and p["basis"] == "minix"
+                assert p["scf_energy"]["units"] == "hartree"
+                energy = p["scf_energy"]["value"]
+                atoms = r.json("structure", "structure")["atoms"]
+                if seed == "restricted":
+                    reference, geometry = energy, atoms
+                    assert p["method"] == "rhf" and not verdict["usable"]
+                    assert verdict["internal_stability"] == "verified_stable"
+                    assert verdict["external_stability"] == verdict["stability"] == "unstable"
+                    external = verdict["external_stability_eigenvalue"]
+                    assert external < 0 and "complex_not_tested" in verdict["stability_scope"]
+                    continue
+                row = rows.pop((path.parent.name, seed))
+                assert p["method"] == "uhf" and p["charge"] == int(row["charge"]) and atoms == geometry
+                assert abs(external - float(row["external"])) < 1e-8
+                assert verdict["stability"] == "verified_stable" and verdict["stability_eigenvalue"] > 0
+                assert abs(verdict["stability_eigenvalue"] - float(row["internal"])) < 1e-8
+                assert verdict["internal_stability"] == verdict["external_stability"] == "not_reported"
+                assert verdict["stability_restarts"] == int(row["restarts"])
+                restarts += int(verdict["stability_restarts"] > 0)
+                meta = r.json("wf", "mo_metadata")
+                n = p["n_electrons"] // 2
+                assert 2 * n == p["n_electrons"]
+                for spin in ("alpha", "beta"):
+                    assert meta[spin]["occupations"] == [1] * n + [0] * (meta["n_ao"] - n)
+                s2 = occupied_spin(r.tensor("wf", "mo_coefficients_alpha").numpy(),
+                                   r.tensor("wf", "mo_coefficients_beta").numpy(), n)
+                assert abs(s2 - p["spin_diagnostic"]["s_squared"]) < 1e-7
+                assert abs(s2 - float(row["S2"])) < 1e-7 and s2 > .5
+                profiles.append(r.tensor("props0", "spin_population").numpy().copy())
+                assert abs(profiles[-1].sum()) < 1e-6
+                shifts.append(energy - reference)
+                assert abs(energy - float(row["UHF_Ha"])) < 1e-10
+                assert abs(shifts[-1] * 1000 - float(row["delta_mHa"])) < 1e-8
+                # Fixed composite corrections belong to the external estimate only.
+                estimate = float(row["restricted_total_Ha"]) + shifts[-1]
+                assert abs(estimate - float(row["fixed_correction_estimate_Ha"])) < 1e-10
+        assert abs(shifts[0] - shifts[1]) < 1e-8
+        assert min(np.max(abs(profiles[0] - sign * profiles[1])) for sign in (-1, 1)) < .001
+    assert restarts == 13 and not rows
+
+
+def _evaluations(directory):
+    records = [json.loads(line) for line in (directory / "summary.jsonl").read_text().splitlines()]
+    with zipfile.ZipFile(directory / "evaluations.zip") as archive:
+        data = [json.loads(line) for line in archive.read("evaluations.jsonl").splitlines()]
+    e, x, g = (np.asarray(column) for column in zip(*data, strict=True))
+    assert all(np.isfinite(a).all() for a in (e, x, g))
+    return records, e, x, g
+
+
+def _check_displacements(folder, settings, energy, endpoint, gradient, row):
+    from test_science import derivative_error
+
+    errors = {}
+    for series in (["cartesian", "cutoff-check"] if row["case"] == "hydrated" else ["cartesian"]):
+        records, e, x, g = _evaluations(folder / series)
+        assert all(records[0][key] == settings[key] for key in ("numbers", "free", "cutoff_bohr"))
+        probes = [r for r in records if "axis" in r]
+        # Sodium has additional single points at other cutoffs before the baseline.
+        baseline = len(e) - 2 * len(probes) - 1
+        assert baseline == sum("cross_cutoff" in r for r in records)
+        if row["case"] in ("15", "45.35"):
+            cross = [r for r in records if "cross_cutoff" in r]
+            assert 60 in {r["cross_cutoff"] for r in cross}
+            for i, other in enumerate(cross):
+                np.testing.assert_allclose(x[i], endpoint, atol=1e-9, rtol=0)
+                peak = abs(g[i, settings["free"]]).max()
+                assert abs(peak - other["maxg"]) < 1e-10
+                if other["cross_cutoff"] == 60:
+                    assert peak > .0003
+        assert abs(e[baseline] - energy) < 1e-9
+        np.testing.assert_allclose(x[baseline], endpoint, atol=1e-9, rtol=0)
+        np.testing.assert_allclose(g[baseline], gradient, atol=1e-9, rtol=0)
+        if series == "cartesian":
+            expected = [(i, j, .0001) for i in settings["free"] for j in range(3)]
+            assert len(expected) == int(row["components"])
+        else:
+            expected = [(27, j, h) for h in (5e-5, 2e-5, 1e-5, 5e-6) for j in (0, 1)]
+        for k, (probe, key) in enumerate(zip(probes, expected, strict=True)):
+            assert (probe["atom"], probe["axis"], probe["h"]) == key
+            start = baseline + 1 + 2 * k
+            pair = x[start:start + 2]
+            errors[key] = derivative_error(endpoint, gradient, *key, pair, e[start:start + 2])
+            if series == "cutoff-check":
+                shift = np.array([4, 2, 0]) * 7.16 / .529177210903
+                distances = np.linalg.norm(pair[:, 27] - pair[:, 18] + shift, axis=1)
+                crossing = distances.min() <= settings["cutoff_bohr"] < distances.max()
+                assert crossing == (errors[key] >= 1e-6)
+    coarse = {(i, j): err for (i, j, h), err in errors.items() if h == .0001}
+    failed = {key for key, err in coarse.items() if err >= 1e-6}
+    assert len(failed) == int(row["failures_at_1e-4"])
+    np.testing.assert_allclose(max(coarse.values()), float(row["max_error_at_1e-4"]), rtol=5e-6, atol=1e-12)
+    if row["case"] == "hydrated":
+        assert failed == {(27, 0), (27, 1)}
+        assert all(errors[27, j, h] < 1e-6 for j in (0, 1) for h in (1e-5, 5e-6))
+    else:
+        assert not failed
+
+
+def test_slab_refinements(tmp_path):
+    with (DIAGNOSTICS / "slabs.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    bohr = .529177210903
+    # The third row is the source's 40 bohr placeholder, with no periodic images.
+    cell = np.diag([7.16, 7.16, 40 * bohr])
+    energies, initial, final = {}, {}, {}
+    total = 0
+    for row in rows:
+        case = row["case"]
+        if case in ("15", "45.35"):
+            folder = DIAGNOSTICS / "Chapter-21/Slab-sodium" / (case + "-bohr")
+        else:
+            folder = DIAGNOSTICS / "Chapter-20/Slab-water" / case
+        records, e, x, g = _evaluations(folder / "force-relaxation")
+        header = records[0]
+        steps = [r for r in records if "step" in r]
+        count = int(row["steps"]) + 1
+        assert [r["step"] for r in steps] == list(range(count))
+        # Directional probes and final reevaluation are not optimizer steps.
+        e, x, g = e[:count], x[:count] * bohr, g[:count]
+        total += count
+        path = tmp_path / (case + ".qvf")
+        with Writer(path, "qvf-conformance", "1", "optimization") as writer:
+            writer.set_provenance(resolved_settings={"cutoff_bohr": header["cutoff_bohr"],
+                                                     "free": header["free"]})
+            writer.add_trajectory({"kind": "optimization", "atomic_numbers": header["numbers"],
+                                   "pbc": [True, True, False]}, x, gradient=g, energies=e, lattice=cell)
+        assert validate_qvf(path)["ok"]
+        with Reader(path) as reader:
+            settings = reader.raw_manifest["provenance"]["resolved_settings"]
+            assert settings["cutoff_bohr"] == float(row["cutoff_bohr"])
+            meta = reader.json("trajectory", "metadata")
+            assert meta["atomic_numbers"] == header["numbers"] and meta["pbc"] == [True, True, False]
+            np.testing.assert_array_equal(reader.tensor("trajectory", "lattice").numpy(), cell)
+            coords, gradients, values = [reader.tensor("trajectory", role).numpy()
+                                          for role in ("coords", "gradient", "energies")]
+            np.testing.assert_array_equal(coords, x)
+            np.testing.assert_array_equal(gradients, g)
+            np.testing.assert_allclose(values, [s["energy"] for s in steps], atol=1e-9, rtol=0)
+            free = settings["free"]
+            frozen = np.setdiff1d(np.arange(coords.shape[1]), free)
+            assert len(frozen) == 14 and np.all(coords[:, frozen] == coords[0, frozen])
+            peaks = abs(gradients[:, free]).max(axis=(1, 2))
+            np.testing.assert_allclose(peaks, [s["maxg"] for s in steps], atol=1e-9, rtol=0)
+            assert peaks[-1] <= .0003 and abs(peaks[-1] - float(row["max_free_Eh_bohr"])) < 1e-10
+            assert abs(values[-1] - float(row["E_Ha"])) < 1e-10
+            initial[case], final[case] = coords[0].copy(), coords[-1].copy()
+            energies[case] = values[-1]
+            _check_displacements(folder, header, values[-1], coords[-1] / bohr, gradients[-1], row)
+    assert total == 709
+    np.testing.assert_allclose(final["hydrated"][:-3], initial["remove-after-refinement"], atol=1e-9, rtol=0)
+    water = CALC / "Volume-III/Chapter-20/Lab-18-adsorption-linkers-extended/mono_H2O.qvf"
+    with Reader(water) as reader:
+        ref = reader.raw_manifest["provenance"]["scf_energy"]
+        assert ref["units"] == "hartree"
+    for role, expected in (("stripped", -19.21), ("remove-after-refinement", -19.27)):
+        result = (energies["hydrated"] - energies[role] - ref["value"]) * 627.5094740631
+        assert abs(result - expected) < .005

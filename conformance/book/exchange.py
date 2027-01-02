@@ -155,3 +155,7 @@ def test_periodic_request(tmp_path):
     prepare_job(source, target, job_type="periodic", task="single_point", method="rks",
                 basis="sto-3g", functional="pbe", kpoints=[2, 3, 4])
     invoke("PRODUCER_PYTHON", "producer.py", "periodic", target)
+
+
+def test_stability_viewer():
+    invoke("VIEWER_PYTHON", "consumer.py", "stability", Path(os.environ["BOOK_ROOT"]))

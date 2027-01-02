@@ -39,3 +39,6 @@ spin-components,II.4-5,P1,11,3.6,energies,test_correlation_programs,teaching tra
 identities,II.20 III.20,P0,3+4+7,5.5,trajectory,test_conflicting_atom_identities,contradictory element arrays,Python C++ JS Rust,reject same-length identity conflicts in trajectories and reaction paths,66,next,1,pending
 mesh-request,III.8,P1,5+8+11,5.9,job.spec,test_silicon_requests,17 historical mesh omissions,Python replay,compare input against each complete unshifted mesh,67,next,1,pending
 mesh-order,III.8,P1,7+11,5.3.1,wavefunction.bloch,test_full_mesh_identity,full unshifted mesh,Python replay,reject duplicate reciprocal images and axis swaps,68,phase4,1,pending
+stability-trials,III.20-21,P1,5+7+11,3.2+5.3,wavefunction.gto,test_stability_trials,24 diagnostic archives,Python and Viewer,distinguish restricted spin instability from UHF spin contamination and unreported channels,67,next,1,pending
+refinement,III.20-21,P1,5+11,5.5+5.10,trajectory,test_slab_refinements,external evaluation traces,QVF projection,retain 709 optimizer frames and exclude derivative probes,66,next,1,pending
+cutoff-crossing,III.20-21,P1,7+11,4.3+5.10,forces,test_local_derivative,finite differences,Python replay,separate local derivative agreement from cutoff convergence,68,phase4,1,pending

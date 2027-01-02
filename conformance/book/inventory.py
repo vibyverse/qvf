@@ -39,7 +39,10 @@ def inventory(root):
             key = studies[path]
         else:
             parts = path.relative_to(root).parts
-            if len(parts) >= 3 and parts[1].startswith("Volume-") and parts[2].startswith("Chapter-"):
+            if (len(parts) >= 5 and parts[:2] == ("calculations", "diagnostics")
+                    and parts[2].startswith("Volume-") and parts[3].startswith("Chapter-")):
+                key = parts[2][7:], int(parts[3][8:]), "diagnostics"
+            elif len(parts) >= 3 and parts[1].startswith("Volume-") and parts[2].startswith("Chapter-"):
                 key = parts[1][7:], int(parts[2][8:]), "supplement"
             else:
                 key = "other", 0, parts[0]

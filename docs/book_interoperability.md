@@ -7,9 +7,9 @@ contract from observed behavior and tracks the first verified release.
 [Reproduction instructions](../conformance/book/README.md) include public
 checks and an optional replay against the source collection.
 
-At book revision `0477a5a`, all 4,514 indexed file hashes matched. The
+At book revision `e5a8ae4`, all 4,514 indexed file hashes matched. The
 index contains 1,059 QVFs. Scanning the tracked tree extends this to
-1,212 v1 archives. Python with schema checks accepted 1,182. In 25 ECP
+1,236 v1 archives. Python with schema checks accepted 1,206. In 25 ECP
 archives the provenance and basis disagree on the explicit electron
 count. In five SCF histories extra iteration keys violate the payload
 schema. Preserve these original files and record the reason for rejection.
@@ -39,6 +39,25 @@ energy sums, 31 sampled gap and occupation checks and seven oscillator
 strength checks. Each comparison qualifies only that observable. The
 diagnostic ledger covers 118 outputs, including series warnings. Only 38
 were classified as unstable references in the book review.
+
+The separate III.20-21 repeats illustrate why SCF convergence and
+electronic stability need separate verdicts. All eight restricted
+references converged and passed the internal check. All eight failed
+the external spin-breaking check. Complex perturbations were untested.
+All 16 UHF/MINIX trials report overall stability. Thirteen needed
+corrective restarts. Their separate channel fields say
+`not_reported`. The zero placeholders in those fields give no evidence
+of zero curvature.
+
+For these complete real orbital bases with equal spin counts, solve
+`Cαᵀ X = Cβᵀ` using the QVF orbital rows. The occupied
+block of X gives the alpha-beta overlap. Subtract its squared Frobenius
+norm from the occupied alpha count to recover ⟨S²⟩. Both starting guesses
+give the same energy within 1e-8 hartree and spin populations within
+0.001 up to a global sign. Yet ⟨S²⟩ ranges from about 0.532 to 0.586, far from the pure
+singlet value of zero. The fixed-correction estimate adds the UHF
+energy change to the restricted composite total outside the archive.
+The UHF SCF energy alone is not an HF-3c total.
 
 The 177 trajectory and reaction-path sections use 170 atom lists and
 seven symbol arrays. None has conflicting identities. With redundant
@@ -132,6 +151,33 @@ copies in the original QVFs. Reprojecting all saved forces as gradients
 and exporting them back through extXYZ tested sign, units and indexing.
 This does not validate the slab calculations.
 
+### What the independent slab reruns establish
+
+The III.20-21 diagnostic traces are new calculations. They cannot restore
+the historical Lab 18 endpoints. Temporary QVF projections retain 709
+frames across five optimizations, including each initial geometry.
+Directional probes, Cartesian displacements and endpoint reevaluations
+remain separate. The cell repeats every 7.16 Å in x and y. The third
+row of 40 bohr is a nonperiodic placeholder. The projections use the
+producer’s free-atom list and cutoff in open provenance. These keys
+have no standardized v1 interpretation.
+
+All five final maximum free gradient components are below 0.0003
+hartree/bohr with their respective settings. Of 249 free Cartesian
+components at ±0.0001 bohr, 247 agree with the energy slopes within
+1e-6 hartree/bohr. The exceptions are x and y of hydrated H27
+(zero-based). The finer probes show a discrepancy when the H27-O18
+distance across image (4, 2, 0) crosses the 60 bohr cutoff. At
+±0.00001 and ±0.000005 bohr both agree. At a common 60 bohr cutoff
+both sodium endpoints exceed the gradient threshold.
+
+With the same hydrated endpoint and molecular water, removing water
+before or after hydrated refinement gives −19.21 or −19.27 kcal/mol
+respectively after slab relaxation. The latter control starts with the
+first 30 atoms of the hydrated endpoint. Keep these diagnostic estimates
+distinct from the earlier console subtractions. Local derivative agreement
+does not establish cutoff convergence or a unique minimum.
+
 ## What still needs a contract?
 
 1. **Retained steps** ([#66](https://github.com/vibyverse/qvf/issues/66)).
@@ -142,8 +188,8 @@ This does not validate the slab calculations.
    energy series, pressure, collective variables and bias definitions
    where relevant. Test missing and repeated steps before choosing a layout.
 2. **Resolved settings and evidence** ([#67](https://github.com/vibyverse/qvf/issues/67)).
-   Of 1,212 archives, 1,127 contain job.spec, 1,126 run.record, 946 a
-   producer resolved_settings block and 869 a verdict. Preserve requested
+   Of 1,236 archives, 1,151 contain job.spec, 1,150 run.record, 970 a
+   producer resolved_settings block and 893 a verdict. Preserve requested
    input verbatim where shareable. Separately identify actual software
    revision, Hamiltonian, parameter files, primary and auxiliary bases,
    ECP, corrections, solvent, relativity, charge/spin/state, guess,
@@ -215,6 +261,7 @@ use separate runtimes. Results below apply to the tested versions only.
 
 | Exchange | Observed result |
 |---|---|
+| III.20-21 stability trials to Viewer cd23ca02 | Viewer reads all eight restricted verdicts. Projecting occupied beta orbitals into the virtual alpha space reproduces all 16 UHF ⟨S²⟩ values within 1e-7. |
 | Python job preparation to vibe-qc 0.19.15 | An explicit 2 × 3 × 4 request reaches the periodic runner arguments in axis order. This checks request handling only. It does not establish what a subsequent result archive records. |
 | vibe-qc 0.19.15 to QVF to Viewer cd23ca02 | A synthetic failed optimization with an explicitly supplied CPCM water request retains exit 1, all four frames and the solvent after repacking. SCF and geometry verdicts remain absent. The installed producer drops the solvent when constructing rerun arguments. Verify rerun arguments before executing a job (#2957). |
 | vibe-qc development bc30ca34d to QVF to Viewer cd23ca02 | The explicit water request reaches the rerun arguments. No calculation was launched. A synthetic LiH archive gives two explicit electrons in provenance, basis and occupations. Viewer retains the extra SCF diagnostics, including zero mixing. |

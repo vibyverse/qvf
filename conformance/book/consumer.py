@@ -73,6 +73,28 @@ def retained(path):
         assert selection["termination"] == "step limit"
 
 
+def stability(root):
+    references = sorted((root / "calculations/diagnostics/Volume-III").rglob("restricted.qvf"))
+    assert len(references) == 8
+    for reference in references:
+        with QVFReader(reference) as r:
+            assert r.read_wavefunction_gto("wf").spin == "restricted"
+            assert r.provenance["scf_converged"] and not r.provenance["verdict"]["usable"]
+            assert r.provenance["verdict"]["external_stability"] == "unstable"
+        for name in ("block.qvf", "frontier.qvf"):
+            with QVFReader(reference.with_name(name)) as r:
+                wf = r.read_wavefunction_gto("wf")
+                assert wf.spin == "unrestricted"
+                a = wf.alpha_occupations == 1
+                b = wf.beta_occupations == 1
+                assert a.sum() == b.sum() == r.provenance["n_electrons"] // 2
+                # Resolve occupied beta orbitals in the complete alpha basis.
+                # Their norm in the virtual alpha space gives S² for equal counts.
+                projected = np.linalg.solve(wf.mo_coefficients_alpha.T, wf.mo_coefficients_beta[b].T)
+                s2 = np.sum(projected[~a] ** 2)
+                assert abs(s2 - r.provenance["spin_diagnostic"]["s_squared"]) < 1e-7
+
+
 def meshes(root):
     directory = root / "calculations/Volume-III/Chapter-01/Silicon-meshes"
     for n, gap in enumerate([2.589152, 2.547686, 2.542298], 1):
@@ -132,6 +154,6 @@ def chain(path):
 
 
 if __name__ == "__main__":
-    checks = {"attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained,
+    checks = {"stability": stability, "attempt": attempt, "evidence": evidence, "sparse": sparse, "retained": retained,
               "meshes": meshes, "shifted": shifted, "chain": chain}
     checks[sys.argv[1]](Path(sys.argv[2]))

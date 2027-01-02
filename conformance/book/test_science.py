@@ -163,7 +163,7 @@ def test_inventory():
             assert counts["accepted"] + counts["rejected"] == counts[".qvf"]
             totals.update(counts)
     assert len(chapters) == 83
-    assert (totals[".qvf"], totals["accepted"], totals["rejected"]) == (1212, 1182, 30)
+    assert (totals[".qvf"], totals["accepted"], totals["rejected"]) == (1236, 1206, 30)
 
 
 def test_requirement_links():
@@ -181,3 +181,47 @@ def test_requirement_links():
                     HERE / "replay.py", HERE / "inventory.py", HERE / "test_collection.py", HERE / "test_periodic.py",
                     HERE.parents[1] / "python/tests/test_convert_extxyz.py",
                     HERE.parents[1] / "python/tests/test_trajectory_extensions.py"]))
+
+
+def occupied_spin(alpha, beta, n):
+    """Equal spin counts, complete real MO bases, occupied rows first."""
+    assert alpha.shape == beta.shape == (len(alpha), len(alpha))
+    assert 0 < n <= len(alpha)
+    # C_a and C_b are stored as rows. For a common AO metric S,
+    # inv(C_a.T) C_b.T = C_a S C_b.T without an explicit S member.
+    transform = np.linalg.solve(alpha.T, beta.T)
+    np.testing.assert_allclose(transform.T @ transform, np.eye(len(alpha)), atol=1e-7, rtol=0)
+    return n - np.sum(transform[:n, :n] ** 2)
+
+
+def test_broken_symmetry():
+    # A nonorthogonal AO basis and opposite signs for equivalent orbitals.
+    alpha = np.array([[1., .25], [0., 2.]])
+    beta = np.array([[.6, .8], [-.8, .6]]) @ alpha
+    assert occupied_spin(alpha, -alpha, 1) == pytest.approx(0.)
+    assert occupied_spin(alpha, beta, 1) == pytest.approx(.64)
+    with pytest.raises(AssertionError):
+        occupied_spin(alpha, beta * 2, 1)
+
+
+def derivative_error(x, gradient, atom, axis, h, positions, energies):
+    """Require the minus and plus samples to bracket the declared component."""
+    delta = np.zeros_like(x)
+    delta[atom, axis] = h
+    np.testing.assert_allclose(positions, [x - delta, x + delta], atol=1e-9, rtol=0)
+    return abs((energies[1] - energies[0]) / (2 * h) - gradient[atom, axis])
+
+
+def test_local_derivative():
+    x = np.zeros((2, 3))
+    gradient = np.array([[.02, 0., 0.], [0., -.0002, 0.]])
+    assert abs(gradient[1]).max() < .0003
+    for h in (1e-4, 1e-5):
+        points = np.zeros((2, 2, 3))
+        points[:, 1, 1] = [-h, h]
+        # Synthetic energy jump outside the smaller displacement.
+        energies = -.0002 * points[:, 1, 1] + 1e-5 * (points[:, 1, 1] > 5e-5)
+        error = derivative_error(x, gradient, 1, 1, h, points, energies)
+        assert error == pytest.approx(.05 if h == 1e-4 else 0.)
+        with pytest.raises(AssertionError):
+            derivative_error(x, gradient, 1, 1, h, points[::-1], energies)
